@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="claude:viewport-fit-sides" content="cover">
+  <title>DevGenius | Desenvolvimento web, sistemas e inovação</title>
+  <meta name="description" content="A DevGenius transforma ideias em possibilidades extraordinárias: sites institucionais, landing pages, sistemas web, identidade digital e automação com tecnologia, criatividade e inovação.">
+  <meta name="theme-color" content="#07090E">
+  <meta name="color-scheme" content="dark">
+
+  <!-- Open Graph / redes sociais -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="DevGenius">
+  <meta property="og:title" content="DevGenius | Transformamos ideias em possibilidades extraordinárias">
+  <meta property="og:description" content="Tecnologia, criatividade e inovação para desenvolver soluções que conectam o presente ao futuro.">
+  <meta property="og:image" content="assets/images/og-devgenius.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="DevGenius: objeto 3D cromado e azul ao lado do título Transformamos ideias em possibilidades extraordinárias">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+  <!-- Biblioteca de ícones (SVG sprite inline) -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 0v10m0 0 9-5m-9 5-9-5m9 5v10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2c.6 4.7 3.3 7.4 8 8-4.7.6-7.4 3.3-8 8-.6-4.7-3.3-7.4-8-8 4.7-.6 7.4-3.3 8-8Z" fill="currentColor"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3h3l2 5-2.5 1.5a11 11 0 0 0 7 7L16 14l5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-instagram" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.4" cy="6.6" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V6a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 8v5m0 3.5v.5M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9-9.4C2 7 4.4 4 7.6 4c2 0 3.4 1.1 4.4 2.6C13 5.1 14.4 4 16.4 4 19.6 4 22 7 21 10.6 19.5 15.4 12 20 12 20Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <!-- ============================== NAVEGAÇÃO ============================== -->
+  <header class="nav" data-nav>
+    <div class="nav__inner">
+      <a class="logo" href="#inicio" aria-label="DevGenius, voltar ao início">DEVGENIUS<span>.</span></a>
+
+      <nav class="nav__menu" aria-label="Navegação principal">
+        <ul class="nav__list">
+          <li><a class="nav__link" href="#inicio">Início</a></li>
+          <li><a class="nav__link" href="#sobre">Sobre nós</a></li>
+          <li><a class="nav__link" href="#solucoes">Soluções</a></li>
+          <li><a class="nav__link" href="#projetos">Projetos</a></li>
+          <li><a class="nav__link" href="#parceiros">Parceiros</a></li>
+          <li><a class="nav__link" href="#contato">Contato</a></li>
+        </ul>
+        <span class="nav__indicator" aria-hidden="true"></span>
+      </nav>
+
+      <a class="btn btn--small btn--primary nav__cta" href="#contato">
+        <span>Iniciar projeto</span>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+      </a>
+
+      <button class="burger" type="button" aria-expanded="false" aria-controls="menu-mobile" aria-label="Abrir menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <div class="mobile-menu" id="menu-mobile" aria-hidden="true">
+    <div class="mobile-menu__bg" aria-hidden="true"></div>
+    <nav class="mobile-menu__nav" aria-label="Menu móvel">
+      <ul>
+        <li><a href="#inicio"><span class="mobile-menu__num">01</span>Início</a></li>
+        <li><a href="#sobre"><span class="mobile-menu__num">02</span>Sobre nós</a></li>
+        <li><a href="#solucoes"><span class="mobile-menu__num">03</span>Soluções</a></li>
+        <li><a href="#projetos"><span class="mobile-menu__num">04</span>Projetos</a></li>
+        <li><a href="#parceiros"><span class="mobile-menu__num">05</span>Parceiros</a></li>
+        <li><a href="#contato"><span class="mobile-menu__num">06</span>Contato</a></li>
+      </ul>
+      <div class="mobile-menu__footer">
+        <a href="https://www.instagram.com/devgenius_tech/" target="_blank" rel="noopener noreferrer">
+          <svg class="icon" aria-hidden="true"><use href="#i-instagram"/></svg>@devgenius_tech
+        </a>
+        <span>34 99500781</span>
+      </div>
+    </nav>
+  </div>
+
+  <main id="conteudo">
+    <!-- ================================ HERO ================================ -->
+    <section class="hero" id="inicio" aria-labelledby="hero-title">
+      <div class="hero__bg" aria-hidden="true">
+        <div class="grid-bg"></div>
+        <div class="beam beam--1"></div>
+        <div class="beam beam--2"></div>
+        <div class="hero__halo"></div>
+      </div>
+
+      <div class="hero__inner container">
+        <div class="hero__content">
+          <p class="pill hero__pill" data-intro="1">
+            <span class="pill__dot" aria-hidden="true"></span>
+            Desenvolvimento web, sistemas e inovação
+          </p>
+          <h1 class="hero__title" id="hero-title">
+            <span class="line"><span data-intro="2">Transformamos</span></span>
+            <span class="line"><span data-intro="2">ideias em</span></span>
+            <span class="line"><span data-intro="3">possibilidades</span></span>
+            <span class="line"><span class="text-gradient" data-intro="4">extraordinárias.</span></span>
+          </h1>
+          <p class="hero__subtitle" data-intro="5">Tecnologia, criatividade e inovação para desenvolver soluções que conectam o presente ao futuro.</p>
+          <div class="hero__actions" data-intro="6">
+            <a class="btn btn--primary" href="#sobre" data-magnetic>
+              <span>Conheça a DevGenius</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+            </a>
+            <a class="btn btn--ghost" href="#projetos" data-magnetic>
+              <span>Explore nossos projetos</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="hero__visual" data-hero-visual>
+          <div class="orbit orbit--1" aria-hidden="true"><span class="orbit__dot"></span></div>
+          <div class="orbit orbit--2" aria-hidden="true"><span class="orbit__dot"></span></div>
+          <canvas class="hero__canvas" data-hero-canvas role="img" aria-label="Objeto 3D abstrato metálico e azul, em forma de anel torcido, girando em torno de uma esfera cromada"></canvas>
+          <div class="hero__fallback" aria-hidden="true"><span></span></div>
+
+          <div class="float-card float-card--1" data-depth="0.6">
+            <span class="float-card__icon"><svg class="icon" aria-hidden="true"><use href="#i-cube"/></svg></span>
+            <span><strong>Experiências imersivas</strong><small>Design e 3D na web</small></span>
+          </div>
+          <div class="float-card float-card--2" data-depth="1">
+            <span class="float-card__icon"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg></span>
+            <span><strong>Código sob medida</strong><small>Rápido, responsivo e acessível</small></span>
+          </div>
+          <div class="float-card float-card--3" data-depth="0.8">
+            <span class="float-card__icon"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></span>
+            <span><strong>Inovação contínua</strong><small>Novas tecnologias, novas ideias</small></span>
+          </div>
+        </div>
+      </div>
+
+      <a class="scroll-cue" href="#sobre" aria-label="Rolar para a seção Sobre nós">
+        <span class="scroll-cue__mouse" aria-hidden="true"><span></span></span>
+        <span class="scroll-cue__text">Role para explorar</span>
+      </a>
+    </section>
+
+    <!-- Faixa de capacidades -->
+    <div class="marquee" aria-label="Áreas de atuação">
+      <div class="marquee__track">
+        <ul class="marquee__list">
+          <li>Sites institucionais</li><li>Landing pages</li><li>Sistemas web</li><li>Identidade digital</li><li>Automação</li><li>Experiências 3D</li><li>Interfaces responsivas</li><li>Eletrônica e integração</li>
+        </ul>
+        <ul class="marquee__list" aria-hidden="true">
+          <li>Sites institucionais</li><li>Landing pages</li><li>Sistemas web</li><li>Identidade digital</li><li>Automação</li><li>Experiências 3D</li><li>Interfaces responsivas</li><li>Eletrônica e integração</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ================================ SOBRE ================================ -->
+    <section class="section about" id="sobre" aria-labelledby="about-title">
+      <div class="container">
+        <header class="section-head section-head--wide">
+          <p class="pill" data-reveal><span class="pill__dot" aria-hidden="true"></span>Nossa História</p>
+          <h2 class="section-title about__headline" id="about-title" data-split>A tecnologia não precisa apenas acompanhar o futuro. Ela pode construí-lo.</h2>
+        </header>
+
+        <div class="about__grid">
+          <div class="about__story">
+            <p class="about__lead" data-reveal>A DevGenius nasceu de uma ideia simples: transformar criatividade e conhecimento em soluções digitais capazes de fazer a diferença.</p>
+            <p data-reveal>O que começou com o interesse pelo universo da tecnologia evoluiu para uma iniciativa dedicada à criação de sites, plataformas digitais e experiências modernas para pessoas e empresas.</p>
+            <p data-reveal>Acreditamos que um site não deve ser apenas uma página na internet. Ele deve representar uma marca, transmitir confiança, conectar pessoas e abrir novas oportunidades. Por isso, unimos desenvolvimento, design e inovação para criar experiências digitais que combinam beleza, funcionalidade e tecnologia.</p>
+            <p data-reveal>Nossa atuação vai além da criação de páginas. Exploramos novas possibilidades, desenvolvemos projetos, experimentamos tecnologias e buscamos constantemente maneiras melhores de transformar ideias em realidade.</p>
+            <p data-reveal>Na DevGenius, cada projeto representa uma nova oportunidade de criar algo extraordinário.</p>
+
+            <ul class="pillars" aria-label="O que combinamos em cada projeto">
+              <li class="pillar" data-reveal>
+                <svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>
+                <strong>Beleza</strong><span>Design que representa a marca e transmite confiança.</span>
+              </li>
+              <li class="pillar" data-reveal>
+                <svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>
+                <strong>Funcionalidade</strong><span>Experiências claras que conectam pessoas.</span>
+              </li>
+              <li class="pillar" data-reveal>
+                <svg class="icon" aria-hidden="true"><use href="#i-cube"/></svg>
+                <strong>Tecnologia</strong><span>Código moderno para abrir novas oportunidades.</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Visual original: a evolução de uma ideia em tecnologia (camadas 3D) -->
+          <figure class="evolution" data-evolution>
+            <div class="evolution__scene" data-tilt-scene>
+              <div class="evolution__stack">
+                <div class="layer layer--idea" style="--i:0">
+                  <span class="layer__tag">Ideia</span>
+                  <svg viewBox="0 0 200 200" aria-hidden="true">
+                    <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="5 7">
+                      <path d="M100 38a40 40 0 0 0-24 72c6 5 8 10 8 16h32c0-6 2-11 8-16a40 40 0 0 0-24-72Z"/>
+                      <path d="M86 140h28M90 152h20"/>
+                    </g>
+                    <g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M100 14v10M38 40l7 7M162 40l-7 7M24 96h10M166 96h10"/></g>
+                  </svg>
+                </div>
+                <div class="layer layer--design" style="--i:1">
+                  <span class="layer__tag">Design</span>
+                  <svg viewBox="0 0 200 200" aria-hidden="true">
+                    <g fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="22" y="24" width="156" height="22" rx="5"/>
+                      <rect x="22" y="58" width="90" height="62" rx="6"/>
+                      <rect x="122" y="58" width="56" height="62" rx="6"/>
+                      <rect x="22" y="132" width="46" height="44" rx="6"/><rect x="77" y="132" width="46" height="44" rx="6"/><rect x="132" y="132" width="46" height="44" rx="6"/>
+                    </g>
+                    <circle cx="22" cy="24" r="3.5" fill="currentColor"/><circle cx="178" cy="120" r="3.5" fill="currentColor"/>
+                  </svg>
+                </div>
+                <div class="layer layer--code" style="--i:2">
+                  <span class="layer__tag">Código</span>
+                  <svg viewBox="0 0 200 200" aria-hidden="true">
+                    <g stroke-linecap="round" stroke-width="7">
+                      <path d="M26 36h40" stroke="#438CFF"/><path d="M74 36h60" stroke="#A4A9B8" opacity=".6"/>
+                      <path d="M42 58h30" stroke="#00C8FF"/><path d="M80 58h76" stroke="#A4A9B8" opacity=".6"/>
+                      <path d="M42 80h66" stroke="#FFFFFF" opacity=".75"/>
+                      <path d="M58 102h44" stroke="#438CFF"/><path d="M110 102h48" stroke="#00C8FF" opacity=".8"/>
+                      <path d="M58 124h80" stroke="#A4A9B8" opacity=".6"/>
+                      <path d="M42 146h34" stroke="#FFFFFF" opacity=".75"/>
+                      <path d="M26 168h22" stroke="#438CFF"/>
+                    </g>
+                  </svg>
+                </div>
+                <div class="layer layer--product" style="--i:3">
+                  <span class="layer__tag">Experiência</span>
+                  <div class="layer__ui" aria-hidden="true">
+                    <span class="layer__ui-bar"></span>
+                    <span class="layer__ui-hero"></span>
+                    <span class="layer__ui-row"><i></i><i></i><i></i></span>
+                  </div>
+                </div>
+              </div>
+              <div class="evolution__beam" aria-hidden="true"></div>
+            </div>
+            <figcaption class="evolution__caption">
+              <ol class="evolution__steps">
+                <li>Ideia</li><li>Design</li><li>Código</li><li>Experiência</li>
+              </ol>
+              <span>A evolução de uma ideia até se tornar tecnologia.</span>
+            </figcaption>
+          </figure>
+        </div>
+
+        <p class="statement" data-reveal>
+          <span class="statement__brand">DevGenius.</span>
+          Transformamos ideias em possibilidades extraordinárias.
+        </p>
+      </div>
+    </section>
+
+    <!-- =============================== SOLUÇÕES =============================== -->
+    <section class="section solutions" id="solucoes" aria-labelledby="solutions-title">
+      <div class="section-glow" aria-hidden="true"></div>
+      <div class="container">
+        <header class="section-head section-head--split">
+          <div>
+            <p class="pill" data-reveal><span class="pill__dot" aria-hidden="true"></span>Nossas Soluções</p>
+            <h2 class="section-title" id="solutions-title" data-split>Soluções que impulsionam ideias.</h2>
+          </div>
+          <p class="section-intro" data-reveal>Cada negócio possui necessidades diferentes. Por isso, desenvolvemos soluções digitais personalizadas, combinando design, tecnologia e funcionalidade para transformar desafios em oportunidades.</p>
+        </header>
+
+        <ul class="services">
+          <li class="service service--lg" data-reveal>
+            <article class="service__card" data-tilt>
+              <div class="service__media">
+                <img src="assets/images/solucoes/sites-institucionais.svg" width="800" height="600" alt="Mockup de site institucional em um navegador, com cabeçalho, chamada principal, ilustração de prédios e cartões de serviços" loading="lazy" decoding="async">
+              </div>
+              <div class="service__body">
+                <h3>Sites Institucionais</h3>
+                <p>Sites profissionais para empresas apresentarem sua marca, história, serviços e diferenciais.</p>
+              </div>
+              <span class="service__glare" aria-hidden="true"></span>
+            </article>
+          </li>
+          <li class="service service--lg" data-reveal>
+            <article class="service__card" data-tilt>
+              <div class="service__media">
+                <img src="assets/images/solucoes/landing-pages.svg" width="800" height="600" alt="Mockup de landing page com produto em destaque, botão de chamada para ação e formulário de captação em um celular" loading="lazy" decoding="async">
+              </div>
+              <div class="service__body">
+                <h3>Landing Pages</h3>
+                <p>Páginas estratégicas para campanhas, divulgação de produtos e captação de clientes.</p>
+              </div>
+              <span class="service__glare" aria-hidden="true"></span>
+            </article>
+          </li>
+          <li class="service" data-reveal>
+            <article class="service__card" data-tilt>
+              <div class="service__media">
+                <img src="assets/images/solucoes/sistemas-web.svg" width="800" height="600" alt="Interface de sistema web com painel administrativo, indicadores, gráfico de linha e gráfico de barras" loading="lazy" decoding="async">
+              </div>
+              <div class="service__body">
+                <h3>Sistemas Web</h3>
+                <p>Plataformas personalizadas, painéis administrativos e ferramentas digitais.</p>
+              </div>
+              <span class="service__glare" aria-hidden="true"></span>
+            </article>
+          </li>
+          <li class="service" data-reveal>
+            <article class="service__card" data-tilt>
+              <div class="service__media">
+                <img src="assets/images/solucoes/identidade-digital.svg" width="800" height="600" alt="Composição de identidade digital com símbolo de marca, paleta de cores, tipografia e componentes de interface" loading="lazy" decoding="async">
+              </div>
+              <div class="service__body">
+                <h3>Identidade Digital</h3>
+                <p>Apresentação visual, interfaces e experiências digitais alinhadas à marca.</p>
+              </div>
+              <span class="service__glare" aria-hidden="true"></span>
+            </article>
+          </li>
+          <li class="service" data-reveal>
+            <article class="service__card" data-tilt>
+              <div class="service__media">
+                <img src="assets/images/solucoes/automacao-tecnologia.svg" width="800" height="600" alt="Placa eletrônica com microcontrolador conectada a sensor, atuador, nuvem, Wi-Fi e painel, com sinais de dados em movimento" loading="lazy" decoding="async">
+              </div>
+              <div class="service__body">
+                <h3>Automação e Tecnologia</h3>
+                <p>Soluções envolvendo integração de sistemas, eletrônica e automação.</p>
+              </div>
+              <span class="service__glare" aria-hidden="true"></span>
+            </article>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- =============================== PROJETOS =============================== -->
+    <section class="section projects" id="projetos" aria-labelledby="projects-title">
+      <div class="container">
+        <header class="section-head section-head--split">
+          <div>
+            <p class="pill" data-reveal><span class="pill__dot" aria-hidden="true"></span>Nossos Projetos</p>
+            <h2 class="section-title" id="projects-title" data-split>Projetos que transformam ideias em realidade.</h2>
+          </div>
+          <p class="section-intro" data-reveal>Cada projeto representa uma oportunidade de explorar novas possibilidades e criar algo único. Na DevGenius, desenvolvemos experiências digitais que unem criatividade, tecnologia e funcionalidade.</p>
+        </header>
+
+        <div class="filters" role="group" aria-label="Filtrar projetos por categoria" data-reveal>
+          <button class="filter is-active" type="button" data-filter="todos" aria-pressed="true">Todos</button>
+          <button class="filter" type="button" data-filter="sites" aria-pressed="false">Sites</button>
+          <button class="filter" type="button" data-filter="sistemas" aria-pressed="false">Sistemas</button>
+          <button class="filter" type="button" data-filter="especiais" aria-pressed="false">Projetos Especiais</button>
+          <span class="filters__count" aria-live="polite" data-project-count></span>
+        </div>
+
+        <!-- Os cartões são gerados a partir da lista PROJECTS em script.js -->
+        <ul class="project-grid" data-project-grid></ul>
+        <noscript><p class="note">Ative o JavaScript para visualizar o portfólio interativo.</p></noscript>
+
+        <p class="note projects__note">
+          <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+          <span>Projetos marcados como <strong>Conceito</strong> são estudos de demonstração criados pela DevGenius para apresentar capacidades técnicas. Eles não representam trabalhos entregues a clientes.</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- =============================== PARCEIROS =============================== -->
+    <section class="section partners" id="parceiros" aria-labelledby="partners-title">
+      <div class="partners__network" aria-hidden="true">
+        <svg viewBox="0 0 1200 500" preserveAspectRatio="none">
+          <path d="M0 360 C 250 360, 300 160, 600 160 S 950 360, 1200 360" />
+          <path d="M0 160 C 250 160, 300 360, 600 360 S 950 160, 1200 160" />
+          <path d="M0 260 H 1200" />
+        </svg>
+      </div>
+      <div class="container">
+        <header class="section-head section-head--center">
+          <p class="pill" data-reveal><span class="pill__dot" aria-hidden="true"></span>Nossos Parceiros</p>
+          <h2 class="section-title" id="partners-title" data-split>Conexões que impulsionam novas possibilidades.</h2>
+          <p class="section-intro" data-reveal>Acreditamos que a tecnologia também cresce através de conexões, colaboração e parcerias.</p>
+        </header>
+
+        <!--
+          LOGOTIPOS OFICIAIS
+          Salve o arquivo oficial de cada parceiro em assets/logos/ e informe o caminho
+          no atributo data-logo (ex.: data-logo="assets/logos/exact-ti.svg").
+          Use data-logo-bg="light" se o logotipo oficial for escuro e precisar de fundo claro.
+          Enquanto data-logo estiver vazio, o nome da empresa é exibido em texto simples.
+        -->
+        <ul class="partner-grid">
+          <li data-reveal>
+            <a class="partner" href="https://exactti.com/" target="_blank" rel="noopener noreferrer" data-tilt>
+              <span class="partner__stage" data-logo="" data-logo-bg="" data-name="Exact-Ti">
+                <span class="partner__wordmark">Exact-Ti</span>
+              </span>
+              <span class="partner__info">
+                <span class="partner__name">Exact-Ti</span>
+                <span class="partner__url">exactti.com</span>
+              </span>
+              <span class="partner__cta">Visitar site oficial da Exact-Ti <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span>
+              <span class="service__glare" aria-hidden="true"></span>
+            </a>
+          </li>
+          <li data-reveal>
+            <a class="partner" href="https://oncotime.com.br/" target="_blank" rel="noopener noreferrer" data-tilt>
+              <span class="partner__stage" data-logo="" data-logo-bg="" data-name="OncoTime">
+                <span class="partner__wordmark">OncoTime</span>
+              </span>
+              <span class="partner__info">
+                <span class="partner__name">OncoTime</span>
+                <span class="partner__url">oncotime.com.br</span>
+              </span>
+              <span class="partner__cta">Visitar site oficial da OncoTime <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span>
+              <span class="service__glare" aria-hidden="true"></span>
+            </a>
+          </li>
+          <li data-reveal>
+            <a class="partner" href="https://malhaacao.com.br/" target="_blank" rel="noopener noreferrer" data-tilt>
+              <span class="partner__stage" data-logo="" data-logo-bg="" data-name="Malha Ação">
+                <span class="partner__wordmark">Malha Ação</span>
+              </span>
+              <span class="partner__info">
+                <span class="partner__name">Malha Ação</span>
+                <span class="partner__url">malhaacao.com.br</span>
+              </span>
+              <span class="partner__cta">Visitar site oficial da Malha Ação <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span>
+              <span class="service__glare" aria-hidden="true"></span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================================ CONTATO ================================ -->
+    <section class="section contact" id="contato" aria-labelledby="contact-title">
+      <div class="container contact__grid">
+        <div class="contact__info">
+          <p class="pill" data-reveal><span class="pill__dot" aria-hidden="true"></span>Entre em Contato</p>
+          <h2 class="section-title" id="contact-title" data-split>Vamos transformar ideias em realidade?</h2>
+          <p class="section-intro" data-reveal>Tem um projeto, uma ideia ou deseja conhecer nosso trabalho? Entre em contato com a DevGenius.</p>
+
+          <div class="contact__visual" aria-hidden="true">
+            <canvas data-globe></canvas>
+            <span class="contact__visual-ring"></span>
+          </div>
+
+          <ul class="contact__channels">
+            <li class="channel" data-reveal>
+              <span class="channel__icon"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span>
+              <span class="channel__text">
+                <span class="channel__label">Telefone</span>
+                <span class="channel__value" data-phone>34 99500781</span>
+              </span>
+              <button class="channel__action" type="button" data-copy="34 99500781" aria-label="Copiar o número de telefone 34 99500781">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span data-copy-label>Copiar</span>
+              </button>
+            </li>
+            <li class="channel" data-reveal>
+              <span class="channel__icon"><svg class="icon" aria-hidden="true"><use href="#i-instagram"/></svg></span>
+              <span class="channel__text">
+                <span class="channel__label">Instagram</span>
+                <span class="channel__value">@devgenius_tech</span>
+              </span>
+              <a class="channel__action" href="https://www.instagram.com/devgenius_tech/" target="_blank" rel="noopener noreferrer" aria-label="Abrir o Instagram @devgenius_tech em nova aba">
+                <span>Seguir</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <form class="form" data-contact-form novalidate data-reveal>
+          <div class="form__head">
+            <h3>Envie sua mensagem</h3>
+            <p>Campos marcados com * são obrigatórios.</p>
+          </div>
+
+          <div class="form__row">
+            <div class="field">
+              <label for="contato-nome">Nome *</label>
+              <input id="contato-nome" name="nome" type="text" autocomplete="name" required minlength="2" maxlength="80" aria-describedby="erro-nome">
+              <span class="field__error" id="erro-nome" aria-live="polite"></span>
+            </div>
+            <div class="field">
+              <label for="contato-email">E-mail *</label>
+              <input id="contato-email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="120" aria-describedby="erro-email">
+              <span class="field__error" id="erro-email" aria-live="polite"></span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="contato-assunto">Assunto *</label>
+            <input id="contato-assunto" name="assunto" type="text" required minlength="3" maxlength="120" aria-describedby="erro-assunto">
+            <span class="field__error" id="erro-assunto" aria-live="polite"></span>
+          </div>
+          <div class="field">
+            <label for="contato-mensagem">Mensagem *</label>
+            <textarea id="contato-mensagem" name="mensagem" rows="5" required minlength="10" maxlength="2000" aria-describedby="erro-mensagem"></textarea>
+            <span class="field__error" id="erro-mensagem" aria-live="polite"></span>
+          </div>
+
+          <button class="btn btn--primary btn--block" type="submit" data-submit>
+            <span data-submit-label>Enviar mensagem</span>
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </button>
+
+          <div class="form__status" role="status" aria-live="polite" data-form-status hidden></div>
+          <p class="form__config" data-form-config>
+            <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+            <span>O envio online deste formulário ainda precisa ser configurado. Até lá, fale com a DevGenius pelo Instagram ou telefone.</span>
+          </p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================================ RODAPÉ ================================ -->
+  <footer class="footer">
+    <div class="container footer__inner">
+      <div class="footer__brand">
+        <a class="logo logo--lg" href="#inicio">DEVGENIUS<span>.</span></a>
+        <p>Transformamos ideias em possibilidades extraordinárias.</p>
+      </div>
+      <nav class="footer__nav" aria-label="Rodapé">
+        <a href="#inicio">Início</a>
+        <a href="#sobre">Sobre nós</a>
+        <a href="#solucoes">Soluções</a>
+        <a href="#projetos">Projetos</a>
+        <a href="#parceiros">Parceiros</a>
+        <a href="#contato">Contato</a>
+      </nav>
+      <div class="footer__contact">
+        <a href="https://www.instagram.com/devgenius_tech/" target="_blank" rel="noopener noreferrer">
+          <svg class="icon" aria-hidden="true"><use href="#i-instagram"/></svg>@devgenius_tech
+        </a>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg>34 99500781</span>
+      </div>
+    </div>
+    <div class="container footer__bottom">
+      <span>© <span data-year>2026</span> DevGenius. Todos os direitos reservados.</span>
+      <a href="#inicio" class="footer__top">Voltar ao topo <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+    </div>
+  </footer>
+
+  <!-- Apresentação expandida de projeto -->
+  <dialog class="project-dialog" data-project-dialog aria-labelledby="dialog-title">
+    <div class="project-dialog__inner">
+      <button class="project-dialog__close" type="button" data-dialog-close aria-label="Fechar detalhes do projeto">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+      <div class="project-dialog__media">
+        <div class="device">
+          <div class="device__screen"><img alt="" data-dialog-img width="1440" height="900"></div>
+          <div class="device__base" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="project-dialog__body">
+        <div class="project-dialog__meta">
+          <span class="badge" data-dialog-status></span>
+          <span class="project-dialog__cat" data-dialog-cat></span>
+        </div>
+        <h3 id="dialog-title" data-dialog-title></h3>
+        <p class="project-dialog__desc" data-dialog-desc></p>
+        <h4>Destaques</h4>
+        <ul class="project-dialog__list" data-dialog-highlights></ul>
+        <h4>Tecnologias</h4>
+        <ul class="chips" data-dialog-tech></ul>
+        <div class="project-dialog__actions" data-dialog-actions></div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="script.js"></script>
+</body>
+</html>
