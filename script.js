@@ -10,7 +10,6 @@
    6. Interações 3D (tilt, parallax, botões magnéticos)
    7. Visual de evolução (Sobre)
    8. Portfólio
-   9. Parceiros (logotipos oficiais)
   10. Globo do contato
   11. Formulário e cópia de telefone
   12. Inicialização
@@ -21,14 +20,13 @@
   /* 1. Configuração ------------------------------------------------------ */
 
   /**
-   * Formulário de contato.
-   * Para ativar o envio real, informe aqui a URL de um serviço que receba
-   * POST em JSON (por exemplo, um endpoint do Formspree ou um backend próprio).
-   * Enquanto estiver vazio, o formulário valida os dados mas NÃO envia nada
-   * e informa claramente ao visitante que o envio precisa ser configurado.
+   * Formulário de contato via WhatsApp.
+   * whatsapp: número no formato internacional, só dígitos (55 + DDD + número).
+   * Ao enviar, o formulário monta a mensagem e abre a conversa no WhatsApp;
+   * o visitante confirma o envio no próprio aplicativo.
    */
   const CONTACT_CONFIG = {
-    endpoint: ''
+    whatsapp: '553499500781'
   };
 
   /**
@@ -759,24 +757,6 @@
     });
   }
 
-  /* 9. Parceiros ---------------------------------------------------------- */
-  function initPartners() {
-    // Exibe o logotipo oficial quando o caminho é informado em data-logo.
-    $$('.partner__stage').forEach((stage) => {
-      const src = stage.dataset.logo;
-      if (!src) return;
-      const img = new Image();
-      img.alt = `Logotipo oficial da ${stage.dataset.name}`;
-      img.decoding = 'async';
-      img.loading = 'lazy';
-      img.onload = () => {
-        stage.innerHTML = '';
-        stage.appendChild(img);
-      };
-      img.src = src;
-    });
-  }
-
   /* 10. Globo do contato -------------------------------------------------- */
   function initGlobe() {
     const canvas = $('[data-globe]');
@@ -905,11 +885,7 @@
     const form = $('[data-contact-form]');
     if (!form) return;
     const status = $('[data-form-status]', form);
-    const submit = $('[data-submit]', form);
-    const submitLabel = $('[data-submit-label]', form);
-    const configNote = $('[data-form-config]', form);
     const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-    if (CONTACT_CONFIG.endpoint) configNote.hidden = true;
 
     const rules = {
       nome: (v) => (v.length < 2 ? 'Informe seu nome (mínimo de 2 caracteres).' : ''),
@@ -932,7 +908,7 @@
     };
 
     const showStatus = (type, html) => {
-      const icons = { success: 'i-check', error: 'i-alert', warning: 'i-alert' };
+      const icons = { info: 'i-chat', error: 'i-alert' };
       status.className = `form__status form__status--${type}`;
       status.innerHTML = `${icon(icons[type])}<span>${html}</span>`;
       status.hidden = false;
@@ -944,7 +920,7 @@
       input.addEventListener('input', () => { if (input.closest('.field').classList.contains('is-invalid')) validateField(input); });
     });
 
-    form.addEventListener('submit', async (e) => {
+    form.addEventListener('submit', (e) => {
       e.preventDefault();
       status.hidden = true;
       const results = inputs.map(validateField);
@@ -956,33 +932,29 @@
       }
 
       const data = Object.fromEntries(new FormData(form).entries());
+      const text = [
+        `Olá, DevGenius! Meu nome é ${data.nome.trim()}.`,
+        `E-mail: ${data.email.trim()}`,
+        `Assunto: ${data.assunto.trim()}`,
+        '',
+        data.mensagem.trim()
+      ].join('\n');
+      const url = `https://wa.me/${CONTACT_CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
 
-      if (!CONTACT_CONFIG.endpoint) {
-        showStatus('warning',
-          'Sua mensagem <strong>não foi enviada</strong>: o envio online deste formulário ainda não está configurado. ' +
-          'Fale com a DevGenius pelo Instagram <a href="https://www.instagram.com/devgenius_tech/" target="_blank" rel="noopener noreferrer">@devgenius_tech</a> ' +
-          'ou pelo telefone 34 99500781.');
-        return;
-      }
+      // Tenta abrir a conversa; o botão abaixo serve de alternativa caso o navegador bloqueie.
+      const opener = document.createElement('a');
+      opener.href = url;
+      opener.target = '_blank';
+      opener.rel = 'noopener noreferrer';
+      document.body.appendChild(opener);
+      opener.click();
+      opener.remove();
 
-      submit.setAttribute('aria-busy', 'true');
-      submitLabel.textContent = 'Enviando...';
-      try {
-        const res = await fetch(CONTACT_CONFIG.endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(data)
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        showStatus('success', 'Mensagem enviada com sucesso! A DevGenius responderá em breve.');
-        form.reset();
-        $$('.field', form).forEach((f) => f.classList.remove('is-valid', 'is-invalid'));
-      } catch (err) {
-        showStatus('error', 'Não foi possível enviar sua mensagem agora. Tente novamente em instantes ou fale conosco pelo Instagram @devgenius_tech.');
-      } finally {
-        submit.removeAttribute('aria-busy');
-        submitLabel.textContent = 'Enviar mensagem';
-      }
+      showStatus('info',
+        '<span>Sua mensagem está pronta no WhatsApp. Confira os dados e toque em <strong>enviar</strong> na conversa para concluir. ' +
+        'Se o WhatsApp não abriu, use o botão abaixo.</span>' +
+        `<a class="btn btn--small btn--primary form__status__link" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">` +
+        `${icon('i-chat')}<span>Abrir conversa no WhatsApp</span></a>`);
     });
   }
 
@@ -1013,7 +985,7 @@
     if (year) year.textContent = String(new Date().getFullYear());
 
     const steps = [initNav, initReveal, initHero3D, initTilt, initHeroParallax, initMagnetic,
-      initEvolution, initProjects, initPartners, initGlobe, initContactForm, initCopy];
+      initEvolution, initProjects, initGlobe, initContactForm, initCopy];
     steps.forEach((fn) => {
       try { fn(); } catch (err) { /* Um módulo com falha não interrompe os demais. */ }
     });

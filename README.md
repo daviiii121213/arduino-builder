@@ -9,7 +9,7 @@ Destaques:
 - Navegação fixa com indicador da seção ativa, ocultação inteligente ao rolar e menu móvel animado (com foco preso, tecla Esc e travamento da rolagem).
 - Visuais originais: mockups vetoriais das soluções e dos projetos, camadas 3D em CSS mostrando a evolução de uma ideia e um globo de conexões em canvas.
 - Portfólio com filtros, cartões com inclinação 3D e apresentação expandida de cada projeto.
-- Formulário com validação e mensagens de erro claras, **sem simular envio**.
+- Formulário com validação que abre o WhatsApp com a mensagem pronta.
 - Respeita `prefers-reduced-motion`, funciona pelo teclado, tem foco visível e não gera rolagem horizontal entre 360 px e telas largas.
 
 ## Como rodar localmente
@@ -47,17 +47,11 @@ Os projetos marcados como **Conceito** são estudos de demonstração. Eles não
 
 ### Logotipos dos parceiros
 
-Os sites oficiais (exactti.com, oncotime.com.br e malhaacao.com.br) não puderam ser acessados no ambiente em que o site foi construído. Por isso **nenhum logotipo foi inventado**: cada cartão mostra o nome da empresa em texto simples até o arquivo oficial ser adicionado.
+Os logotipos oficiais fornecidos ficam em `assets/logos/` (`exact-ti.svg`, `oncotime.svg` e `malha-acao.png`). O da Malha Ação foi recortado de uma imagem pequena (102 × 50 px), removendo o fundo; para mais nitidez, substitua `malha-acao.png` por um arquivo oficial em alta resolução ou SVG com o mesmo nome.
 
-Para usar o logotipo oficial:
+### Formulário de contato (WhatsApp)
 
-1. Salve o arquivo (de preferência SVG ou PNG transparente) em `assets/logos/`, por exemplo `assets/logos/exact-ti.svg`.
-2. No `index.html`, preencha o atributo `data-logo` do cartão: `data-logo="assets/logos/exact-ti.svg"`.
-3. Se o logotipo for escuro, adicione `data-logo-bg="light"` para exibi-lo sobre uma placa clara, sem alterar suas cores.
-
-### Formulário de contato
-
-Sem um serviço de envio configurado, o formulário valida os dados e informa ao visitante que a mensagem **não foi enviada**, indicando o Instagram e o telefone. Para ativar o envio, informe a URL de um serviço que receba `POST` em JSON (por exemplo, Formspree ou um backend próprio) em `CONTACT_CONFIG.endpoint`, no início do `script.js`.
+O formulário valida os campos e abre o WhatsApp com a mensagem pronta (nome, e-mail, assunto e mensagem). O visitante confirma o envio na própria conversa. O número fica em `CONTACT_CONFIG.whatsapp`, no início do `script.js`, no formato internacional só com dígitos (`55` + DDD + número).
 
 ### Open Graph
 
