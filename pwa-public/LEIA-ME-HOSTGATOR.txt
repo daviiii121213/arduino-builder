@@ -1,0 +1,16 @@
+Como publicar na HostGator (cPanel)
+
+1. cPanel > Gerenciador de Arquivos > abra public_html
+   (ou crie uma pasta, ex.: public_html/app, para usar seudominio.com.br/app).
+2. Clique em Carregar e envie o arquivo PersonalLifeUltra-PWA.zip.
+3. Clique com o botão direito no zip > Extract (Extrair). Os arquivos devem ficar
+   direto na pasta (index.html, manifest.webmanifest, sw.js, ícones, .htaccess).
+   Apague o zip depois.
+4. Verifique se o SSL (HTTPS) está ativo: cPanel > SSL/TLS Status > o domínio deve
+   estar com cadeado verde (AutoSSL é gratuito na HostGator).
+5. Abra https://seudominio.com.br (ou /app) no celular e instale:
+   Android: menu > Instalar app.  iPhone (Safari): Compartilhar > Adicionar à Tela de Início.
+
+Obs.: o arquivo .htaccess começa com ponto e pode ficar oculto no Gerenciador de
+Arquivos; ative "Mostrar arquivos ocultos" nas Configurações para vê-lo.
+Os dados de cada pessoa ficam salvos no próprio aparelho, não no servidor.

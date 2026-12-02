@@ -1,0 +1,13 @@
+# PERSONAL LIFE ULTRA (PWA) — configuração para Apache/HostGator
+AddType application/manifest+json .webmanifest
+AddType application/javascript .js
+
+# Força HTTPS (necessário para instalar o app e funcionar offline)
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# O service worker e a página não ficam presos em cache (para receber atualizações)
+<FilesMatch "(sw\.js|index\.html)$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>
