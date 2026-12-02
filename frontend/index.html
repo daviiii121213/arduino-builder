@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VIRTUAL BET</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="particles"></canvas><div class="bg-glow"></div>
+<div id="auth" style="display:none;position:relative;z-index:1;padding:16px"></div>
+<div class="app" id="shell" style="display:none">
+  <aside class="side" id="side">
+    <div class="logo">🎰 <b>VIRTUAL BET</b></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot"><div id="modeinfo"></div>Pontos 100% fictícios · sem valor monetário · sem compras reais.</div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <button class="btn ghost sm menu-btn" id="menu" aria-label="Menu">☰</button>
+      <h1 id="title">Painel</h1>
+      <div class="pill" id="lvl">Nv 1</div>
+      <div class="pill gold">🪙 <span id="pts">0</span></div>
+      <a class="pill" href="#profile" id="topav" style="text-decoration:none">🎮</a>
+    </div>
+    <div id="view"></div>
+  </main>
+</div>
+<div id="toasts"></div>
+<script src="js/local-server.js"></script>
+<script src="js/app.js"></script>
+<script src="js/games.js"></script>
+</body>
+</html>
