@@ -48,6 +48,8 @@ export function AppShell({ children, version }: { children: ReactNode; version: 
   const collapsed = !!settings.sidebar_collapsed;
   const keys = useMemo(() => effectiveShortcuts(settings.shortcuts), [settings.shortcuts]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => setNavOpen(false), [route.path]);
 
   // ambiente indicado na URL (ex.: vindo da pesquisa)
   useEffect(() => {
@@ -79,7 +81,8 @@ export function AppShell({ children, version }: { children: ReactNode; version: 
   }, [keys, collapsed, saveSettings, workspace, setWorkspace, lock]);
 
   return (
-    <div className={`shell ${collapsed ? "collapsed" : ""}`}>
+    <div className={`shell ${collapsed ? "collapsed" : ""} ${navOpen ? "nav-open" : ""}`}>
+      {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
       <aside className="sidebar" aria-label="Menu principal">
         <div className="brand">
           <img src={appIcon} alt="" />
@@ -107,17 +110,18 @@ export function AppShell({ children, version }: { children: ReactNode; version: 
       </aside>
       <div className="main">
         <header className="topbar">
+          <button className="btn icon ghost mobile-only" aria-label="Abrir menu" aria-expanded={navOpen} onClick={() => setNavOpen((o) => !o)}><Icon name="List" /></button>
           <div className="ws-switch" role="group" aria-label="Ambiente">
-            <button aria-pressed={workspace === "personal"} onClick={() => setWorkspace("personal")}><Icon name="User" size={15} /> PESSOAL</button>
-            <button aria-pressed={workspace === "family"} onClick={() => setWorkspace("family")} title={perm.family_id ? undefined : "Você ainda não participa de uma família"}><Icon name="Users" size={15} /> FAMÍLIA</button>
+            <button aria-pressed={workspace === "personal"} onClick={() => setWorkspace("personal")}><Icon name="User" size={15} /> <span className="ws-label">PESSOAL</span></button>
+            <button aria-pressed={workspace === "family"} onClick={() => setWorkspace("family")} title={perm.family_id ? undefined : "Você ainda não participa de uma família"}><Icon name="Users" size={15} /> <span className="ws-label">FAMÍLIA</span></button>
           </div>
           <button className="topbar-search" onClick={() => setSearchOpen(true)} aria-label="Abrir pesquisa global">
-            <Icon name="Search" size={16} /><span className="grow">Pesquisar…</span><span className="kbd">{keys.search}</span>
+            <Icon name="Search" size={16} /><span className="grow search-label">Pesquisar…</span><span className="kbd search-kbd">{keys.search}</span>
           </button>
           <span className="grow" />
           <span className="topbar-date">{fmtLongDate(new Date())}</span>
           <NotificationsButton />
-          <button className="btn icon ghost" aria-label="Configurações" title={`Configurações (${keys.settings})`} onClick={() => navigate("/config")}><Icon name="Settings" /></button>
+          <button className="btn icon ghost hide-mobile" aria-label="Configurações" title={`Configurações (${keys.settings})`} onClick={() => navigate("/config")}><Icon name="Settings" /></button>
           <div style={{ position: "relative" }}>
             <button className="btn ghost" style={{ padding: "0 6px", height: 40 }} aria-label="Menu do perfil" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
               <Avatar name={user.full_name} color={user.color} src={user.avatar} />
@@ -140,7 +144,7 @@ export function AppShell({ children, version }: { children: ReactNode; version: 
         <main className="content" id="conteudo">{children}</main>
         <footer className="app-footer">
           <span>PERSONAL LIFE ULTRA v{version}</span>
-          <span className="row"><Icon name="Database" size={12} /> Dados locais · {isTauri ? "funcionando offline" : isWebDemo ? "versão web: dados salvos neste navegador" : "modo de desenvolvimento"} · {workspace === "family" ? "Ambiente FAMÍLIA" : "Ambiente PESSOAL"}</span>
+          <span className="row hide-mobile"><Icon name="Database" size={12} /> Dados locais · {isTauri ? "funcionando offline" : isWebDemo ? "versão web: dados salvos neste navegador" : "modo de desenvolvimento"} · {workspace === "family" ? "Ambiente FAMÍLIA" : "Ambiente PESSOAL"}</span>
         </footer>
       </div>
       {searchOpen && <SearchOverlay onClose={() => setSearchOpen(false)} />}
