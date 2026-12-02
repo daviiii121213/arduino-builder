@@ -108,14 +108,13 @@ export function ChildrenPanel({ def, parentId, ws, canEdit, onChange }: { def: C
           {items.length === 0 && <p className="muted small" style={{ padding: 12 }}>Nenhum item ainda.</p>}
           {items.map((r, i) => (
             <div className={`list-item ${isDone(r) ? "done" : ""}`} key={r.id}>
-              {def.doneKey && editMode && (
+              {def.doneKey && (
                 <input type="checkbox" checked={isDone(r)} onChange={() => toggle(r)} aria-label={`Marcar "${r.title}" como concluído`} style={{ width: 18, height: 18, accentColor: "var(--primary)" }} />
               )}
               <div className="grow">
                 <div className="title">{r.title}</div>
                 {def.subtitle && <div className="muted tiny">{def.subtitle(r)}</div>}
               </div>
-              {!editMode && def.doneKey && isDone(r) && <span className="badge success">Comprado</span>}
               {canEditNow && (
                 <>
                   <button className="btn icon sm ghost" aria-label="Mover para cima" disabled={i === 0} onClick={() => move(r, -1)}><Icon name="ChevronUp" size={15} /></button>
