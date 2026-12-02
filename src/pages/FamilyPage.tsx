@@ -224,7 +224,8 @@ function MembersTab({ info, reload }: { info: Info; reload: () => void }) {
 
 function PermEditor({ member, info, reload, onClose }: { member: Info; info: Info; reload: () => void; onClose: () => void }) {
   const act = useFamilyActions(reload);
-  const [role, setRole] = useState<string>(member.role === "admin" ? "integrante" : member.role);
+  const [role, setRole] = useState<string>(member.role);
+  const adminsFull = (info.admins ?? 1) >= (info.max_admins ?? 2) && member.role !== "admin";
   const [set, setSet] = useState<Set<string>>(new Set(member.permissions ?? []));
   const toggle = (k: string, on: boolean) => setSet((s) => { const n = new Set(s); if (on) n.add(k); else n.delete(k); return n; });
   return (
@@ -236,9 +237,13 @@ function PermEditor({ member, info, reload, onClose }: { member: Info; info: Inf
           <select id="perm-role" className="input" style={{ maxWidth: 320 }} value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="integrante">Integrante (permissões padrão)</option>
             <option value="personalizado">Personalizado</option>
+            <option value="admin" disabled={adminsFull}>Administrador{adminsFull ? ` (limite de ${info.max_admins ?? 2} atingido)` : ""}</option>
           </select>
         </Field>
-        {role === "integrante" ? (
+        <p className="tiny muted">A família pode ter no máximo {info.max_admins ?? 2} administradores ({info.admins ?? 1} no momento).</p>
+        {role === "admin" ? (
+          <p className="muted small">Administradores têm todas as permissões: gerenciam integrantes, convites e permissões. Somente o administrador principal pode retirar outro administrador.</p>
+        ) : role === "integrante" ? (
           <p className="muted small">Integrantes visualizam e criam em todas as áreas, editam os próprios registros e não gerenciam integrantes, permissões, finanças ou documentos (criação).</p>
         ) : (
           <div className="table-wrap">
@@ -287,9 +292,9 @@ function PermissionsTab({ info, reload }: { info: Info; reload: () => void }) {
             <Avatar name={m.full_name} color={m.color} />
             <div className="grow">
               <div className="title">{m.full_name}</div>
-              <div className="tiny muted">{m.is_admin ? "Administrador: todas as permissões" : `${(m.permissions ?? []).length} permissões ativas`}</div>
+              <div className="tiny muted">{m.is_admin ? "Administrador principal: todas as permissões" : m.role === "admin" ? "Administrador: todas as permissões" : `${(m.permissions ?? []).length} permissões ativas`}</div>
             </div>
-            <span className="badge">{ROLE_LABEL[m.role]}</span>
+            <span className="badge">{m.is_admin ? "Administrador principal" : ROLE_LABEL[m.role]}</span>
             {!m.is_admin && <button className="btn sm" onClick={() => setEditing(m)}><Icon name="Shield" size={15} /> Editar permissões</button>}
           </div>
         ))}

@@ -11,6 +11,7 @@ use web_time::Instant;
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const MAX_PROFILES: i64 = 6;
 pub const MAX_FAMILY_MEMBERS: i64 = 6;
+pub const MAX_FAMILY_ADMINS: i64 = 2;
 
 pub struct Session {
     pub user_id: String,

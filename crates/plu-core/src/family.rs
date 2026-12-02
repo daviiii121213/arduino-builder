@@ -5,7 +5,7 @@
 //! conhecer o FAMILY ID não concede acesso — toda entrada exige convite com código
 //! temporário ou aprovação de quem gerencia integrantes.
 
-use crate::core::{audit, Ctx, MAX_FAMILY_MEMBERS};
+use crate::core::{audit, Ctx, MAX_FAMILY_ADMINS, MAX_FAMILY_MEMBERS};
 use crate::entities::{set_shared, ENTITIES};
 use crate::error::{ApiError, ApiResult};
 use crate::perms;
@@ -21,6 +21,10 @@ fn new_family_id() -> String {
 
 fn member_count(conn: &Connection, fid: &str) -> ApiResult<i64> {
     Ok(conn.query_row("SELECT COUNT(*) FROM family_members WHERE family_id = ?1", params![fid], |r| r.get(0))?)
+}
+
+fn admin_count(conn: &Connection, fid: &str) -> ApiResult<i64> {
+    Ok(conn.query_row("SELECT COUNT(*) FROM family_members WHERE family_id = ?1 AND role = 'admin'", params![fid], |r| r.get(0))?)
 }
 
 fn expire_old(conn: &Connection) -> ApiResult<()> {
@@ -97,6 +101,7 @@ pub fn info(conn: &Connection, ctx: &Ctx) -> ApiResult<Value> {
         "family": {"id": fam.id, "name": name, "created_at": created_at, "admin_id": fam.admin_id, "my_role": fam.role, "my_permissions": mine},
         "members": members, "invitations": invitations, "requests": requests, "available_profiles": available,
         "received_invitations": received, "my_requests": my_requests, "max_members": MAX_FAMILY_MEMBERS,
+        "admins": admin_count(conn, &fam.id)?, "max_admins": MAX_FAMILY_ADMINS,
         "areas": areas, "admin_permissions": admin_perms,
     }))
 }
@@ -305,9 +310,12 @@ pub fn remove_member(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Va
     if target == ctx.uid {
         return Err(ApiError::bad_request("Para sair da família, use a opção \"Sair da família\"."));
     }
-    let is_member: Option<String> = conn.query_row("SELECT user_id FROM family_members WHERE family_id = ?1 AND user_id = ?2", params![fam.id, target], |r| r.get(0)).optional()?;
-    if is_member.is_none() {
+    let role: Option<String> = conn.query_row("SELECT role FROM family_members WHERE family_id = ?1 AND user_id = ?2", params![fam.id, target], |r| r.get(0)).optional()?;
+    let Some(role) = role else {
         return Err(ApiError::not_found("Integrante não encontrado."));
+    };
+    if role == "admin" && ctx.uid != fam.admin_id {
+        return Err(ApiError::forbidden("Somente o administrador principal pode remover outro administrador."));
     }
     crate::db::tx(conn, |conn| {
         detach_member(conn, &fam.id, target, &fam.admin_id)?;
@@ -320,8 +328,20 @@ pub fn remove_member(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Va
 pub(crate) fn leave_inner(conn: &Connection, ctx: &Ctx, fid: &str, deleting_profile: bool) -> ApiResult<()> {
     let fam = ctx.family.as_ref().unwrap();
     let members = member_count(conn, fid)?;
-    if fam.role == "admin" && members > 1 {
-        return Err(ApiError::conflict("Transfira a administração para outro integrante antes de sair."));
+    if fam.admin_id == ctx.uid && members > 1 {
+        // Com um segundo administrador, ele assume como principal; sem ele, é preciso transferir antes.
+        let other: Option<String> = conn.query_row(
+            "SELECT user_id FROM family_members WHERE family_id = ?1 AND role = 'admin' AND user_id != ?2 LIMIT 1",
+            params![fid, ctx.uid], |r| r.get(0)).optional()?;
+        match other {
+            Some(o) => {
+                conn.execute("UPDATE families SET admin_id = ?1, updated_at = ?2 WHERE id = ?3", params![o, now(), fid])?;
+                detach_member(conn, fid, &ctx.uid, &o)?;
+                audit(conn, Some(&ctx.uid), Some(fid), if deleting_profile { "perfil_excluido" } else { "sair_familia" }, Some("family_members"), Some(&ctx.uid), None);
+                return Ok(());
+            }
+            None => return Err(ApiError::conflict("Transfira a administração para outro integrante antes de sair.")),
+        }
     }
     if members <= 1 {
         // último integrante: a família e seus registros familiares são excluídos
@@ -386,11 +406,18 @@ pub fn set_permissions(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<
     let fam = ctx.family.as_ref().unwrap();
     let target = util::arg_str(args, "user_id")?;
     if target == fam.admin_id {
-        return Err(ApiError::bad_request("O administrador possui todas as permissões."));
+        return Err(ApiError::bad_request("O administrador principal possui todas as permissões."));
     }
     let role = util::arg_str(args, "role")?;
-    if !matches!(role, "integrante" | "personalizado") {
+    if !matches!(role, "integrante" | "personalizado" | "admin") {
         return Err(ApiError::validation("role", "Papel inválido."));
+    }
+    let current: Option<String> = conn.query_row("SELECT role FROM family_members WHERE family_id = ?1 AND user_id = ?2", params![fam.id, target], |r| r.get(0)).optional()?;
+    if current.as_deref() == Some("admin") && role != "admin" && ctx.uid != fam.admin_id {
+        return Err(ApiError::forbidden("Somente o administrador principal pode retirar outro administrador."));
+    }
+    if role == "admin" && current.as_deref() != Some("admin") && admin_count(conn, &fam.id)? >= MAX_FAMILY_ADMINS {
+        return Err(ApiError::conflict(format!("A família já tem o máximo de {MAX_FAMILY_ADMINS} administradores.")));
     }
     let is_member: Option<String> = conn.query_row("SELECT user_id FROM family_members WHERE family_id = ?1 AND user_id = ?2", params![fam.id, target], |r| r.get(0)).optional()?;
     if is_member.is_none() {

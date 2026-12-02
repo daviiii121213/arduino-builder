@@ -49,7 +49,10 @@ function seedDeveloper() {
 }
 
 /** Versão web sem login: entra automaticamente com o perfil do desenvolvedor. */
+let autoLoginDone = false;
 function autoLogin() {
+  if (autoLoginDone) return;
+  autoLoginDone = true;
   const st = JSON.parse(call("app.status", "{}"));
   if (st.ok && (!st.data.session || st.data.session.locked)) {
     call("auth.login", JSON.stringify(DEV_LOGIN));

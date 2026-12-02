@@ -607,3 +607,32 @@ fn memory_core_roundtrip() {
     login(&core2, "ana");
     assert_eq!(ok(&core2, "rec.list", json!({"entity": "tasks"}))["total"], 1);
 }
+
+#[test]
+fn family_two_admins_max() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::open(dir.path()).unwrap();
+    register(&core, "user1", "Um");
+    let b = register(&core, "user2", "Dois");
+    let c = register(&core, "user3", "Tres");
+    ok(&core, "family.create", json!({"name": "F"}));
+    for (id, u) in [(&b, "user2"), (&c, "user3")] {
+        let code = ok(&core, "family.invite", json!({"user_id": id}))["code"].as_str().unwrap().to_string();
+        ok(&core, "auth.logout", json!({})); login(&core, u);
+        ok(&core, "family.accept_invite", json!({"code": code}));
+        ok(&core, "auth.logout", json!({})); login(&core, "user1");
+    }
+    ok(&core, "family.set_permissions", json!({"user_id": b, "role": "admin"}));
+    assert_eq!(err(&core, "family.set_permissions", json!({"user_id": c, "role": "admin"})).code, "conflict");
+    assert_eq!(ok(&core, "family.info", json!({}))["admins"], 2);
+    // segundo admin gerencia integrantes
+    ok(&core, "auth.logout", json!({})); login(&core, "user2");
+    ok(&core, "family.set_permissions", json!({"user_id": c, "role": "personalizado", "permissions": ["agenda.view"]}));
+    // principal sai: segundo admin assume
+    ok(&core, "auth.logout", json!({})); login(&core, "user1");
+    ok(&core, "family.leave", json!({"confirm": true}));
+    ok(&core, "auth.logout", json!({})); login(&core, "user2");
+    let info = ok(&core, "family.info", json!({}));
+    assert_eq!(info["family"]["admin_id"], b.as_str());
+    assert_eq!(info["members"].as_array().unwrap().len(), 2);
+}
