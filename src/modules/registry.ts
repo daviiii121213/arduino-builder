@@ -28,7 +28,7 @@ const milestones: ChildDef = {
   fields: [title("Marco"), { key: "due_date", label: "Prazo", type: "date" }, { key: "assignee_id", label: "Responsável", type: "member", workspaces: ["family"] }],
 };
 const shoppingItems: ChildDef = {
-  entity: "shopping_items", label: "Itens", parentKey: "list_id", doneKey: "bought",
+  entity: "shopping_items", label: "Itens", parentKey: "list_id", doneKey: "bought", viewFirst: true,
   fields: [title("Produto"), { key: "quantity", label: "Quantidade", type: "number", min: 0, step: 0.1 }, { key: "unit", label: "Unidade", type: "text", placeholder: "un, kg, L" },
     { key: "est_price", label: "Preço estimado (unitário)", type: "money" }, category(), { key: "assignee_id", label: "Responsável", type: "member", workspaces: ["family"] }],
   subtitle: (r) => [r.quantity ? `${String(r.quantity).replace(".", ",")} ${r.unit ?? ""}` : "", r.category, r.assignee_name].filter(Boolean).join(" · "),

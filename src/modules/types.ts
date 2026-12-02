@@ -57,6 +57,8 @@ export interface ChildDef {
   fields: FieldDef[];
   /** Descrição curta sob o título do item. */
   subtitle?: (r: Rec) => ReactNode;
+  /** Mostra só a lista; controles aparecem ao clicar em "Editar". */
+  viewFirst?: boolean;
 }
 
 export interface ModuleViewProps {

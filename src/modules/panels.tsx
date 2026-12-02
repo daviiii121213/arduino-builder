@@ -42,6 +42,8 @@ export function ChildrenPanel({ def, parentId, ws, canEdit, onChange }: { def: C
   const { toast, confirm } = useApp();
   const [quick, setQuick] = useState("");
   const [editing, setEditing] = useState<Rec | null | "new">(null);
+  const [editMode, setEditMode] = useState(!def.viewFirst);
+  const canEditNow = canEdit && editMode;
   const { data, loading, reload } = useAsync(
     () => call<{ items: Rec[] }>("rec.list", { entity: def.entity, scope: ws, filters: { [def.parentKey]: parentId }, page_size: 500, sort: "position ASC" }),
     [def.entity, parentId, ws],
@@ -92,21 +94,29 @@ export function ChildrenPanel({ def, parentId, ws, canEdit, onChange }: { def: C
     <section className="col" aria-label={def.label}>
       <div className="row between">
         <h3>{def.label}</h3>
-        {def.doneKey && items.length > 0 && <span className="badge">{done}/{items.length} concluídos</span>}
+        <div className="row">
+          {def.doneKey && items.length > 0 && <span className="badge">{done}/{items.length} concluídos</span>}
+          {def.viewFirst && canEdit && (
+            <button className="btn sm" onClick={() => setEditMode((m) => !m)}>
+              <Icon name={editMode ? "Check" : "Pencil"} size={15} /> {editMode ? "Concluir edição" : "Editar"}
+            </button>
+          )}
+        </div>
       </div>
       {loading ? <Loading /> : (
         <div className="list card">
           {items.length === 0 && <p className="muted small" style={{ padding: 12 }}>Nenhum item ainda.</p>}
           {items.map((r, i) => (
             <div className={`list-item ${isDone(r) ? "done" : ""}`} key={r.id}>
-              {def.doneKey && (
+              {def.doneKey && editMode && (
                 <input type="checkbox" checked={isDone(r)} onChange={() => toggle(r)} aria-label={`Marcar "${r.title}" como concluído`} style={{ width: 18, height: 18, accentColor: "var(--primary)" }} />
               )}
               <div className="grow">
                 <div className="title">{r.title}</div>
                 {def.subtitle && <div className="muted tiny">{def.subtitle(r)}</div>}
               </div>
-              {canEdit && (
+              {!editMode && def.doneKey && isDone(r) && <span className="badge success">Comprado</span>}
+              {canEditNow && (
                 <>
                   <button className="btn icon sm ghost" aria-label="Mover para cima" disabled={i === 0} onClick={() => move(r, -1)}><Icon name="ChevronUp" size={15} /></button>
                   <button className="btn icon sm ghost" aria-label="Mover para baixo" disabled={i === items.length - 1} onClick={() => move(r, 1)}><Icon name="ChevronDown" size={15} /></button>
@@ -118,7 +128,7 @@ export function ChildrenPanel({ def, parentId, ws, canEdit, onChange }: { def: C
           ))}
         </div>
       )}
-      {canEdit && (
+      {canEditNow && (
         <div className="row">
           <input className="input" value={quick} onChange={(e) => setQuick(e.target.value)} placeholder={`Adicionar a ${def.label.toLowerCase()}…`} aria-label={`Novo item em ${def.label}`}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
