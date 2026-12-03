@@ -457,3 +457,10 @@ button.list-item:hover { background: var(--bg-hover); }
 .plan-price small { font-weight: 500; color: var(--text-3); font-size: 0.75rem; }
 .plan-total { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-sunken); }
 @media (max-width: 520px) { .plan-grid { grid-template-columns: 1fr; } }
+.toast { align-items: center; }
+.toast-action { background: transparent; color: inherit; border-color: currentColor; height: 30px; flex: none; }
+
+/* ---------- botão de ação rápida ---------- */
+.fab { position: fixed; right: 24px; bottom: 44px; width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--primary); color: #fff; box-shadow: var(--shadow-lg); display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 35; transition: transform var(--dur); }
+.fab:hover { transform: scale(1.06); }
+@media (max-width: 760px) { .fab { right: 16px; bottom: 20px; } .toasts { bottom: 90px; } }

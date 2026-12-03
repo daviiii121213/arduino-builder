@@ -38,6 +38,13 @@ interface Toast {
   id: number;
   text: string;
   kind: "ok" | "error";
+  action?: ToastAction;
+}
+
+/** Ação oferecida no aviso (ex.: "Desfazer"). */
+export interface ToastAction {
+  label: string;
+  run: () => void | Promise<void>;
 }
 
 interface AppCtx {
@@ -50,7 +57,7 @@ interface AppCtx {
   saveSettings: (v: Settings) => Promise<void>;
   workspace: Workspace;
   setWorkspace: (w: Workspace) => void;
-  toast: (text: string, kind?: "ok" | "error") => void;
+  toast: (text: string, kind?: "ok" | "error", action?: ToastAction) => void;
   confirm: (o: ConfirmOpts) => Promise<boolean>;
   logout: () => Promise<void>;
   lock: () => Promise<void>;
@@ -108,10 +115,10 @@ export function AppProvider({ initialUser, children, onLoggedOut, onLocked }: { 
     return () => mq?.removeEventListener?.("change", h);
   }, [settings]);
 
-  const toast = useCallback((text: string, kind: "ok" | "error" = "ok") => {
+  const toast = useCallback((text: string, kind: "ok" | "error" = "ok", action?: ToastAction) => {
     const id = ++tid.current;
-    setToasts((t) => [...t, { id, text, kind }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "error" ? 6000 : 3200);
+    setToasts((t) => [...t, { id, text, kind, action }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "error" ? 6000 : action ? 7000 : 3200);
   }, []);
 
   const confirm = useCallback((o: ConfirmOpts) => new Promise<boolean>((resolve) => setConfirmState({ ...o, resolve })), []);
@@ -147,7 +154,10 @@ export function AppProvider({ initialUser, children, onLoggedOut, onLocked }: { 
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind === "error" ? "error" : ""}`} role={t.kind === "error" ? "alert" : "status"}>
             <Icon name={t.kind === "error" ? "AlertCircle" : "CheckCircle2"} size={18} />
-            <span>{t.text}</span>
+            <span className="grow">{t.text}</span>
+            {t.action && (
+              <button className="btn sm toast-action" onClick={async () => { setToasts((x) => x.filter((y) => y.id !== t.id)); await t.action!.run(); }}>{t.action.label}</button>
+            )}
           </div>
         ))}
       </div>

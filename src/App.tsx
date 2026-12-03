@@ -6,6 +6,7 @@ import { AuthScreen, LockScreen } from "./pages/AuthScreen";
 import { AppShell } from "./layouts/AppShell";
 import { useRoute } from "./hooks/router";
 import { Dashboard } from "./pages/Dashboard";
+import { TodayPage } from "./pages/TodayPage";
 import { PersonalHub, ModuleRoute } from "./pages/Hubs";
 import { FamilyPage } from "./pages/FamilyPage";
 import { CalendarPage } from "./pages/CalendarPage";
@@ -41,6 +42,7 @@ function Routes() {
   const p = route.parts;
   switch (p[0]) {
     case undefined: return <Dashboard />;
+    case "hoje": return <TodayPage />;
     case "pessoal": return <PersonalHub />;
     case "familia": return <FamilyPage />;
     case "agenda": return <CalendarPage />;

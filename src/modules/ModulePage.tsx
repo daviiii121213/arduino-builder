@@ -39,7 +39,7 @@ export function RecordDrawer({ mod, ws, id, onClose, onChanged, onEdit, occurren
     if (!(await confirm({ title: `Excluir ${mod.singular.toLowerCase()}?`, message: <>“{r.title}” será movido para a lixeira. Você pode restaurá-lo em Configurações › Lixeira.</>, confirmLabel: "Mover para a lixeira", danger: true }))) return;
     try {
       await call("rec.delete", { entity: mod.entity, id });
-      toast("Movido para a lixeira.");
+      toast("Movido para a lixeira.", "ok", { label: "Desfazer", run: async () => { await call("rec.restore", { entity: mod.entity, id }); onChanged(); window.dispatchEvent(new CustomEvent("plu:changed")); } });
       onChanged();
       onClose();
     } catch (e) {
@@ -209,8 +209,10 @@ export function ModulePage({ mod, ws, embedded, baseFilters }: { mod: ModuleDef;
 
   const toggleDone = async (r: Rec) => {
     try {
-      await call("rec.update", { entity: mod.entity, id: r.id, values: { status: r.status === "concluida" ? "pendente" : "concluida" } });
+      const was = r.status;
+      await call("rec.update", { entity: mod.entity, id: r.id, values: { status: was === "concluida" ? "pendente" : "concluida" } });
       reload();
+      if (was !== "concluida") toast(`"${r.title}" concluída.`, "ok", { label: "Desfazer", run: async () => { await call("rec.update", { entity: mod.entity, id: r.id, values: { status: was } }); reload(); } });
     } catch (e) {
       toast((e as Error).message, "error");
     }

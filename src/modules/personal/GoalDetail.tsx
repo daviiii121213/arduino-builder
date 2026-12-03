@@ -57,7 +57,10 @@ export function GoalDetail({ record, reload }: DetailProps) {
         Atual: <b>{num(record.current_value, 2)}</b>{target ? <> de <b>{num(target, 2)}</b></> : null} {record.indicator ?? ""}
         {record.milestones_total ? ` · ${record.milestones_done}/${record.milestones_total} marcos` : ""}
       </p>
-      {canEdit && (
+      {record.linked && (
+        <div className="alert small"><Icon name="Zap" size={16} /><span>Atualizada automaticamente {record.linked === "habito" ? "pelos dias registrados no hábito ligado" : `pelos lançamentos de "${record.data?.link_category}"`} desde {record.start_date ? record.start_date.split("-").reverse().join("/") : "a criação da meta"}.</span></div>
+      )}
+      {canEdit && !record.linked && (
         <form className="row wrap" onSubmit={(e) => { e.preventDefault(); const n = Number(val.replace(",", ".")); if (!Number.isFinite(n)) { toast("Informe um número válido.", "error"); return; } save(n); }}>
           <label className="small" htmlFor={`gv-${record.id}`}>Novo valor atual</label>
           <input id={`gv-${record.id}`} className="input" type="number" step="0.01" style={{ width: 140 }} value={val} onChange={(e) => setVal(e.target.value)} />

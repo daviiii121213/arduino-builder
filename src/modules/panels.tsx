@@ -80,6 +80,7 @@ export function ChildrenPanel({ def, parentId, ws, canEdit, onChange }: { def: C
     await call("rec.delete", { entity: def.entity, id: r.id });
     reload();
     onChange();
+    toast(`"${r.title}" excluído.`, "ok", { label: "Desfazer", run: async () => { await call("rec.restore", { entity: def.entity, id: r.id }); reload(); onChange(); } });
   };
   const move = async (r: Rec, dir: -1 | 1) => {
     const idx = items.findIndex((x) => x.id === r.id);

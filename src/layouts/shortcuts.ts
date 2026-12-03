@@ -8,6 +8,7 @@ export interface ShortcutDef {
 
 export const SHORTCUTS: ShortcutDef[] = [
   { action: "search", label: "Abrir pesquisa global", combo: "Ctrl+K" },
+  { action: "quick", label: "Ação rápida (criar por texto)", combo: "Ctrl+J" },
   { action: "new", label: "Criar novo registro no contexto atual", combo: "Ctrl+N" },
   { action: "save", label: "Salvar formulário", combo: "Ctrl+S", fixed: true },
   { action: "settings", label: "Abrir configurações", combo: "Ctrl+," },

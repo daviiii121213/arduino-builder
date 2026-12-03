@@ -5,6 +5,7 @@ import { Icon, type IconName } from "../components/Icon";
 import { Avatar } from "../components/ui";
 import { navigate, useRoute } from "../hooks/router";
 import { SearchOverlay } from "./Search";
+import { QuickAdd } from "./QuickAdd";
 import { NotificationsButton } from "./Notifications";
 import { comboFromEvent, effectiveShortcuts } from "./shortcuts";
 import { fmtLongDate } from "../utils/format";
@@ -21,6 +22,7 @@ interface NavItem {
 export const NAV: Array<{ section?: string; items: NavItem[] }> = [
   { items: [
     { to: "/", label: "Início", icon: "Home", match: (p) => p === "/" },
+    { to: "/hoje", label: "Hoje", icon: "Sun", match: (p) => p === "/hoje" },
     { to: "/pessoal", label: "Pessoal", icon: "User", match: (p) => p === "/pessoal" },
     { to: "/familia", label: "Família", icon: "Users", match: (p) => p === "/familia" },
   ] },
@@ -45,6 +47,7 @@ export function AppShell({ children, version }: { children: ReactNode; version: 
   const { user, workspace, setWorkspace, settings, saveSettings, perm, lock, logout } = useApp();
   const route = useRoute();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
   const collapsed = !!settings.sidebar_collapsed;
   const keys = useMemo(() => effectiveShortcuts(settings.shortcuts), [settings.shortcuts]);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -69,6 +72,7 @@ export function AppShell({ children, version }: { children: ReactNode; version: 
       e.preventDefault();
       switch (action) {
         case "search": setSearchOpen(true); break;
+        case "quick": setQuickOpen(true); break;
         case "new": window.dispatchEvent(new CustomEvent("plu:new")); break;
         case "settings": navigate("/config"); break;
         case "home": navigate("/"); break;
@@ -155,6 +159,8 @@ export function AppShell({ children, version }: { children: ReactNode; version: 
         </footer>
       </div>
       {searchOpen && <SearchOverlay onClose={() => setSearchOpen(false)} />}
+      <button className="fab" aria-label={`Ação rápida (${keys.quick})`} title={`Ação rápida (${keys.quick})`} onClick={() => setQuickOpen(true)}><Icon name="Plus" size={28} /></button>
+      {quickOpen && <QuickAdd onClose={() => setQuickOpen(false)} />}
     </div>
   );
 }

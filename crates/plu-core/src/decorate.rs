@@ -134,6 +134,7 @@ pub fn decorate(conn: &Connection, ctx: &Ctx, d: &EntityDef, rows: &mut [Row]) -
                 let id = r["id"].as_str().unwrap_or_default().to_string();
                 r.insert("milestones_total".into(), json!(num(ms.get(&id), 0) as i64));
                 r.insert("milestones_done".into(), json!(num(ms.get(&id), 1) as i64));
+                link_goal(conn, r)?;
             }
         }
         "shopping_lists" => {
@@ -252,6 +253,45 @@ pub fn decorate(conn: &Connection, ctx: &Ctx, d: &EntityDef, rows: &mut [Row]) -
             }
         }
         _ => {}
+    }
+    Ok(())
+}
+
+/// Meta ligada a um hábito (conta os dias registrados) ou a uma categoria financeira
+/// (soma os lançamentos). O valor é recalculado a cada leitura: `current_value` e
+/// `progress` passam a refletir os registros reais desde o início da meta.
+fn link_goal(conn: &Connection, r: &mut Row) -> ApiResult<()> {
+    let data = r.get("data").cloned().unwrap_or(Value::Null);
+    let link = data.get("link_type").and_then(|v| v.as_str()).unwrap_or("nenhum");
+    if link == "nenhum" {
+        return Ok(());
+    }
+    let since = r.get("start_date").and_then(|v| v.as_str()).map(String::from)
+        .unwrap_or_else(|| r.get("created_at").and_then(|v| v.as_str()).unwrap_or("0000-01-01")[..10].to_string());
+    let value: f64 = match link {
+        "habito" => {
+            let Some(h) = data.get("link_habit").and_then(|v| v.as_str()) else { return Ok(()) };
+            conn.query_row("SELECT COUNT(*) FROM habit_logs WHERE habit_id = ?1 AND log_date >= ?2", rusqlite::params![h, since], |x| x.get::<_, f64>(0))?
+        }
+        "financas" => {
+            let Some(cat) = data.get("link_category").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) else { return Ok(()) };
+            let kind = data.get("link_kind").and_then(|v| v.as_str()).unwrap_or("receita");
+            let (sql, key) = if r.get("scope").and_then(|v| v.as_str()) == Some("family") {
+                ("SELECT COALESCE(SUM(amount),0) FROM transactions WHERE scope = 'family' AND family_id = ?1 AND deleted_at IS NULL AND plu_norm(category) = plu_norm(?2) AND kind = ?3 AND date >= ?4",
+                 r.get("family_id").and_then(|v| v.as_str()).unwrap_or_default().to_string())
+            } else {
+                ("SELECT COALESCE(SUM(amount),0) FROM transactions WHERE scope = 'personal' AND owner_id = ?1 AND deleted_at IS NULL AND plu_norm(category) = plu_norm(?2) AND kind = ?3 AND date >= ?4",
+                 r.get("owner_id").and_then(|v| v.as_str()).unwrap_or_default().to_string())
+            };
+            conn.query_row(sql, rusqlite::params![key, cat, kind, since], |x| x.get::<_, f64>(0))?
+        }
+        _ => return Ok(()),
+    };
+    let value = (value * 100.0).round() / 100.0;
+    r.insert("current_value".into(), json!(value));
+    r.insert("linked".into(), json!(link));
+    if let Some(t) = r.get("target_value").and_then(|v| v.as_f64()).filter(|t| *t > 0.0) {
+        r.insert("progress".into(), json!(((value / t * 1000.0).round() / 10.0).min(100.0)));
     }
     Ok(())
 }

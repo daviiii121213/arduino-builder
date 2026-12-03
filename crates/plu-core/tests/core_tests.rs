@@ -687,3 +687,31 @@ fn memory_mode_files_backup_reports() {
     let lg = ok(&core, "habit.logs", json!({"habit_id": h["id"], "from": "2025-01-01", "to": "2025-01-31"}));
     assert_eq!(lg["dates"][0], "2025-01-10");
 }
+
+#[test]
+fn goals_linked_to_habit_and_finance() {
+    let core = Core::open_memory(None).unwrap();
+    register(&core, "ana", "Ana Souza");
+    let h = ok(&core, "rec.create", json!({"entity": "habits", "values": {"title": "Correr"}}));
+    for d in ["2026-01-02", "2026-01-03", "2025-12-30"] { ok(&core, "habit.toggle", json!({"habit_id": h["id"], "date": d})); }
+    let g = ok(&core, "rec.create", json!({"entity": "goals", "values": {"title": "Correr 10 vezes", "target_value": 10, "start_date": "2026-01-01", "data": {"link_type": "habito", "link_habit": h["id"]}}}));
+    assert_eq!(g["current_value"], 2.0);
+    assert_eq!(g["progress"], 20.0);
+    ok(&core, "rec.create", json!({"entity": "transactions", "values": {"kind": "receita", "title": "Guardei", "amount": 500, "date": "2026-02-01", "category": "Poupança"}}));
+    ok(&core, "rec.create", json!({"entity": "transactions", "values": {"kind": "receita", "title": "Guardei", "amount": 250, "date": "2026-03-01", "category": "poupanca"}}));
+    let g2 = ok(&core, "rec.create", json!({"entity": "goals", "values": {"title": "Reserva", "target_value": 5000, "start_date": "2026-01-01", "data": {"link_type": "financas", "link_category": "Poupança", "link_kind": "receita"}}}));
+    assert_eq!(g2["current_value"], 750.0);
+    assert_eq!(g2["progress"], 15.0);
+}
+
+#[test]
+fn optional_fields_left_empty_use_defaults() {
+    let core = Core::open_memory(None).unwrap();
+    register(&core, "ana", "Ana Souza");
+    let g = ok(&core, "rec.create", json!({"entity": "goals", "values": {"title": "Meta", "progress": null, "current_value": null, "status": null}}));
+    assert_eq!(g["progress"], 0.0);
+    assert_eq!(g["status"], "em_andamento");
+    let t = ok(&core, "rec.create", json!({"entity": "tasks", "values": {"title": "T", "priority": null, "recurrence": null, "status": null}}));
+    assert_eq!(t["priority"], 1);
+    ok(&core, "rec.update", json!({"entity": "tasks", "id": t["id"], "values": {"priority": null}}));
+}

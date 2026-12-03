@@ -756,7 +756,27 @@ pub fn list(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
     Ok(json!({ "items": rows, "total": total, "page": page, "page_size": page_size }))
 }
 
+/// Colunas NOT NULL com valor padrão: um campo opcional deixado vazio usa o padrão do banco.
+fn not_null_with_default(conn: &Connection, table: &str) -> ApiResult<Vec<String>> {
+    let mut st = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let v = st
+        .query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, i64>(3)?, r.get::<_, Option<String>>(4)?)))?
+        .filter_map(|x| x.ok())
+        .filter(|(_, nn, d)| *nn == 1 && d.is_some())
+        .map(|(n, _, _)| n)
+        .collect();
+    Ok(v)
+}
+
 fn validate_values(conn: &Connection, ctx: &Ctx, d: &EntityDef, scope: &str, values: &Map<String, Value>, creating: bool)
+    -> ApiResult<Vec<(&'static str, SqlValue)>> {
+    let mut out = validate_values_inner(conn, ctx, d, scope, values, creating)?;
+    let defaults = not_null_with_default(conn, d.table)?;
+    out.retain(|(c, v)| !(matches!(v, SqlValue::Null) && defaults.iter().any(|x| x == c)));
+    Ok(out)
+}
+
+fn validate_values_inner(conn: &Connection, ctx: &Ctx, d: &EntityDef, scope: &str, values: &Map<String, Value>, creating: bool)
     -> ApiResult<Vec<(&'static str, SqlValue)>> {
     let mut out = Vec::new();
     for (k, _) in values {
