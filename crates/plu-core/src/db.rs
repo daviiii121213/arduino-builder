@@ -9,6 +9,7 @@ use std::path::Path;
 pub const MIGRATIONS: &[(i64, &str, &str)] = &[
     (1, "esquema inicial", include_str!("../migrations/001_init.sql")),
     (2, "assinaturas", include_str!("../migrations/002_subscriptions.sql")),
+    (3, "anexos no banco (versão web)", include_str!("../migrations/003_attachment_blobs.sql")),
 ];
 
 pub fn schema_version_latest() -> i64 {

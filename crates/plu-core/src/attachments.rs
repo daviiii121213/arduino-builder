@@ -83,15 +83,13 @@ pub fn add(core: &Core, conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult
         _ => format!("users/{}", ctx.uid),
     };
     let rel = format!("attachments/{sub}/{id}{}", if ext.is_empty() { String::new() } else { format!(".{ext}") });
-    let full = core.data_dir.join(&rel);
-    std::fs::create_dir_all(full.parent().unwrap())?;
-    std::fs::write(&full, &bytes)?;
+    core.file_write(conn, &rel, &bytes)?;
     let res = conn.execute(
         "INSERT INTO attachments (id, entity, record_id, owner_id, file_name, stored_path, mime, size, sha256, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![id, entity, record_id, ctx.uid, name, rel, mime_for(&name), bytes.len() as i64, hash, now()],
     );
     if let Err(e) = res {
-        let _ = std::fs::remove_file(&full);
+        core.file_remove(conn, &rel);
         return Err(e.into());
     }
     audit(conn, Some(&ctx.uid), ctx.family_id(), "anexar", Some(entity), Some(record_id), Some(json!({"arquivo": name})));
@@ -131,9 +129,9 @@ pub fn path_for(core: &Core, conn: &Connection, ctx: &Ctx, id: &str) -> ApiResul
 /// Conteúdo em data URL (para pré-visualização de imagens; limite de 15 MB).
 pub fn data_url(core: &Core, conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
     let id = util::arg_str(args, "id")?;
-    let full = path_for(core, conn, ctx, id)?;
-    let (_, _, _, name, mime, _) = load(conn, id)?;
-    let bytes = std::fs::read(full)?;
+    let (entity, rid, rel, name, mime, _) = load(conn, id)?;
+    ensure_record_access(conn, ctx, &entity, &rid, Action::View)?;
+    let bytes = core.file_read(conn, &rel)?;
     if bytes.len() > 15 * 1024 * 1024 {
         return Err(ApiError::bad_request("Arquivo grande demais para pré-visualização."));
     }
@@ -144,6 +142,12 @@ pub fn data_url(core: &Core, conn: &Connection, ctx: &Ctx, args: &Value) -> ApiR
 /// Copia o anexo para um destino escolhido pelo usuário.
 pub fn export(core: &Core, conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
     let id = util::arg_str(args, "id")?;
+    if core.memory || util::arg_bool(args, "return_bytes") {
+        let (entity, rid, rel, name, mime, _) = load(conn, id)?;
+        ensure_record_access(conn, ctx, &entity, &rid, Action::View)?;
+        let bytes = core.file_read(conn, &rel)?;
+        return Ok(json!({ "file_name": name, "mime": mime.unwrap_or_else(|| mime_for(&name).into()), "data_b64": base64::engine::general_purpose::STANDARD.encode(bytes) }));
+    }
     let dest = util::arg_str(args, "dest")?;
     let full = path_for(core, conn, ctx, id)?;
     std::fs::copy(full, dest)?;
@@ -155,7 +159,7 @@ pub fn delete(core: &Core, conn: &Connection, ctx: &Ctx, args: &Value) -> ApiRes
     let (entity, rid, rel, name, _, _) = load(conn, id)?;
     ensure_record_access(conn, ctx, &entity, &rid, Action::Update)?;
     conn.execute("DELETE FROM attachments WHERE id = ?1", params![id])?;
-    let _ = std::fs::remove_file(core.data_dir.join(rel));
+    core.file_remove(conn, &rel);
     audit(conn, Some(&ctx.uid), ctx.family_id(), "remover_anexo", Some(&entity), Some(&rid), Some(json!({"arquivo": name})));
     Ok(json!({ "ok": true }))
 }
@@ -165,7 +169,8 @@ pub fn delete_for_record(data_dir: &Path, conn: &Connection, entity: &str, recor
     let paths: Vec<String> = st.query_map(params![entity, record_id], |r| r.get(0))?.collect::<Result<_, _>>()?;
     conn.execute("DELETE FROM attachments WHERE entity = ?1 AND record_id = ?2", params![entity, record_id])?;
     for p in paths {
-        let _ = std::fs::remove_file(data_dir.join(p));
+        let _ = std::fs::remove_file(data_dir.join(&p));
+        let _ = conn.execute("DELETE FROM attachment_blobs WHERE stored_path = ?1", params![p]);
     }
     Ok(())
 }

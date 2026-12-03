@@ -321,7 +321,9 @@ pub fn export(conn: &Connection, ctx: &Ctx, args: &Value, default_dir: &std::pat
     let path = match util::arg_opt_str(args, "path") {
         Some(p) => std::path::PathBuf::from(p),
         None => {
-            std::fs::create_dir_all(default_dir)?;
+            if !util::arg_bool(args, "return_bytes") {
+                std::fs::create_dir_all(default_dir)?;
+            }
             let stamp = util::now().replace([':', 'T'], "-");
             default_dir.join(format!("{}-{}.{}", util::arg_str(args, "report")?, stamp, format))
         }
@@ -358,6 +360,13 @@ pub fn export(conn: &Connection, ctx: &Ctx, args: &Value, default_dir: &std::pat
         "xlsx" => xlsx(&b, &generated)?,
         _ => return Err(ApiError::validation("format", "Formato inválido. Use PDF, CSV ou XLSX.")),
     };
+    if util::arg_bool(args, "return_bytes") {
+        use base64::Engine;
+        let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| format!("relatorio.{format}"));
+        let mime = match format { "pdf" => "application/pdf", "csv" => "text/csv", _ => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+        crate::core::audit(conn, Some(&ctx.uid), None, "exportar_relatorio", None, None, Some(json!({"relatorio": util::arg_str(args, "report")?, "formato": format})));
+        return Ok(json!({ "ok": true, "file_name": name, "mime": mime, "data_b64": base64::engine::general_purpose::STANDARD.encode(&bytes), "rows": b.rows.len() }));
+    }
     std::fs::write(&path, bytes).map_err(|e| ApiError::internal(format!("Não foi possível salvar o arquivo: {e}")))?;
     crate::core::audit(conn, Some(&ctx.uid), None, "exportar_relatorio", None, None, Some(json!({"relatorio": util::arg_str(args, "report")?, "formato": format})));
     Ok(json!({ "ok": true, "path": path.to_string_lossy(), "rows": b.rows.len() }))

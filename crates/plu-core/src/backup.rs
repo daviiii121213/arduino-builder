@@ -94,15 +94,22 @@ fn walk(dir: &Path, base: &Path, out: &mut Vec<(String, PathBuf)>) -> ApiResult<
 }
 
 /// Gera os bytes de um backup completo.
-pub fn build(core: &Core, conn: &Connection, password: Option<&str>) -> ApiResult<(Vec<u8>, Value)> {
-    let tmp = core.data_dir.join(format!("backups/.tmp-{}.db", util::new_id()));
-    let _ = std::fs::remove_file(&tmp);
-    conn.execute("VACUUM INTO ?1", params![tmp.to_string_lossy()])?;
-    let db_bytes = std::fs::read(&tmp);
-    let _ = std::fs::remove_file(&tmp);
-    let db_bytes = db_bytes?;
+pub fn build(core: &Core, conn: &mut Connection, password: Option<&str>) -> ApiResult<(Vec<u8>, Value)> {
+    let db_bytes = if core.memory {
+        // Versão web: o banco (com os anexos dentro) é serializado direto da memória.
+        conn.serialize(rusqlite::MAIN_DB)?.to_vec()
+    } else {
+        let tmp = core.data_dir.join(format!("backups/.tmp-{}.db", util::new_id()));
+        let _ = std::fs::remove_file(&tmp);
+        conn.execute("VACUUM INTO ?1", params![tmp.to_string_lossy()])?;
+        let b = std::fs::read(&tmp);
+        let _ = std::fs::remove_file(&tmp);
+        b?
+    };
     let mut files: Vec<(String, PathBuf)> = Vec::new();
-    walk(&core.attachments_dir(), &core.data_dir, &mut files)?;
+    if !core.memory {
+        walk(&core.attachments_dir(), &core.data_dir, &mut files)?;
+    }
 
     let mut list = vec![json!({"path": "plu.db", "size": db_bytes.len(), "sha256": hex::encode(Sha256::digest(&db_bytes))})];
     let mut buf = std::io::Cursor::new(Vec::new());
@@ -188,7 +195,23 @@ fn write_file(path: &Path, bytes: &[u8]) -> ApiResult<()> {
     Ok(())
 }
 
-pub fn create(core: &Core, conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
+fn bytes_result(name: &str, mime: &str, bytes: &[u8]) -> Value {
+    use base64::Engine;
+    json!({ "file_name": name, "mime": mime, "data_b64": base64::engine::general_purpose::STANDARD.encode(bytes) })
+}
+
+/// Lê o arquivo de backup informado por caminho (Windows) ou por conteúdo em base64 (versão web).
+fn input_bytes(args: &Value) -> ApiResult<Vec<u8>> {
+    use base64::Engine;
+    if let Some(d) = util::arg_opt_str(args, "data") {
+        let b64 = d.split_once(',').map(|x| x.1).unwrap_or(d);
+        return base64::engine::general_purpose::STANDARD.decode(b64).map_err(|_| ApiError::validation("data", "Arquivo de backup inválido."));
+    }
+    let path = util::arg_str(args, "path")?;
+    std::fs::read(path).map_err(|_| ApiError::validation("path", "Não foi possível ler o arquivo selecionado."))
+}
+
+pub fn create(core: &Core, conn: &mut Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
     require_installation_admin(conn, ctx)?;
     let password = util::arg_opt_str(args, "password");
     if let Some(p) = password {
@@ -200,6 +223,18 @@ pub fn create(core: &Core, conn: &Connection, ctx: &Ctx, args: &Value) -> ApiRes
         }
     }
     let (bytes, manifest) = build(core, conn, password)?;
+    if core.memory || util::arg_bool(args, "return_bytes") {
+        let check = decrypt(&bytes, password).and_then(|z| inspect_zip(&z));
+        if let Err(e) = check {
+            return Err(ApiError::internal(format!("O backup gerado não passou na verificação: {}", e.message)));
+        }
+        settings::app_set(conn, "last_backup_at", &now())?;
+        audit(conn, Some(&ctx.uid), None, "backup", None, None, Some(json!({"criptografado": password.is_some()})));
+        let mut r = bytes_result(&format!("PersonalLifeUltra-{}.pluback", now().replace([':', 'T'], "-")), "application/octet-stream", &bytes);
+        r["encrypted"] = json!(password.is_some());
+        r["manifest"] = manifest;
+        return Ok(r);
+    }
     let path = match util::arg_opt_str(args, "path") {
         Some(p) => PathBuf::from(p),
         None => default_folder(core, conn)?.join(format!("PersonalLifeUltra-{}.pluback", now().replace([':', 'T'], "-"))),
@@ -222,8 +257,7 @@ pub fn create(core: &Core, conn: &Connection, ctx: &Ctx, args: &Value) -> ApiRes
 pub fn verify(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
     let _ = conn;
     let _ = ctx;
-    let path = util::arg_str(args, "path")?;
-    let bytes = std::fs::read(path).map_err(|_| ApiError::validation("path", "Não foi possível ler o arquivo selecionado."))?;
+    let bytes = input_bytes(args)?;
     let encrypted = bytes.starts_with(ENC_MAGIC);
     let zip = decrypt(&bytes, util::arg_opt_str(args, "password"))?;
     let manifest = inspect_zip(&zip)?;
@@ -238,10 +272,42 @@ pub fn restore(core: &Core, conn_guard: &mut Connection, ctx: &Ctx, args: &Value
     }
     crate::auth::verify(conn_guard, &ctx.uid, &json!({"password": args.get("account_password").cloned().unwrap_or(Value::Null)}))
         .map_err(|_| ApiError::validation("account_password", "Confirme com a senha do seu perfil."))?;
-    let path = util::arg_str(args, "path")?;
-    let bytes = std::fs::read(path).map_err(|_| ApiError::validation("path", "Não foi possível ler o arquivo selecionado."))?;
+    let bytes = input_bytes(args)?;
     let zip_bytes = decrypt(&bytes, util::arg_opt_str(args, "password"))?;
     let manifest = inspect_zip(&zip_bytes)?;
+
+    if core.memory {
+        // Versão web: troca o banco em memória pelo do backup (anexos vêm dentro dele).
+        let (safety, _) = build(core, conn_guard, None)?;
+        let mut za = zip::ZipArchive::new(std::io::Cursor::new(&zip_bytes))?;
+        let mut db = Vec::new();
+        za.by_name("plu.db")?.read_to_end(&mut db)?;
+        let mut fresh = Connection::open_in_memory()?;
+        fresh.deserialize_read_exact(rusqlite::MAIN_DB, db.as_slice(), db.len(), false)?;
+        let ok: String = fresh.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
+        if ok != "ok" {
+            return Err(ApiError::bad_request("O banco de dados do backup está corrompido."));
+        }
+        fresh.execute_batch("PRAGMA foreign_keys = ON;")?;
+        crate::db::configure_functions(&fresh)?;
+        crate::db::migrate(&fresh)?;
+        // Backups feitos no Windows trazem os anexos como arquivos: passam para o banco.
+        for i in 0..za.len() {
+            let mut f = za.by_index(i)?;
+            let name = f.name().to_string();
+            if name.starts_with("attachments/") && !f.is_dir() {
+                let mut b = Vec::new();
+                f.read_to_end(&mut b)?;
+                fresh.execute("INSERT OR REPLACE INTO attachment_blobs (stored_path, data) VALUES (?1, ?2)", params![name, b])?;
+            }
+        }
+        *conn_guard = fresh;
+        *core.session.lock().unwrap() = None;
+        audit(conn_guard, None, None, "restauracao", None, None, Some(json!({"backup_criado_em": manifest["created_at"]})));
+        let mut r = json!({ "ok": true, "manifest": manifest });
+        r["safety_backup"] = bytes_result(&format!("antes-da-restauracao-{}.pluback", now().replace([':', 'T'], "-")), "application/octet-stream", &safety);
+        return Ok(r);
+    }
 
     // 1) backup de segurança do estado atual
     let (safety, _) = build(core, conn_guard, None)?;
@@ -387,8 +453,8 @@ pub fn configure(core: &Core, conn: &Connection, ctx: &Ctx, args: &Value) -> Api
 }
 
 /// Executa o backup automático se estiver habilitado e vencido. Chamado periodicamente.
-pub fn auto_tick(core: &Core, conn: &Connection) -> ApiResult<Option<String>> {
-    if settings::app_get(conn, "backup_auto")?.as_deref() != Some("1") {
+pub fn auto_tick(core: &Core, conn: &mut Connection) -> ApiResult<Option<String>> {
+    if core.memory || settings::app_get(conn, "backup_auto")?.as_deref() != Some("1") {
         return Ok(None);
     }
     let interval = settings::app_get(conn, "backup_interval_days")?.and_then(|s| s.parse::<i64>().ok()).unwrap_or(7);
@@ -440,8 +506,13 @@ pub fn export_my_data(core: &Core, conn: &Connection, ctx: &Ctx, args: &Value) -
     data.insert("habit_logs".into(), json!(logs));
     let mut st = conn.prepare("SELECT stored_path, file_name, entity, record_id FROM attachments WHERE owner_id = ?1")?;
     let att: Vec<(String, String, String, String)> = st.query_map(params![ctx.uid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<Result<_, _>>()?;
+    let mut blobs: Vec<(String, Vec<u8>)> = Vec::new();
     for (rel, _, _, _) in &att {
-        files.push((rel.clone(), core.data_dir.join(rel)));
+        if core.memory {
+            if let Ok(b) = core.file_read(conn, rel) { blobs.push((rel.clone(), b)); }
+        } else {
+            files.push((rel.clone(), core.data_dir.join(rel)));
+        }
     }
     data.insert("attachments".into(), json!(att.iter().map(|(p, n, e, r)| json!({"path": p, "file_name": n, "entity": e, "record_id": r})).collect::<Vec<_>>()));
     let profile = crate::auth::public_user(core, conn, &ctx.uid)?;
@@ -459,7 +530,15 @@ pub fn export_my_data(core: &Core, conn: &Connection, ctx: &Ctx, args: &Value) -
                 zw.write_all(&bytes)?;
             }
         }
+        for (rel, bytes) in &blobs {
+            zw.start_file(rel.as_str(), opts)?;
+            zw.write_all(bytes)?;
+        }
         zw.finish()?;
+    }
+    if core.memory || util::arg_bool(args, "return_bytes") {
+        audit(conn, Some(&ctx.uid), None, "exportar_dados", None, None, None);
+        return Ok(bytes_result(&format!("meus-dados-{}.zip", now().replace([':', 'T'], "-")), "application/zip", &buf.into_inner()));
     }
     let path = match util::arg_opt_str(args, "path") {
         Some(p) => PathBuf::from(p),

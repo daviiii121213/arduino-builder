@@ -32,6 +32,20 @@ pub fn habit_toggle(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Val
     Ok(json!({ "done": done, "date": ds }))
 }
 
+/// Datas registradas de um hábito em um período (histórico completo para o calendário).
+pub fn habit_logs(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
+    let id = util::arg_str(args, "habit_id")?;
+    let d = def("habits")?;
+    let meta = load_meta(conn, d, id)?;
+    check_access(ctx, d, &meta, Action::View, false)?;
+    let from = util::arg_opt_str(args, "from").unwrap_or("0000-01-01");
+    let to = util::arg_opt_str(args, "to").unwrap_or("9999-12-31");
+    let mut st = conn.prepare("SELECT log_date FROM habit_logs WHERE habit_id = ?1 AND log_date >= ?2 AND log_date <= ?3 ORDER BY log_date")?;
+    let dates: Vec<String> = st.query_map(params![id, from, to], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let first: Option<String> = conn.query_row("SELECT MIN(log_date) FROM habit_logs WHERE habit_id = ?1", params![id], |r| r.get(0))?;
+    Ok(json!({ "dates": dates, "first": first }))
+}
+
 /// Alterna a conclusão de uma etapa de rotina no dia informado.
 pub fn routine_step_toggle(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
     let id = util::arg_str(args, "step_id")?;

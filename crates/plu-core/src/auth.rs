@@ -55,10 +55,9 @@ fn validate_color(c: Option<&str>) -> ApiResult<Option<String>> {
     }
 }
 
-pub fn avatar_data_url(core: &Core, path: Option<String>) -> Option<String> {
+pub fn avatar_data_url(core: &Core, conn: &Connection, path: Option<String>) -> Option<String> {
     let p = path?;
-    let full = core.data_dir.join(&p);
-    let bytes = std::fs::read(full).ok()?;
+    let bytes = core.file_read(conn, &p).ok()?;
     let mime = if p.ends_with(".png") { "image/png" } else if p.ends_with(".webp") { "image/webp" } else { "image/jpeg" };
     Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
@@ -72,7 +71,7 @@ pub fn public_user(core: &Core, conn: &Connection, uid: &str) -> ApiResult<Value
     let inst_admin = crate::settings::installation_admin(conn)?;
     Ok(json!({
         "id": uid, "username": username, "full_name": full_name, "color": color,
-        "avatar": avatar_data_url(core, avatar), "created_at": created, "last_login_at": last_login,
+        "avatar": avatar_data_url(core, conn, avatar), "created_at": created, "last_login_at": last_login,
         "installation_admin": inst_admin.as_deref() == Some(uid),
     }))
 }
@@ -86,7 +85,7 @@ pub fn list_profiles(core: &Core, conn: &Connection) -> ApiResult<Value> {
     let items: Vec<Value> = rows
         .into_iter()
         .map(|(id, u, f, c, a, l)| {
-            json!({"id": id, "username": u, "full_name": f, "color": c, "avatar": avatar_data_url(core, a),
+            json!({"id": id, "username": u, "full_name": f, "color": c, "avatar": avatar_data_url(core, conn, a),
                    "temporarily_locked": l.map(|x| x > n).unwrap_or(false)})
         })
         .collect();
@@ -254,7 +253,7 @@ pub fn update_profile(core: &Core, conn: &Connection, uid: &str, args: &Value) -
             _ => {
                 let old: Option<String> = conn.query_row("SELECT avatar_path FROM users WHERE id = ?1", params![uid], |r| r.get(0))?;
                 if let Some(o) = old {
-                    let _ = std::fs::remove_file(core.data_dir.join(o));
+                    core.file_remove(conn, &o);
                 }
                 conn.execute("UPDATE users SET avatar_path = NULL WHERE id = ?1", params![uid])?;
             }
@@ -273,13 +272,11 @@ fn save_avatar(core: &Core, conn: &Connection, uid: &str, data_url: &str) -> Api
     if bytes.len() > 2 * 1024 * 1024 {
         return Err(ApiError::validation("avatar", "A imagem deve ter no máximo 2 MB."));
     }
-    let dir = core.attachments_dir().join("avatars");
-    std::fs::create_dir_all(&dir)?;
     let rel = format!("attachments/avatars/{uid}.{ext}");
     for e in ["png", "jpg", "webp"] {
-        let _ = std::fs::remove_file(dir.join(format!("{uid}.{e}")));
+        core.file_remove(conn, &format!("attachments/avatars/{uid}.{e}"));
     }
-    std::fs::write(core.data_dir.join(&rel), bytes)?;
+    core.file_write(conn, &rel, &bytes)?;
     conn.execute("UPDATE users SET avatar_path = ?1, updated_at = ?2 WHERE id = ?3", params![rel, now(), uid])?;
     Ok(())
 }

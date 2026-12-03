@@ -127,6 +127,7 @@ impl Core {
             "rec.history" => entities::history(conn, &ctx, args),
             // registros cronológicos e ações específicas
             "habit.toggle" => logs::habit_toggle(conn, &ctx, args),
+            "habit.logs" => logs::habit_logs(conn, &ctx, args),
             "routine.toggle_step" => logs::routine_step_toggle(conn, &ctx, args),
             "poll.vote" => logs::poll_vote(conn, &ctx, args),
             "log.list" => logs::list(conn, &ctx, args),
@@ -166,7 +167,13 @@ impl Core {
             // relatórios
             "report.catalog" => Ok(reports::catalog()),
             "report.preview" => reports::preview(conn, &ctx, args),
-            "report.export" => reports::export(conn, &ctx, args, &self.data_dir.join("exports")),
+            "report.export" => {
+                let mut a = args.clone();
+                if self.memory {
+                    a["return_bytes"] = json!(true);
+                }
+                reports::export(conn, &ctx, &a, &self.data_dir.join("exports"))
+            }
             // backup
             "backup.status" => backup::status(self, conn, &ctx),
             "backup.configure" => backup::configure(self, conn, &ctx, args),
@@ -185,11 +192,11 @@ impl Core {
     /// Tarefa periódica (a cada ~60 s): lembretes, automações, bloqueio por inatividade e backup automático.
     /// Retorna notificações a serem exibidas pelo sistema operacional.
     pub fn tick(&self) -> Vec<Value> {
-        let guard = self.conn.lock().unwrap_or_else(|p| p.into_inner());
-        let conn = &*guard;
-        if let Err(e) = backup::auto_tick(self, conn) {
+        let mut guard = self.conn.lock().unwrap_or_else(|p| p.into_inner());
+        if let Err(e) = backup::auto_tick(self, &mut guard) {
             logger::warn(&format!("backup automático falhou: {}", e.message));
         }
+        let conn = &*guard;
         let (uid, locked, idle) = match self.session.lock().unwrap().as_ref() {
             Some(s) => (s.user_id.clone(), s.locked, s.last_activity.elapsed().as_secs()),
             None => return vec![],

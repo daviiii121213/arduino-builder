@@ -501,7 +501,7 @@ fn backup_restore_and_persistence() {
     login(&core, "ana");
     assert_eq!(ok(&core, "rec.list", json!({"entity": "tasks"}))["total"], 1);
     let st = ok(&core, "app.status", json!({}));
-    assert_eq!(st["schema_version"], 2);
+    assert_eq!(st["schema_version"], 3);
 }
 
 #[test]
@@ -654,4 +654,36 @@ fn subscription_plans_and_promo() {
     let s = ok(&core, "billing.get", json!({}));
     assert_eq!(s["subscription"]["status"], "promocional");
     assert_eq!(s["subscription"]["full_access"], true);
+}
+
+#[test]
+fn memory_mode_files_backup_reports() {
+    let core = Core::open_memory(None).unwrap();
+    register(&core, "ana", "Ana Souza");
+    let t = ok(&core, "rec.create", json!({"entity": "tasks", "values": {"title": "Com anexo"}}));
+    let a = ok(&core, "attach.add", json!({"entity": "tasks", "record_id": t["id"], "name": "nota.txt", "data": "b2zDoSBtdW5kbw=="}));
+    let du = ok(&core, "attach.data_url", json!({"id": a["id"]}));
+    assert!(du["data_url"].as_str().unwrap().ends_with("b2zDoSBtdW5kbw=="));
+    let ex = ok(&core, "attach.export", json!({"id": a["id"]}));
+    assert_eq!(ex["data_b64"], "b2zDoSBtdW5kbw==");
+    ok(&core, "auth.update_profile", json!({"avatar": "data:image/png;base64,iVBORw0KGgo="}));
+    assert!(ok(&core, "auth.me", json!({}))["avatar"].as_str().unwrap().starts_with("data:image/png"));
+    let r = ok(&core, "report.export", json!({"report": "tarefas_pendentes", "format": "pdf"}));
+    assert!(r["data_b64"].as_str().unwrap().starts_with("JVBER"));
+    let b = ok(&core, "backup.create", json!({"password": "segredo123", "password_confirm": "segredo123"}));
+    let data = b["data_b64"].as_str().unwrap().to_string();
+    ok(&core, "backup.verify", json!({"data": data, "password": "segredo123"}));
+    ok(&core, "rec.create", json!({"entity": "tasks", "values": {"title": "Depois"}}));
+    let r = ok(&core, "backup.restore", json!({"data": data, "password": "segredo123", "confirm": true, "account_password": "senha1234"}));
+    assert!(r["safety_backup"]["data_b64"].is_string());
+    login(&core, "ana");
+    let l = ok(&core, "rec.list", json!({"entity": "tasks"}));
+    assert_eq!(l["total"], 1);
+    let du = ok(&core, "attach.data_url", json!({"id": a["id"]}));
+    assert!(du["data_url"].as_str().unwrap().ends_with("b2zDoSBtdW5kbw=="));
+    assert!(ok(&core, "backup.export_my_data", json!({}))["data_b64"].is_string());
+    let h = ok(&core, "rec.create", json!({"entity": "habits", "values": {"title": "Ler"}}));
+    ok(&core, "habit.toggle", json!({"habit_id": h["id"], "date": "2025-01-10"}));
+    let lg = ok(&core, "habit.logs", json!({"habit_id": h["id"], "from": "2025-01-01", "to": "2025-01-31"}));
+    assert_eq!(lg["dates"][0], "2025-01-10");
 }

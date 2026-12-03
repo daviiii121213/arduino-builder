@@ -21,6 +21,8 @@ pub struct Session {
 
 pub struct Core {
     pub data_dir: PathBuf,
+    /// Versão web/celular: sem sistema de arquivos; anexos ficam no banco.
+    pub memory: bool,
     pub(crate) conn: Mutex<Connection>,
     pub(crate) session: Mutex<Option<Session>>,
 }
@@ -77,7 +79,7 @@ impl Core {
         crate::logger::init(data_dir.join("logs"));
         crate::logger::info(&format!("iniciando PERSONAL LIFE ULTRA {APP_VERSION}"));
         let conn = crate::db::open(&data_dir.join("plu.db"))?;
-        Ok(Core { data_dir: data_dir.to_path_buf(), conn: Mutex::new(conn), session: Mutex::new(None) })
+        Ok(Core { data_dir: data_dir.to_path_buf(), memory: false, conn: Mutex::new(conn), session: Mutex::new(None) })
     }
 
     /// Abre um banco em memória (versão web): opcionalmente restaurado a partir de bytes
@@ -90,13 +92,45 @@ impl Core {
         conn.execute_batch("PRAGMA foreign_keys = ON;")?;
         crate::db::configure_functions(&conn)?;
         crate::db::migrate(&conn)?;
-        Ok(Core { data_dir: PathBuf::from("/plu"), conn: Mutex::new(conn), session: Mutex::new(None) })
+        Ok(Core { data_dir: PathBuf::from("/plu"), memory: true, conn: Mutex::new(conn), session: Mutex::new(None) })
     }
 
     /// Bytes do banco atual (para guardar no navegador).
     pub fn export_db(&self) -> ApiResult<Vec<u8>> {
         let mut conn = self.conn.lock().unwrap();
         Ok(conn.serialize(rusqlite::MAIN_DB)?.to_vec())
+    }
+
+    /// Grava o conteúdo de um arquivo do aplicativo (pasta local ou banco, na versão web).
+    pub fn file_write(&self, conn: &Connection, rel: &str, bytes: &[u8]) -> ApiResult<()> {
+        if self.memory {
+            conn.execute("INSERT OR REPLACE INTO attachment_blobs (stored_path, data) VALUES (?1, ?2)", params![rel, bytes])?;
+            return Ok(());
+        }
+        let full = self.data_dir.join(rel);
+        if let Some(d) = full.parent() {
+            std::fs::create_dir_all(d)?;
+        }
+        std::fs::write(full, bytes)?;
+        Ok(())
+    }
+
+    pub fn file_read(&self, conn: &Connection, rel: &str) -> ApiResult<Vec<u8>> {
+        if self.memory {
+            return conn
+                .query_row("SELECT data FROM attachment_blobs WHERE stored_path = ?1", params![rel], |r| r.get(0))
+                .optional()?
+                .ok_or_else(|| ApiError::not_found("Arquivo não encontrado."));
+        }
+        Ok(std::fs::read(self.data_dir.join(rel)).map_err(|_| ApiError::not_found("Arquivo não encontrado no disco."))?)
+    }
+
+    pub fn file_remove(&self, conn: &Connection, rel: &str) {
+        if self.memory {
+            let _ = conn.execute("DELETE FROM attachment_blobs WHERE stored_path = ?1", params![rel]);
+        } else {
+            let _ = std::fs::remove_file(self.data_dir.join(rel));
+        }
     }
 
     pub fn db_path(&self) -> PathBuf {
