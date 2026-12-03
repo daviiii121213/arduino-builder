@@ -15,20 +15,26 @@ function scheduled(h: Rec, d: Date): boolean {
   return true;
 }
 
-function MonthCalendar({ habit, onToggle }: { habit: Rec; onToggle: (date: string) => void }) {
+function MonthCalendar({ habit, onToggle }: { habit: Rec; onToggle: (date: string) => void | Promise<void> }) {
   const now = new Date();
-  const [offset, setOffset] = useState(0); // 0 = mês atual; até -2 (histórico disponível de 90 dias)
+  const [offset, setOffset] = useState(0); // 0 = mês atual
   const base = new Date(now.getFullYear(), now.getMonth() + offset, 1);
   const first = base.getDay();
   const days = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
-  const logs: string[] = habit.logs ?? [];
+  // Histórico completo: busca as datas do mês exibido (inclui registros antigos).
+  const monthFrom = toISODate(base);
+  const monthTo = toISODate(new Date(base.getFullYear(), base.getMonth() + 1, 0));
+  const hist = useAsync(() => call<{ dates: string[]; first: string | null }>("habit.logs", { habit_id: habit.id, from: monthFrom, to: monthTo }), [habit.id, monthFrom, (habit.logs ?? []).join(",")]);
+  const logs: string[] = hist.data?.dates ?? habit.logs ?? [];
+  const firstLog = hist.data?.first ? new Date(hist.data.first) : null;
+  const minOffset = firstLog ? Math.min(-1, (firstLog.getFullYear() - now.getFullYear()) * 12 + firstLog.getMonth() - now.getMonth()) : -12;
   const t = today();
   const cells: Array<Date | null> = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => new Date(base.getFullYear(), base.getMonth(), i + 1))];
   const done = cells.filter((d) => d && logs.includes(toISODate(d))).length;
   return (
     <div className="card card-pad col" aria-label={`Calendário do hábito ${habit.title}`}>
       <div className="row between">
-        <button className="btn icon sm ghost" aria-label="Mês anterior" disabled={offset <= -2} onClick={() => setOffset(offset - 1)}><Icon name="ChevronLeft" size={16} /></button>
+        <button className="btn icon sm ghost" aria-label="Mês anterior" disabled={offset <= minOffset} onClick={() => setOffset(offset - 1)}><Icon name="ChevronLeft" size={16} /></button>
         <b>{monthNames[base.getMonth()]} de {base.getFullYear()}</b>
         <button className="btn icon sm ghost" aria-label="Próximo mês" disabled={offset >= 0} onClick={() => setOffset(offset + 1)}><Icon name="ChevronRight" size={16} /></button>
       </div>
@@ -41,13 +47,13 @@ function MonthCalendar({ habit, onToggle }: { habit: Rec; onToggle: (date: strin
           const future = ds > t;
           return (
             <button key={i} type="button" className={`habit-day ${on ? "on" : ""} ${future ? "future" : ""}`} style={{ "--c": habit.color || undefined, aspectRatio: "auto", padding: "4px 0", fontSize: "0.75rem", color: on ? "#fff" : undefined } as React.CSSProperties}
-              disabled={future} aria-pressed={on} aria-label={`${d.getDate()} de ${monthNames[d.getMonth()]}: ${on ? "concluído" : "não registrado"}`} onClick={() => onToggle(ds)}>
+              disabled={future} aria-pressed={on} aria-label={`${d.getDate()} de ${monthNames[d.getMonth()]}: ${on ? "concluído" : "não registrado"}`} onClick={async () => { await onToggle(ds); hist.reload(); }}>
               {d.getDate()}
             </button>
           );
         })}
       </div>
-      <span className="muted tiny">{done} dia(s) registrados neste mês · histórico dos últimos 90 dias</span>
+      <span className="muted tiny">{done} dia(s) registrados neste mês</span>
     </div>
   );
 }

@@ -22,9 +22,12 @@ export function canCreate(mod: ModuleDef, ws: Workspace, can: (k: string) => boo
 }
 
 /** Painel de detalhes de um registro. */
-export function RecordDrawer({ mod, ws, id, onClose, onChanged, onEdit }: { mod: ModuleDef; ws: Workspace; id: string; onClose: () => void; onChanged: () => void; onEdit: (r: Rec) => void }) {
+export function RecordDrawer({ mod, ws, id, onClose, onChanged, onEdit, occurrence }: { mod: ModuleDef; ws: Workspace; id: string; onClose: () => void; onChanged: () => void; onEdit: (r: Rec) => void; occurrence?: { start_at: string; end_at?: string | null } }) {
   const { toast, confirm, perm } = useApp();
-  const { data: r, loading, error, reload } = useAsync(() => call<Rec>("rec.get", { entity: mod.entity, id }), [mod.entity, id]);
+  const { data: base, loading, error, reload } = useAsync(() => call<Rec>("rec.get", { entity: mod.entity, id }), [mod.entity, id]);
+  // Compromisso recorrente aberto pelo calendário: mostra a data da ocorrência clicada.
+  const isOcc = !!(occurrence && base && base.start_at && occurrence.start_at !== base.start_at);
+  const r = base && isOcc ? { ...base, start_at: occurrence!.start_at, end_at: occurrence!.end_at ?? base.end_at } : base;
   const changed = useCallback(() => { reload(); onChanged(); }, [reload, onChanged]);
 
   if (loading && !r) return <Drawer title="Carregando…" onClose={onClose}><Loading /></Drawer>;
@@ -64,7 +67,7 @@ export function RecordDrawer({ mod, ws, id, onClose, onChanged, onEdit }: { mod:
     <Drawer title={r.title} onClose={onClose}
       actions={canEdit && (
         <>
-          <button className="btn sm" onClick={() => onEdit(r)}><Icon name="Pencil" size={15} /> Editar</button>
+          <button className="btn sm" onClick={() => onEdit(base!)}><Icon name="Pencil" size={15} /> Editar</button>
           {(r.owner_id === perm.user_id || ws === "family") && <button className="btn icon sm ghost" aria-label="Excluir" title="Excluir" onClick={del}><Icon name="Trash2" size={16} /></button>}
         </>
       )}>
@@ -76,6 +79,9 @@ export function RecordDrawer({ mod, ws, id, onClose, onChanged, onEdit }: { mod:
           {ws === "family" && r.owner_name && <span className="badge">Criado por {r.owner_name}</span>}
           <span className="muted tiny">Atualizado em {fmtDateTime(r.updated_at)}</span>
         </div>
+        {isOcc && (
+          <div className="alert small"><Icon name="Repeat" size={16} /><span>Ocorrência de <b>{fmtDateTime(occurrence!.start_at)}</b>. Este compromisso se repete desde {fmtDateTime(base!.start_at)}; editar altera toda a série.</span></div>
+        )}
         {mod.shareable && r.scope === "personal" && r.owner_id === perm.user_id && (
           <div className="alert" style={{ alignItems: "center" }}>
             <Icon name="Share2" />

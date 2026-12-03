@@ -1,7 +1,16 @@
 // Configurações: automações, backup e dados, lixeira e sobre.
 import { useState } from "react";
 import { call, isTauri, ApiError } from "../../api/client";
-import { openFileDialog, openFolderDialog, openPath, revealPath, saveFileDialog } from "../../api/native";
+import { downloadBytes, openFileDialog, openFolderDialog, openPath, pickFile, revealPath, saveFileDialog } from "../../api/native";
+import { isWebDemo } from "../../api/client";
+
+/** Origem do arquivo de backup: caminho (Windows) ou conteúdo enviado pelo navegador. */
+type BSrc = { path: string } | { data: string; name: string };
+async function chooseBackup(title: string): Promise<BSrc | null> {
+  if (isWebDemo) { const f = await pickFile(".pluback,application/octet-stream"); return f ? { data: f.data, name: f.name } : null; }
+  const path = await openFileDialog(PLUBACK_FILTER, title);
+  return path ? { path } : null;
+}
 import { useApp } from "../../contexts/app";
 import { ErrorState, Field, Loading, Modal } from "../../components/ui";
 import { Icon } from "../../components/Icon";
@@ -75,21 +84,22 @@ interface BStatus {
 }
 interface Manifest { created_at: string; app_version: string; schema_version: number; profiles: number; encrypted?: boolean; files: unknown[] }
 
+const PLUBACK_FILTER = [{ name: "Backup PERSONAL LIFE ULTRA", extensions: ["pluback"] }];
 const PLUBACK = [{ name: "Backup do PERSONAL LIFE ULTRA", extensions: ["pluback"] }];
 
 export function BackupTab() {
   const { toast, confirm } = useApp();
   const st = useAsync(() => call<BStatus>("backup.status"), []);
   const [creating, setCreating] = useState(false);
-  const [restore, setRestore] = useState<{ path: string; encrypted: boolean; manifest?: Manifest } | null>(null);
+  const [restore, setRestore] = useState<{ src: BSrc; encrypted: boolean; manifest?: Manifest } | null>(null);
   const [cfg, setCfg] = useState<{ interval: string; keep: string } | null>(null);
   const [cfgErr, setCfgErr] = useState("");
 
   const verify = async () => {
-    const path = await openFileDialog(PLUBACK, "Selecionar backup para verificar");
-    if (!path) return;
+    const src = await chooseBackup("Selecionar backup para verificar");
+    if (!src) return;
     try {
-      const r = await call<{ manifest: Manifest; encrypted: boolean }>("backup.verify", { path });
+      const r = await call<{ manifest: Manifest; encrypted: boolean }>("backup.verify", src);
       toast(`Backup válido: criado em ${fmtDateTime(r.manifest.created_at)}, ${r.manifest.files.length} arquivo(s) conferido(s).`);
     } catch (e) {
       const a = e as ApiError;
@@ -97,25 +107,29 @@ export function BackupTab() {
         const pw = window.prompt("Este backup é protegido por senha. Digite a senha do backup:");
         if (!pw) return;
         try {
-          const r = await call<{ manifest: Manifest }>("backup.verify", { path, password: pw });
+          const r = await call<{ manifest: Manifest }>("backup.verify", { ...src, password: pw });
           toast(`Backup válido e senha correta: criado em ${fmtDateTime(r.manifest.created_at)}.`);
         } catch (e2) { toast((e2 as Error).message, "error"); }
       } else toast(a.message, "error");
     }
   };
   const pickRestore = async () => {
-    const path = await openFileDialog(PLUBACK, "Selecionar backup para restaurar");
-    if (!path) return;
+    const src = await chooseBackup("Selecionar backup para restaurar");
+    if (!src) return;
     try {
-      const r = await call<{ manifest: Manifest; encrypted: boolean }>("backup.verify", { path });
-      setRestore({ path, encrypted: r.encrypted, manifest: r.manifest });
+      const r = await call<{ manifest: Manifest; encrypted: boolean }>("backup.verify", src);
+      setRestore({ src, encrypted: r.encrypted, manifest: r.manifest });
     } catch (e) {
       const a = e as ApiError;
-      if (a.code === "password_required") setRestore({ path, encrypted: true });
+      if (a.code === "password_required") setRestore({ src, encrypted: true });
       else toast(a.message, "error");
     }
   };
   const exportMine = async () => {
+    if (isWebDemo) {
+      try { const r = await call<{ file_name: string; mime: string; data_b64: string }>("backup.export_my_data", {}); toast(`Dados exportados: ${downloadBytes(r.file_name, r.data_b64, r.mime)}`); } catch (e) { toast((e as Error).message, "error"); }
+      return;
+    }
     const path = await saveFileDialog(`meus-dados-${toISODate(new Date())}.zip`, [{ name: "Arquivo ZIP", extensions: ["zip"] }]);
     if (!path) return;
     try { const r = await call<{ path: string }>("backup.export_my_data", { path }); toast(`Dados exportados: ${r.path}`); } catch (e) { toast((e as Error).message, "error"); }
@@ -149,7 +163,7 @@ export function BackupTab() {
         )}
         <button className="btn" style={{ alignSelf: "flex-start" }} onClick={verify}><Icon name="CheckCircle2" size={16} /> Verificar um arquivo de backup</button>
       </section>
-      {s.is_installation_admin && (
+      {s.is_installation_admin && !isWebDemo && (
         <section className="card card-pad stack">
           <h2>Backup automático</h2>
           {cfgErr && <div className="alert danger small" role="alert">{cfgErr}</div>}
@@ -203,6 +217,15 @@ function CreateBackup({ onClose, onDone }: { onClose: () => void; onDone: () => 
   const go = async () => {
     if (protect && pw.length < 8) { setErr({ password: "Mínimo de 8 caracteres." }); return; }
     if (protect && pw !== pw2) { setErr({ password_confirm: "As senhas não conferem." }); return; }
+    if (isWebDemo) {
+      setBusy(true);
+      try {
+        const r = await call<{ file_name: string; data_b64: string }>("backup.create", { ...(protect ? { password: pw, password_confirm: pw2 } : {}) });
+        toast(`Backup criado, verificado e baixado: ${downloadBytes(r.file_name, r.data_b64)}. Guarde em local seguro (Google Drive, e-mail…).`);
+        onDone();
+      } catch (e) { const a = e as ApiError; setErr({ [a.field ?? "_"]: a.message }); } finally { setBusy(false); }
+      return;
+    }
     const path = await saveFileDialog(`PersonalLifeUltra-${toISODate(new Date())}.pluback`, PLUBACK);
     if (!path) return;
     setBusy(true);
@@ -230,7 +253,7 @@ function CreateBackup({ onClose, onDone }: { onClose: () => void; onDone: () => 
   );
 }
 
-function RestoreBackup({ info, onClose, confirm }: { info: { path: string; encrypted: boolean; manifest?: Manifest }; onClose: () => void; confirm: ReturnType<typeof useApp>["confirm"] }) {
+function RestoreBackup({ info, onClose, confirm }: { info: { src: BSrc; encrypted: boolean; manifest?: Manifest }; onClose: () => void; confirm: ReturnType<typeof useApp>["confirm"] }) {
   const [pw, setPw] = useState("");
   const [account, setAccount] = useState("");
   const [ack, setAck] = useState(false);
@@ -238,13 +261,14 @@ function RestoreBackup({ info, onClose, confirm }: { info: { path: string; encry
   const [err, setErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const check = async () => {
-    try { const r = await call<{ manifest: Manifest }>("backup.verify", { path: info.path, password: pw }); setManifest(r.manifest); setErr({}); } catch (e) { setErr({ password: (e as Error).message }); }
+    try { const r = await call<{ manifest: Manifest }>("backup.verify", { ...info.src, password: pw }); setManifest(r.manifest); setErr({}); } catch (e) { setErr({ password: (e as Error).message }); }
   };
   const go = async () => {
     if (!(await confirm({ title: "Substituir todos os dados?", message: "Todos os dados atuais desta instalação (todos os perfis) serão substituídos pelo conteúdo do backup. Um backup de segurança será criado antes.", confirmLabel: "Restaurar agora", danger: true }))) return;
     setBusy(true);
     try {
-      await call("backup.restore", { path: info.path, password: pw || undefined, account_password: account, confirm: true });
+      const r = await call<{ safety_backup?: { file_name: string; data_b64: string } | string }>("backup.restore", { ...info.src, password: pw || undefined, account_password: account, confirm: true });
+      if (r.safety_backup && typeof r.safety_backup === "object") downloadBytes(r.safety_backup.file_name, r.safety_backup.data_b64);
       window.alert("Backup restaurado com sucesso. Entre novamente no seu perfil.");
       window.location.hash = "#/";
       window.location.reload();
@@ -253,7 +277,7 @@ function RestoreBackup({ info, onClose, confirm }: { info: { path: string; encry
   return (
     <Modal title="Restaurar backup" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancelar</button><button className="btn danger" disabled={busy || !manifest || !ack || !account} onClick={go}>{busy ? "Restaurando…" : "Restaurar"}</button></>}>
       <div className="stack">
-        <p className="small">Arquivo: <span className="id-chip">{info.path}</span></p>
+        <p className="small">Arquivo: <span className="id-chip">{"path" in info.src ? info.src.path : info.src.name}</span></p>
         {info.encrypted && !manifest && (
           <Field label="Senha do backup" required error={err.password} htmlFor="rs-pw">
             <div className="row"><input id="rs-pw" className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} /><button className="btn" onClick={check}>Verificar</button></div>

@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { call } from "../api/client";
 import { isTauri } from "../api/client";
-import { openPath, saveFileDialog } from "../api/native";
+import { downloadBytes, openPath, saveFileDialog } from "../api/native";
+import { isWebDemo } from "../api/client";
 import { useApp } from "../contexts/app";
 import { useAsync } from "../hooks/data";
 import { bytes, fmtDateTime } from "../utils/format";
@@ -86,6 +87,13 @@ export function Attachments({ entity, recordId, canEdit, onChange }: { entity: s
   };
 
   const saveCopy = async (a: Att) => {
+    if (isWebDemo) {
+      try {
+        const r = await call<{ file_name: string; mime: string; data_b64: string }>("attach.export", { id: a.id });
+        toast(`Arquivo baixado: ${downloadBytes(r.file_name, r.data_b64, r.mime)}`);
+      } catch (e) { toast((e as Error).message, "error"); }
+      return;
+    }
     const dest = await saveFileDialog(a.file_name, [{ name: "Arquivo", extensions: [a.file_name.split(".").pop() || "*"] }]);
     if (!dest) return;
     try {

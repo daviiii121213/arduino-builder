@@ -12,18 +12,24 @@
     <title>PERSONAL LIFE ULTRA</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="plu-splash" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#14183a;color:#e8eaf6;font-family:'Segoe UI',system-ui,sans-serif">
+      <svg width="84" height="84" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#0d9488"/></linearGradient></defs><rect width="512" height="512" rx="116" fill="url(#sg)"/><path d="M150 360V152h112c52 0 86 30 86 78s-34 78-86 78h-62" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><circle cx="352" cy="352" r="30" fill="#fff"/></svg>
+      <div style="font-weight:700;letter-spacing:.08em">PERSONAL LIFE <span style="color:#8b93ff">ULTRA</span></div>
+      <div style="width:160px;height:4px;border-radius:4px;background:#2a3060;overflow:hidden"><div style="width:40%;height:100%;background:#8b93ff;border-radius:4px;animation:plu-bar 1.1s ease-in-out infinite"></div></div>
+      <div style="font-size:13px;opacity:.7">Carregando…</div>
+      <style>@keyframes plu-bar{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}</style>
+    </div></div>
     <script>
       // Mostra erros de inicialização em vez de uma tela em branco.
       window.__pluShowError = function (msg) {
         var r = document.getElementById("root");
-        if (r && !r.childElementCount) {
+        if (r && (!r.childElementCount || document.getElementById("plu-splash"))) {
           r.innerHTML = '<div style="font-family:Segoe UI,system-ui,sans-serif;max-width:640px;margin:60px auto;padding:20px;border:1px solid #f3b4b4;background:#fdecec;border-radius:12px;color:#5c1313"><b>PERSONAL LIFE ULTRA não conseguiu iniciar.</b><p style="margin:8px 0 0">' + String(msg).replace(/</g, "&lt;") + '</p><p style="margin:8px 0 0;font-size:13px">Use o Microsoft Edge ou Google Chrome atualizados. Se abriu de dentro do zip, extraia antes.</p></div>';
         }
       };
       window.addEventListener("error", function (e) { window.__pluShowError(e.message || e); });
       window.addEventListener("unhandledrejection", function (e) { window.__pluShowError((e.reason && e.reason.message) || e.reason); });
-      setTimeout(function () { var r = document.getElementById("root"); if (r && !r.childElementCount) window.__pluShowError("O aplicativo não carregou em 15 segundos (o navegador pode estar bloqueando WebAssembly ou scripts)."); }, 15000);
+      setTimeout(function () { var r = document.getElementById("root"); if (r && (!r.childElementCount || document.getElementById("plu-splash"))) window.__pluShowError("O aplicativo não carregou em 15 segundos (o navegador pode estar bloqueando WebAssembly ou scripts)."); }, 15000);
     </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>

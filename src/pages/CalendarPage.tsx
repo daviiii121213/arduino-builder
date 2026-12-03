@@ -65,7 +65,7 @@ export function CalendarPage() {
   const [category, setCategory] = useState("");
   const [items, setItems] = useState<Rec[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState<{ module: string; id: string } | null>(null);
+  const [open, setOpen] = useState<{ module: string; id: string; occurrence?: { start_at: string; end_at?: string | null } } | null>(null);
   const [form, setForm] = useState<{ module: string; record: Rec | null; defaults?: Rec } | null>(null);
 
   useEffect(() => {
@@ -125,7 +125,7 @@ export function CalendarPage() {
 
   const openItem = (i: Rec) => {
     const k = KINDS[i.kind];
-    if (k) setOpen({ module: k.module, id: i.occurrence_of ?? i.id });
+    if (k) setOpen({ module: k.module, id: i.occurrence_of ?? i.id, occurrence: i.occurrence_of ? { start_at: i.start_at, end_at: i.end_at } : undefined });
   };
   function defaultsFor(d: Date): Rec {
     const base = getModule("events")!.defaults;
@@ -247,7 +247,7 @@ export function CalendarPage() {
       )}
 
       {open && getModule(open.module) && (
-        <RecordDrawer mod={getModule(open.module)!} ws={ws} id={open.id} onClose={() => setOpen(null)} onChanged={load}
+        <RecordDrawer mod={getModule(open.module)!} ws={ws} id={open.id} occurrence={open.occurrence} onClose={() => setOpen(null)} onChanged={load}
           onEdit={(r) => { setForm({ module: open.module, record: r }); }} />
       )}
       {form && getModule(form.module) && (

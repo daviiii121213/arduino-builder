@@ -16,12 +16,24 @@ import { HelpPage } from "./pages/HelpPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { Onboarding } from "./pages/Onboarding";
 import { EmptyState } from "./components/ui";
+import { appIcon } from "./assets";
 
 interface Status {
   version: string;
   users: number;
   session: { user_id: string; locked: boolean } | null;
   user: User | null;
+}
+
+/** Tela de carregamento (mesmo visual da que aparece antes do JavaScript). */
+function Splash() {
+  return (
+    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, background: "#14183a", color: "#e8eaf6" }}>
+      <img src={appIcon} alt="" width={84} height={84} />
+      <div style={{ fontWeight: 700, letterSpacing: ".08em" }}>PERSONAL LIFE <span style={{ color: "#8b93ff" }}>ULTRA</span></div>
+      <div className="spinner" role="status" aria-label="Carregando" />
+    </div>
+  );
 }
 
 function Routes() {
@@ -94,7 +106,7 @@ export function App() {
       </div>
     );
   }
-  if (!status) return <div className="loading-block" style={{ height: "100vh", alignItems: "center" }}><div className="spinner" /></div>;
+  if (!status) return <Splash />;
   if (!status.session || (!status.user && !locked)) {
     return <AuthScreen hasUsers={status.users > 0} onLogin={() => refresh()} />;
   }

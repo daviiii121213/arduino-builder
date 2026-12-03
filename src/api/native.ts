@@ -62,6 +62,10 @@ export async function revealPath(path: string): Promise<boolean> {
 }
 
 export async function showSystemNotification(title: string, body: string): Promise<void> {
+  if (window.Android?.showNotification) {
+    window.Android.showNotification(title, body);
+    return;
+  }
   if (isTauri) {
     const n = await import("@tauri-apps/plugin-notification");
     let ok = await n.isPermissionGranted();
@@ -88,4 +92,48 @@ export async function setCloseToTray(on: boolean): Promise<void> {
   if (!isTauri) return;
   const { invoke } = await import("@tauri-apps/api/core");
   await invoke("set_close_to_tray", { enabled: on });
+}
+
+// ---------- arquivos na versão web / APK ----------
+
+declare global {
+  interface Window {
+    /** Ponte do APK Android (MainActivity.java). */
+    Android?: { saveFile(name: string, base64: string, mime: string): string; scheduleReminders?(json: string): void; showNotification?(title: string, body: string): void };
+  }
+}
+
+/** Entrega um arquivo gerado ao usuário: download no navegador ou pasta Downloads no APK. */
+export function downloadBytes(name: string, base64: string, mime = "application/octet-stream"): string {
+  if (window.Android?.saveFile) return window.Android.saveFile(name, base64, mime);
+  const bin = atob(base64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([arr], { type: mime }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return name;
+}
+
+/** Abre o seletor de arquivos do navegador e devolve o conteúdo em data URL. */
+export function pickFile(accept: string): Promise<{ name: string; data: string } | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = accept;
+    input.onchange = () => {
+      const f = input.files?.[0];
+      if (!f) return resolve(null);
+      const r = new FileReader();
+      r.onload = () => resolve({ name: f.name, data: String(r.result) });
+      r.onerror = () => resolve(null);
+      r.readAsDataURL(f);
+    };
+    input.click();
+  });
 }

@@ -1,7 +1,7 @@
 // Núcleo em WebAssembly para a versão web: mesmo código Rust e SQLite do aplicativo,
 // executado no navegador. O banco é salvo no armazenamento local deste navegador.
 import init, { call, export_db, init as initCore } from "../wasm-pkg/plu_wasm.js";
-import { WASM_B64 } from "../wasm-pkg/wasm-b64";
+import { WASM_GZ_B64 } from "../wasm-pkg/wasm-b64";
 import { ApiError } from "./client";
 
 const KEY = "plu-web-db-v2";
@@ -21,9 +21,9 @@ function load(): Uint8Array | undefined {
   }
 }
 
-function save() {
+function save(now = false) {
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
+  const run = () => {
     try {
       const bytes = export_db();
       let bin = "";
@@ -32,7 +32,9 @@ function save() {
     } catch {
       /* armazenamento indisponível ou cheio: os dados ficam só nesta sessão */
     }
-  }, 300);
+  };
+  if (now) run();
+  else saveTimer = setTimeout(run, 300);
 }
 
 const READ_ONLY = /^(app\.status|auth\.profiles|auth\.me|auth\.context|settings\.get|family\.info|family\.members|schema|rec\.(list|get|trash|history)|log\.list|calendar\.range|finance\.summary|attach\.(list|data_url)|dashboard\.(get|data)|search\.history|notif\.list|auto\.(list|logs)|report\.(catalog|preview)|backup\.status|onboarding\.get|audit\.list)$/;
@@ -41,9 +43,11 @@ export async function webCall(cmd: string, args: Record<string, unknown>): Promi
   if (!ready) {
     ready = (async () => {
       try {
-        const bin = atob(WASM_B64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const bin = atob(WASM_GZ_B64);
+        const gz = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) gz[i] = bin.charCodeAt(i);
+        const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
+        const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
         await init({ module_or_path: bytes });
         initCore(load());
       } catch (e) {
@@ -55,7 +59,7 @@ export async function webCall(cmd: string, args: Record<string, unknown>): Promi
   }
   await ready;
   const res = JSON.parse(call(cmd, JSON.stringify(args ?? {})));
-  if (!READ_ONLY.test(cmd)) save();
+  if (!READ_ONLY.test(cmd)) save(cmd === "backup.restore");
   if (!res.ok) throw res.error;
   return res.data;
 }

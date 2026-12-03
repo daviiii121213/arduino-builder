@@ -1,4 +1,5 @@
 // Central de Ajuda: tutoriais, guia de módulos, perguntas frequentes, atalhos e versão (100% offline).
+import { SampleDataCard } from "../components/SampleData";
 import { useMemo, useState } from "react";
 import { call } from "../api/client";
 import { useApp } from "../contexts/app";
@@ -134,6 +135,7 @@ export function HelpPage() {
         </div>
         <button className="btn primary" onClick={reopen}><Icon name="Sparkles" size={16} /> Reabrir manual inicial</button>
       </div>
+      <div style={{ marginBottom: 14 }}><SampleDataCard /></div>
       <div className="search-input" style={{ maxWidth: 520, marginBottom: 14 }}>
         <Icon name="Search" size={16} />
         <input className="input" placeholder="Pesquisar na ajuda…" value={q} onChange={(e) => { setQ(e.target.value); if (e.target.value && tab !== "tutoriais" && tab !== "faq" && tab !== "modulos") setTab("tutoriais"); }} aria-label="Pesquisar na ajuda" />

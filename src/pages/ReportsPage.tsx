@@ -2,7 +2,8 @@
 import "../styles/pages-d.css";
 import { useEffect, useMemo, useState } from "react";
 import { call, isTauri } from "../api/client";
-import { openPath, revealPath, saveFileDialog } from "../api/native";
+import { downloadBytes, openPath, revealPath, saveFileDialog } from "../api/native";
+import { isWebDemo } from "../api/client";
 import { useApp, type Workspace } from "../contexts/app";
 import { Icon } from "../components/Icon";
 import { ErrorState, Field, Loading, Segmented } from "../components/ui";
@@ -66,6 +67,15 @@ export function ReportsPage() {
 
   const exportAs = async (fmt: (typeof FORMATS)[number]) => {
     const stamp = toISODate(new Date());
+    if (isWebDemo) {
+      setBusy(fmt.f);
+      try {
+        const r = await call<{ file_name: string; mime: string; data_b64: string; rows: number }>("report.export", { ...args, format: fmt.f, return_bytes: true });
+        const where = downloadBytes(`${key}-${effScope === "family" ? "familia" : "pessoal"}-${stamp}.${fmt.ext}`, r.data_b64, r.mime);
+        toast(`Relatório baixado (${r.rows} registro(s)): ${where}`);
+      } catch (e) { toast((e as Error).message, "error"); } finally { setBusy(null); }
+      return;
+    }
     const path = await saveFileDialog(`${key}-${effScope === "family" ? "familia" : "pessoal"}-${stamp}.${fmt.ext}`, [{ name: fmt.name, extensions: [fmt.ext] }]);
     if (!path) return;
     setBusy(fmt.f);
