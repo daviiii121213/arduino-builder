@@ -98,10 +98,8 @@ pub fn register(core: &Core, conn: &Connection, args: &Value) -> ApiResult<Value
     if count >= MAX_PROFILES {
         return Err(ApiError::conflict(format!("Esta instalação já possui o máximo de {MAX_PROFILES} perfis.")));
     }
-    // Após o primeiro perfil, novos cadastros exigem um perfil autenticado (evita criação anônima).
-    if count > 0 && core.require_user().is_err() {
-        return Err(ApiError::forbidden("Entre com um perfil existente para cadastrar um novo perfil nesta instalação."));
-    }
+    // Sem sessão ativa (tela "Criar conta"), o novo perfil entra automaticamente.
+    let had_session = core.require_user().is_ok();
     let full_name = util::require_text("full_name", "Nome completo", util::arg_str(args, "full_name").unwrap_or(""), 120)?;
     if full_name.chars().count() < 2 {
         return Err(ApiError::validation("full_name", "Informe o nome completo."));
@@ -140,12 +138,13 @@ pub fn register(core: &Core, conn: &Connection, args: &Value) -> ApiResult<Value
         save_avatar(core, conn, &id, av)?;
     }
     crate::logger::info("novo perfil cadastrado");
-    // O primeiro cadastro já inicia a sessão; os seguintes mantêm a sessão atual.
-    if count == 0 {
+    // Cadastro pela tela de entrada inicia a sessão; cadastro feito por um perfil conectado mantém a sessão atual.
+    let logs_in = count == 0 || !had_session;
+    if logs_in {
         *core.session.lock().unwrap() = Some(Session { user_id: id.clone(), locked: false, last_activity: Instant::now() });
         conn.execute("UPDATE users SET last_login_at = ?1 WHERE id = ?2", params![now(), id])?;
     }
-    Ok(json!({ "user": public_user(core, conn, &id)?, "logged_in": count == 0 }))
+    Ok(json!({ "user": public_user(core, conn, &id)?, "logged_in": logs_in }))
 }
 
 pub fn login(core: &Core, conn: &Connection, args: &Value) -> ApiResult<Value> {

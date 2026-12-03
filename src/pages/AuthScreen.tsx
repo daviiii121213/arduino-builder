@@ -1,6 +1,6 @@
 // Entrada e cadastro de perfis locais.
 import { useEffect, useRef, useState } from "react";
-import { call, ApiError, isWebDemo } from "../api/client";
+import { call, ApiError } from "../api/client";
 import { Avatar, Field, ColorPicker } from "../components/ui";
 import { Icon } from "../components/Icon";
 import { appIcon } from "../assets";
@@ -115,6 +115,7 @@ export function AuthScreen({ hasUsers, onLogin }: { hasUsers: boolean; onLogin: 
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"entrar" | "cadastro">("entrar");
 
   useEffect(() => {
     applyAppearance({ theme: "sistema" });
@@ -159,8 +160,28 @@ export function AuthScreen({ hasUsers, onLogin }: { hasUsers: boolean; onLogin: 
               </div>
               <RegisterForm first onDone={(u) => onLogin(u)} />
             </>
+          ) : mode === "cadastro" ? (
+            <div className="col" style={{ gap: 16 }}>
+              <div className="ws-switch" role="tablist" aria-label="Entrar ou criar conta" style={{ alignSelf: "flex-start" }}>
+                <button role="tab" aria-pressed={false} onClick={() => setMode("entrar")}>Entrar</button>
+                <button role="tab" aria-pressed={true}>Criar conta</button>
+              </div>
+              <div>
+                <h1>Criar conta</h1>
+                <p className="muted">Crie seu perfil neste aparelho. Seus dados pessoais ficam separados dos outros perfis.</p>
+              </div>
+              {profiles.length >= max ? (
+                <div className="alert warning">Este aparelho já tem o máximo de {max} perfis.</div>
+              ) : (
+                <RegisterForm first={false} onDone={(u, loggedIn) => (loggedIn ? onLogin(u) : setMode("entrar"))} onCancel={() => setMode("entrar")} />
+              )}
+            </div>
           ) : (
             <form className="col" style={{ gap: 16 }} onSubmit={login}>
+              <div className="ws-switch" role="tablist" aria-label="Entrar ou criar conta" style={{ alignSelf: "flex-start" }}>
+                <button type="button" role="tab" aria-pressed={true}>Entrar</button>
+                <button type="button" role="tab" aria-pressed={false} onClick={() => setMode("cadastro")}>Criar conta</button>
+              </div>
               <div>
                 <h1>Entrar</h1>
                 <p className="muted">Escolha seu perfil e digite a senha.</p>
@@ -181,17 +202,7 @@ export function AuthScreen({ hasUsers, onLogin }: { hasUsers: boolean; onLogin: 
                 <input id="l-pass" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" aria-invalid={!!error} autoFocus={profiles.length === 1} />
               </Field>
               <button className="btn primary" disabled={busy || !username || !password}>{busy ? "Entrando…" : "Entrar"}</button>
-              {isWebDemo && (
-                <div className="alert small">
-                  <Icon name="KeyRound" size={18} />
-                  <div className="grow">
-                    <b>Conta do desenvolvedor (versão web)</b><br />
-                    Usuário: <span className="mono">desenvolvedor</span> · Senha: <span className="mono">plu12345</span>
-                  </div>
-                  <button type="button" className="btn sm" onClick={() => { setUsername("desenvolvedor"); setPassword("plu12345"); setSel(profiles.find((p) => p.username === "desenvolvedor") ?? null); }}>Preencher</button>
-                </div>
-              )}
-              <p className="muted tiny">{profiles.length} de {max} perfis nesta instalação. Novos perfis são cadastrados por um perfil já conectado (Configurações › Perfis).</p>
+              <p className="muted tiny">{profiles.length} de {max} perfis neste aparelho.</p>
             </form>
           )}
         </div>

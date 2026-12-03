@@ -59,8 +59,10 @@ fn registration_and_login() {
     // logout / login
     ok(&core, "auth.logout", json!({}));
     assert_eq!(err(&core, "rec.list", json!({"entity": "tasks"})).code, "unauthenticated");
-    // cadastro anônimo bloqueado após o primeiro perfil
-    assert_eq!(err(&core, "auth.register", json!({"full_name": "Zé Silva", "username": "ze", "password": "senha1234", "password_confirm": "senha1234"})).code, "forbidden");
+    // cadastro pela tela de entrada (sem sessão) cria o perfil e já entra com ele
+    let r = ok(&core, "auth.register", json!({"full_name": "Zé Silva", "username": "zezinho", "password": "senha1234", "password_confirm": "senha1234"}));
+    assert_eq!(r["logged_in"], true);
+    ok(&core, "auth.logout", json!({}));
     let e = err(&core, "auth.login", json!({"username": "ana", "password": "errada123"}));
     assert_eq!(e.code, "invalid_credentials");
     login(&core, "ANA");
