@@ -90,7 +90,7 @@ export function Attachments({ entity, recordId, canEdit, onChange }: { entity: s
     if (isWebDemo) {
       try {
         const r = await call<{ file_name: string; mime: string; data_b64: string }>("attach.export", { id: a.id });
-        toast(`Arquivo baixado: ${downloadBytes(r.file_name, r.data_b64, r.mime)}`);
+        toast(`Arquivo baixado: ${await downloadBytes(r.file_name, r.data_b64, r.mime)}`);
       } catch (e) { toast((e as Error).message, "error"); }
       return;
     }

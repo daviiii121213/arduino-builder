@@ -7,7 +7,7 @@ import { isWebDemo } from "../../api/client";
 /** Origem do arquivo de backup: caminho (Windows) ou conteúdo enviado pelo navegador. */
 type BSrc = { path: string } | { data: string; name: string };
 async function chooseBackup(title: string): Promise<BSrc | null> {
-  if (isWebDemo) { const f = await pickFile(".pluback,application/octet-stream"); return f ? { data: f.data, name: f.name } : null; }
+  if (isWebDemo) { const f = await pickFile(".pluback,.zip,application/octet-stream,application/zip"); return f ? { data: f.data, name: f.name } : null; }
   const path = await openFileDialog(PLUBACK_FILTER, title);
   return path ? { path } : null;
 }
@@ -127,7 +127,7 @@ export function BackupTab() {
   };
   const exportMine = async () => {
     if (isWebDemo) {
-      try { const r = await call<{ file_name: string; mime: string; data_b64: string }>("backup.export_my_data", {}); toast(`Dados exportados: ${downloadBytes(r.file_name, r.data_b64, r.mime)}`); } catch (e) { toast((e as Error).message, "error"); }
+      try { const r = await call<{ file_name: string; mime: string; data_b64: string }>("backup.export_my_data", {}); toast(`Dados exportados: ${await downloadBytes(r.file_name, r.data_b64, r.mime)}`); } catch (e) { toast((e as Error).message, "error"); }
       return;
     }
     const path = await saveFileDialog(`meus-dados-${toISODate(new Date())}.zip`, [{ name: "Arquivo ZIP", extensions: ["zip"] }]);
@@ -221,7 +221,7 @@ function CreateBackup({ onClose, onDone }: { onClose: () => void; onDone: () => 
       setBusy(true);
       try {
         const r = await call<{ file_name: string; data_b64: string }>("backup.create", { ...(protect ? { password: pw, password_confirm: pw2 } : {}) });
-        toast(`Backup criado, verificado e baixado: ${downloadBytes(r.file_name, r.data_b64)}. Guarde em local seguro (Google Drive, e-mail…).`);
+        toast(`Backup criado, verificado e baixado: ${await downloadBytes(r.file_name, r.data_b64)}. Guarde em local seguro (Google Drive, e-mail…).`);
         onDone();
       } catch (e) { const a = e as ApiError; setErr({ [a.field ?? "_"]: a.message }); } finally { setBusy(false); }
       return;
@@ -268,7 +268,7 @@ function RestoreBackup({ info, onClose, confirm }: { info: { src: BSrc; encrypte
     setBusy(true);
     try {
       const r = await call<{ safety_backup?: { file_name: string; data_b64: string } | string }>("backup.restore", { ...info.src, password: pw || undefined, account_password: account, confirm: true });
-      if (r.safety_backup && typeof r.safety_backup === "object") downloadBytes(r.safety_backup.file_name, r.safety_backup.data_b64);
+      if (r.safety_backup && typeof r.safety_backup === "object") await downloadBytes(r.safety_backup.file_name, r.safety_backup.data_b64);
       window.alert("Backup restaurado com sucesso. Entre novamente no seu perfil.");
       window.location.hash = "#/";
       window.location.reload();

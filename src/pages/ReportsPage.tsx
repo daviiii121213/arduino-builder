@@ -71,7 +71,7 @@ export function ReportsPage() {
       setBusy(fmt.f);
       try {
         const r = await call<{ file_name: string; mime: string; data_b64: string; rows: number }>("report.export", { ...args, format: fmt.f, return_bytes: true });
-        const where = downloadBytes(`${key}-${effScope === "family" ? "familia" : "pessoal"}-${stamp}.${fmt.ext}`, r.data_b64, r.mime);
+        const where = await downloadBytes(`${key}-${effScope === "family" ? "familia" : "pessoal"}-${stamp}.${fmt.ext}`, r.data_b64, r.mime);
         toast(`Relatório baixado (${r.rows} registro(s)): ${where}`);
       } catch (e) { toast((e as Error).message, "error"); } finally { setBusy(null); }
       return;

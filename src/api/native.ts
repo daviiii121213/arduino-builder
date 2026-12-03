@@ -103,12 +103,30 @@ declare global {
   }
 }
 
-/** Entrega um arquivo gerado ao usuário: download no navegador ou pasta Downloads no APK. */
-export function downloadBytes(name: string, base64: string, mime = "application/octet-stream"): string {
+/** Entrega um arquivo gerado ao usuário: download no navegador, pasta Downloads no APK
+ * ou o recurso de downloads quando a página roda como artifact do Claude. */
+export async function downloadBytes(name: string, base64: string, mime = "application/octet-stream"): Promise<string> {
   if (window.Android?.saveFile) return window.Android.saveFile(name, base64, mime);
   const bin = atob(base64);
   const arr = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const claude = (window as any).claude;
+  if (claude?.use) {
+    const dl = await claude.use("downloads").catch(() => null);
+    if (dl) {
+      // .pluback não está na lista de extensões aceitas: vai como .zip (a restauração aceita igual).
+      const fname = /\.(pdf|csv|xlsx|zip|txt|json|png|jpg|jpeg|webp|gif|svg|md|docx|pptx|html)$/i.test(name) ? name : `${name}.zip`;
+      try {
+        await dl.save({ filename: fname, data: new Blob([arr]) });
+        return fname;
+      } catch (e) {
+        const code = (e as { code?: string }).code;
+        if (code === "declined") throw new Error("Download cancelado.");
+        throw new Error("Não foi possível salvar o arquivo aqui. Abra o app no navegador ou no celular.");
+      }
+    }
+  }
   const url = URL.createObjectURL(new Blob([arr], { type: mime }));
   const a = document.createElement("a");
   a.href = url;
