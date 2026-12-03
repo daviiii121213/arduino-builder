@@ -287,6 +287,8 @@ pub static ENTITIES: &[EntityDef] = &[
     frec("photo", "Fotos", "memories", Some("album"), "date_start"),
     frec("memory", "Memórias familiares", "memories", None, "date_start"),
     frec("person", "Árvore genealógica", "memories", None, "date_start"),
+    frec("reward", "Recompensas", "tasks", None, "date_start"),
+    frec("settlement", "Acertos de contas", "finance", None, "date_start"),
 ];
 
 pub fn def(name: &str) -> ApiResult<&'static EntityDef> {

@@ -33,13 +33,14 @@ pub fn defaults() -> Value {
         "close_to_tray": false,
         "last_workspace": "personal",
         "currency": "BRL",
-        "wallpaper": "nenhum"
+        "wallpaper": "nenhum",
+        "saved_filters": {}
     })
 }
 
 const ALLOWED: &[&str] = &[
     "theme", "primary_color", "accent_color", "density", "animations", "font_scale", "sidebar_collapsed", "shortcuts",
-    "notifications", "search_history", "diary_lock", "auto_lock_minutes", "close_to_tray", "last_workspace", "currency", "wallpaper",
+    "notifications", "search_history", "diary_lock", "auto_lock_minutes", "close_to_tray", "last_workspace", "currency", "wallpaper", "saved_filters",
 ];
 
 fn validate(key: &str, v: &Value) -> ApiResult<()> {
@@ -63,6 +64,7 @@ fn validate(key: &str, v: &Value) -> ApiResult<()> {
             _ => bad("Use entre 0 e 240 minutos."),
         },
         "sidebar_collapsed" | "search_history" | "diary_lock" | "close_to_tray" if !v.is_boolean() => bad("Valor inválido."),
+        "saved_filters" if !v.is_object() || !util_json_small(v) => bad("Filtros inválidos."),
         "shortcuts" | "notifications" if !v.is_object() => bad("Estrutura inválida."),
         "notifications" => {
             for k in ["quiet_start", "quiet_end"] {
@@ -169,4 +171,8 @@ pub fn installation_admin(conn: &Connection) -> ApiResult<Option<String>> {
         app_set(conn, "installation_admin", f)?;
     }
     Ok(first)
+}
+
+fn util_json_small(v: &Value) -> bool {
+    crate::util::json_size_ok(v, 100_000)
 }

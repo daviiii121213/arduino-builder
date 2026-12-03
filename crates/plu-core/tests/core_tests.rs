@@ -739,3 +739,46 @@ fn smart_bills_widgets_templates() {
     ok(&core, "settings.set", json!({"values": {"wallpaper": "oceano"}}));
     assert!(core.call("settings.set", json!({"values": {"wallpaper": "xpto"}})).is_err());
 }
+
+#[test]
+fn family_points_timeline_split() {
+    let core = Core::open_memory(None).unwrap();
+    let ana = register(&core, "ana", "Ana Souza");
+    ok(&core, "auth.logout", json!({}));
+    let bruno = register(&core, "bruno", "Bruno Lima");
+    ok(&core, "auth.logout", json!({}));
+    login(&core, "ana");
+    ok(&core, "family.create", json!({"name": "F"}));
+    let code = ok(&core, "family.invite", json!({"user_id": bruno}))["code"].as_str().unwrap().to_string();
+    ok(&core, "auth.logout", json!({})); login(&core, "bruno");
+    ok(&core, "family.accept_invite", json!({"code": code}));
+    // pontos
+    let t = ok(&core, "rec.create", json!({"entity": "tasks", "scope": "family", "values": {"title": "Lavar louça", "assignee_id": bruno, "data": {"points": 10}}}));
+    ok(&core, "rec.update", json!({"entity": "tasks", "id": t["id"], "values": {"status": "concluida"}}));
+    let p = ok(&core, "family.points", json!({}));
+    assert_eq!(p["members"][0]["user_id"], bruno.as_str());
+    assert_eq!(p["members"][0]["balance"], 10.0);
+    let r = ok(&core, "rec.create", json!({"entity": "reward", "scope": "family", "values": {"title": "Sorvete", "amount": 8}}));
+    let r2 = ok(&core, "rec.create", json!({"entity": "reward", "scope": "family", "values": {"title": "Cinema", "amount": 50}}));
+    assert_eq!(err(&core, "family.redeem", json!({"reward_id": r2["id"]})).code, "conflict");
+    let p = ok(&core, "family.redeem", json!({"reward_id": r["id"]}));
+    assert_eq!(p["members"].as_array().unwrap().iter().find(|m| m["user_id"] == bruno.as_str()).unwrap()["balance"], 2.0);
+    ok(&core, "rec.update", json!({"entity": "tasks", "id": t["id"], "values": {"status": "pendente"}}));
+    let p = ok(&core, "family.points", json!({}));
+    assert_eq!(p["members"].as_array().unwrap().iter().find(|m| m["user_id"] == bruno.as_str()).unwrap()["balance"], -8.0);
+    // linha do tempo: não mostra itens pessoais
+    ok(&core, "rec.create", json!({"entity": "notes", "values": {"title": "Nota privada"}}));
+    let tl = ok(&core, "family.timeline", json!({}));
+    let txt = tl.to_string();
+    assert!(txt.contains("Lavar louça") && txt.contains("Sorvete") && !txt.contains("Nota privada"));
+    // divisão de despesas (Ana administra finanças)
+    ok(&core, "auth.logout", json!({})); login(&core, "ana");
+    ok(&core, "rec.create", json!({"entity": "transactions", "scope": "family", "values": {"kind": "despesa", "title": "Mercado", "amount": 100, "date": "2026-05-01", "data": {"paid_by": ana, "split_between": [ana, bruno]}}}));
+    let b = ok(&core, "family.balances", json!({}));
+    assert_eq!(b["transfers"][0]["from"], bruno.as_str());
+    assert_eq!(b["transfers"][0]["amount"], 50.0);
+    ok(&core, "rec.create", json!({"entity": "settlement", "scope": "family", "values": {"title": "Pix", "amount": 50, "date_start": "2026-05-02", "data": {"from": bruno, "to": ana}}}));
+    let b = ok(&core, "family.balances", json!({}));
+    assert_eq!(b["transfers"].as_array().unwrap().len(), 0);
+    ok(&core, "settings.set", json!({"values": {"saved_filters": {"tasks": [{"name": "Urgentes", "q": "", "filters": {"status": "pendente"}}]}}}));
+}

@@ -29,6 +29,20 @@ pub fn after_write(conn: &Connection, ctx: &Ctx, d: &EntityDef, id: &str, before
                 "SELECT status, recurrence, due_date, project_id FROM tasks WHERE id = ?1", params![id],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
             let was_done = was("status").as_str() == Some("concluida");
+            // Pontos (família): crédito para o responsável (ou quem concluiu) ao concluir; estorno ao reabrir.
+            let (scope, assignee, points): (String, Option<String>, Option<f64>) = conn.query_row(
+                "SELECT scope, assignee_id, json_extract(data, '$.points') FROM tasks WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            if scope == "family" {
+                if status == "concluida" && !was_done {
+                    if let Some(pts) = points.filter(|p| *p > 0.0) {
+                        let who = assignee.clone().unwrap_or_else(|| ctx.uid.clone());
+                        conn.execute("INSERT INTO record_logs (id, entity, record_id, user_id, log_date, kind, value, created_at) VALUES (?1, 'tasks', ?2, ?3, ?4, 'pontos', ?5, ?6)",
+                            params![util::new_id(), id, who, util::today(), pts, now()])?;
+                    }
+                } else if status != "concluida" && was_done {
+                    conn.execute("DELETE FROM record_logs WHERE entity = 'tasks' AND record_id = ?1 AND kind = 'pontos'", params![id])?;
+                }
+            }
             if status == "concluida" && !was_done {
                 conn.execute("UPDATE tasks SET completed_at = ?1, overdue = 0 WHERE id = ?2", params![now(), id])?;
                 if recurrence != "nenhuma" {

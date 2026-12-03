@@ -417,6 +417,18 @@ export const MODULES: ModuleDef[] = [
       { key: "data.parent1", label: "Mãe/pai (1)", type: "ref", ref: "person" }, { key: "data.parent2", label: "Mãe/pai (2)", type: "ref", ref: "person" }, { key: "data.spouse", label: "Cônjuge", type: "ref", ref: "person" }, notesField("body", "Biografia")],
     columns: [{ key: "date_start", label: "Nascimento", type: "date" }], emptyTitle: "Árvore vazia", emptyText: "Cadastre pessoas e relações para visualizar a árvore da família.",
   },
+  {
+    id: "reward", entity: "reward", label: "Pontos e recompensas", singular: "Recompensa", icon: "Gift", workspaces: ["family"], area: "tasks", group: "Casa e rotina",
+    description: "Tarefas domésticas valem pontos; os pontos são trocados por recompensas combinadas em família.",
+    fields: [title("Recompensa"), { key: "amount", label: "Custo em pontos", type: "number", min: 1, required: true }, notesField("body", "Descrição")],
+    columns: [{ key: "amount", label: "Pontos", type: "number" }], emptyTitle: "Nenhuma recompensa", emptyText: "Cadastre recompensas (ex.: escolher o filme, sorvete) e defina quantos pontos custam. Dê pontos às tarefas domésticas no campo \"Pontos\".",
+  },
+  {
+    id: "settlement", entity: "settlement", label: "Acertos de contas", singular: "Acerto", icon: "Receipt", workspaces: ["family"], area: "finance", group: "Finanças", hidden: true,
+    description: "Pagamentos entre integrantes para acertar despesas divididas.",
+    fields: [title("Descrição"), { key: "amount", label: "Valor", type: "money", required: true }, { key: "date_start", label: "Data", type: "date", required: true }, { key: "data.from", label: "Quem pagou", type: "member" }, { key: "data.to", label: "Quem recebeu", type: "member" }],
+    columns: [{ key: "date_start", label: "Data", type: "date" }, { key: "amount", label: "Valor", type: "money" }],
+  },
 ];
 
 export function getModule(id: string): ModuleDef | undefined {

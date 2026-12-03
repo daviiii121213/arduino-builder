@@ -491,3 +491,5 @@ button.list-item:hover { background: var(--bg-hover); }
 [data-wallpaper-preview="por_do_sol"] { background: linear-gradient(170deg, #fdba7499, #f9a8d455, var(--bg)); }
 [data-wallpaper-preview="pontos"] { background-color: var(--bg); background-image: radial-gradient(color-mix(in srgb, var(--primary) 40%, transparent) 1px, transparent 1px); background-size: 8px 8px; }
 [data-wallpaper-preview="ondas"] { background-color: var(--bg); background-image: repeating-radial-gradient(circle at 100% 0%, transparent 0 8px, color-mix(in srgb, var(--accent) 25%, transparent) 8px 9px); }
+.cal-cell.drop-target, .week-col.drop-target { outline: 2px dashed var(--primary); outline-offset: -2px; background: color-mix(in srgb, var(--primary) 6%, var(--bg-elev)); }
+.cal-ev[draggable="true"] { cursor: grab; }

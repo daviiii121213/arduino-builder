@@ -41,12 +41,20 @@ function whoOf(i: Rec, members: Member[]): Member | undefined {
   return members.find((m) => m.id === id);
 }
 
+/** Itens que podem ser arrastados para outro dia (compromisso não recorrente, tarefa, conta). */
+function canDrag(i: Rec): boolean {
+  if (i.kind === "compromisso") return !i.recurrence || i.recurrence === "nenhuma";
+  return i.kind === "tarefa" || i.kind === "conta";
+}
+
 function ItemChip({ i, ws, onOpen, members }: { i: Rec; ws: string; onOpen: (i: Rec) => void; members: Member[] }) {
   const m = ws === "family" ? whoOf(i, members) : undefined;
   const who = m?.full_name ?? null;
+  const drag = canDrag(i);
   return (
-    <button className="cal-ev" style={{ ["--c" as string]: itemColor(i), boxShadow: m?.color ? `inset -4px 0 0 ${m.color}` : undefined }} onClick={(e) => { e.stopPropagation(); onOpen(i); }}
-      title={`${KINDS[i.kind]?.label ?? i.kind}: ${i.title}${who ? ` · ${who}` : ""}`}>
+    <button className="cal-ev" draggable={drag} onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData("application/x-plu-item", JSON.stringify({ kind: i.kind, id: i.occurrence_of ?? i.id, start_at: i.start_at, end_at: i.end_at, title: i.title })); e.dataTransfer.effectAllowed = "move"; }}
+      style={{ ["--c" as string]: itemColor(i), boxShadow: m?.color ? `inset -4px 0 0 ${m.color}` : undefined }} onClick={(e) => { e.stopPropagation(); onOpen(i); }}
+      title={`${KINDS[i.kind]?.label ?? i.kind}: ${i.title}${who ? ` · ${who}` : ""}${drag ? " · arraste para mudar o dia" : ""}`}>
       {timeOf(i) && <b>{timeOf(i)} </b>}
       {i.kind === "tarefa" && i.status === "concluida" ? <s>{i.title}</s> : i.title}
       {who && <span className="muted"> · {who.split(" ")[0]}</span>}
@@ -55,7 +63,8 @@ function ItemChip({ i, ws, onOpen, members }: { i: Rec; ws: string; onOpen: (i: 
 }
 
 export function CalendarPage() {
-  const { workspace: ws, perm, can } = useApp();
+  const { workspace: ws, perm, can, toast } = useApp();
+  const [dropDay, setDropDay] = useState<string | null>(null);
   const members = useMembers(ws);
   const route = useRoute();
   const [tab, setTab] = useState<"calendario" | "lista">("calendario");
@@ -95,6 +104,35 @@ export function CalendarPage() {
   }, [ws, range, category, perm.family_id]);
 
   useEffect(() => { load(); }, [load]);
+
+  /** Move um item arrastado para o dia `ds`, mantendo o horário. */
+  const moveTo = async (it: { kind: string; id: string; start_at: string; end_at?: string | null; title: string }, ds: string) => {
+    const old = String(it.start_at ?? "");
+    if (old.slice(0, 10) === ds) return;
+    const timePart = old.length > 10 ? old.slice(10) : "";
+    let entity = "";
+    let values: Rec = {};
+    let undo: Rec = {};
+    if (it.kind === "compromisso") {
+      entity = "events";
+      const shift = (new Date(ds).getTime() - new Date(old.slice(0, 10)).getTime()) / 86400000;
+      const newEnd = it.end_at ? toISODate(addDays(new Date(`${it.end_at.slice(0, 10)}T00:00`), shift)) + it.end_at.slice(10) : null;
+      values = { start_at: ds + timePart, ...(newEnd ? { end_at: newEnd } : {}) };
+      undo = { start_at: old, ...(it.end_at ? { end_at: it.end_at } : {}) };
+    } else if (it.kind === "tarefa") {
+      entity = "tasks"; values = { due_date: ds + timePart }; undo = { due_date: old };
+    } else if (it.kind === "conta") {
+      entity = "bills"; values = { due_date: ds }; undo = { due_date: old.slice(0, 10) };
+    } else return;
+    try {
+      await call("rec.update", { entity, id: it.id, values });
+      load();
+      window.dispatchEvent(new CustomEvent("plu:changed"));
+      toast(`"${it.title}" movido para ${ds.split("-").reverse().join("/")}.`, "ok", { label: "Desfazer", run: async () => { await call("rec.update", { entity, id: it.id, values: undo }); load(); } });
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  };
   useEffect(() => {
     const h = () => { if (ws === "personal" || can("agenda.create")) setForm({ module: "events", record: null, defaults: defaultsFor(cursor) }); };
     window.addEventListener("plu:new", h);
@@ -183,7 +221,9 @@ export function CalendarPage() {
                   const ds = toISODate(d);
                   const list = byDay[ds] ?? [];
                   return (
-                    <div key={ds} role="gridcell" tabIndex={0} className={cx("cal-cell", d.getMonth() !== cursor.getMonth() && "out", ds === todayStr && "today")}
+                    <div key={ds} role="gridcell" tabIndex={0} className={cx("cal-cell", d.getMonth() !== cursor.getMonth() && "out", ds === todayStr && "today", dropDay === ds && "drop-target")}
+                      onDragOver={(e) => { if (e.dataTransfer.types.includes("application/x-plu-item")) { e.preventDefault(); setDropDay(ds); } }} onDragLeave={() => setDropDay(null)}
+                      onDrop={(e) => { e.preventDefault(); setDropDay(null); const raw = e.dataTransfer.getData("application/x-plu-item"); if (raw) moveTo(JSON.parse(raw), ds); }}
                       aria-label={`${d.getDate()} de ${monthNames[d.getMonth()]}, ${list.length} item(ns)`}
                       onClick={() => { setCursor(d); setView("dia"); }} onKeyDown={(e) => { if (e.key === "Enter") { setCursor(d); setView("dia"); } }}>
                       <span className="num">{d.getDate()}</span>
@@ -201,7 +241,9 @@ export function CalendarPage() {
                 const ds = toISODate(d);
                 const list = byDay[ds] ?? [];
                 return (
-                  <div key={ds} className={cx("week-col", ds === todayStr && "today")}>
+                  <div key={ds} className={cx("week-col", ds === todayStr && "today", dropDay === ds && "drop-target")}
+                    onDragOver={(e) => { if (e.dataTransfer.types.includes("application/x-plu-item")) { e.preventDefault(); setDropDay(ds); } }} onDragLeave={() => setDropDay(null)}
+                    onDrop={(e) => { e.preventDefault(); setDropDay(null); const raw = e.dataTransfer.getData("application/x-plu-item"); if (raw) moveTo(JSON.parse(raw), ds); }}>
                     <button className="btn ghost sm" style={{ justifyContent: "flex-start" }} onClick={() => { setCursor(d); setView("dia"); }}>
                       <b>{weekdayShort[d.getDay()]} {d.getDate()}</b>
                     </button>

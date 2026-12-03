@@ -169,7 +169,18 @@ function Board({ mod, items, onOpen, onMove }: { mod: ModuleDef; items: Rec[]; o
 }
 
 export function ModulePage({ mod, ws, embedded, baseFilters }: { mod: ModuleDef; ws: Workspace; embedded?: boolean; baseFilters?: Rec }) {
-  const { can, toast, settings } = useApp();
+  const { can, toast, settings, saveSettings } = useApp();
+  const saved: Array<{ name: string; q: string; filters: Rec }> = settings.saved_filters?.[mod.id] ?? [];
+  const saveFilter = async () => {
+    const name = window.prompt("Nome do filtro:", q || Object.values(filters).filter(Boolean).join(", "));
+    if (!name?.trim()) return;
+    const list = [...saved.filter((x) => x.name !== name.trim()), { name: name.trim(), q, filters }].slice(-8);
+    await saveSettings({ saved_filters: { ...(settings.saved_filters ?? {}), [mod.id]: list } });
+    toast(`Filtro "${name.trim()}" salvo.`);
+  };
+  const removeFilter = async (name: string) => {
+    await saveSettings({ saved_filters: { ...(settings.saved_filters ?? {}), [mod.id]: saved.filter((x) => x.name !== name) } });
+  };
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<Rec>({});
   const [page, setPage] = useState(1);
@@ -270,6 +281,7 @@ export function ModulePage({ mod, ws, embedded, baseFilters }: { mod: ModuleDef;
                 {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             ))}
+            {(q || Object.values(filters).some(Boolean)) && <button className="btn sm ghost" onClick={saveFilter} title="Salvar esta pesquisa e filtros"><Icon name="Pin" size={14} /> Salvar filtro</button>}
             <span className="grow" />
             {embedded && showCreate && <button className="btn primary" onClick={() => setForm({ record: null })}><Icon name="Plus" size={16} /> Novo</button>}
             {(mod.views?.length ?? 0) > 1 && (
@@ -277,6 +289,17 @@ export function ModulePage({ mod, ws, embedded, baseFilters }: { mod: ModuleDef;
                 options={mod.views!.map((v) => ({ key: v, label: v === "list" ? "Lista" : v === "cards" ? "Cartões" : "Quadro", icon: v === "list" ? "List" : v === "cards" ? "LayoutGrid" : "Columns3" }))} />
             )}
           </div>
+          {saved.length > 0 && (
+            <div className="row wrap" style={{ marginTop: -6, marginBottom: 12 }} aria-label="Filtros salvos">
+              <span className="tiny muted">Filtros salvos:</span>
+              {saved.map((f) => (
+                <span key={f.name} className="badge primary" style={{ padding: "4px 4px 4px 10px", gap: 6 }}>
+                  <button className="btn ghost sm" style={{ height: 22, padding: 0, color: "inherit" }} onClick={() => { setQ(f.q); setFilters(f.filters); }}>{f.name}</button>
+                  <button className="btn ghost sm" style={{ height: 22, width: 22, padding: 0, color: "inherit" }} aria-label={`Remover filtro ${f.name}`} onClick={() => removeFilter(f.name)}><Icon name="X" size={12} /></button>
+                </span>
+              ))}
+            </div>
+          )}
           {error ? <ErrorState message={error} onRetry={reload} /> : loading && !data ? <Loading /> : items.length === 0 ? (
             <div className="card">
               <EmptyState image={emptyArt} title={q || Object.values(filters).some(Boolean) ? "Nada encontrado" : mod.emptyTitle ?? `Nenhum registro em ${mod.label}`}

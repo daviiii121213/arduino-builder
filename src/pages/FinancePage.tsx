@@ -4,6 +4,7 @@ import { useState } from "react";
 import { call } from "../api/client";
 import { useApp } from "../contexts/app";
 import { HBars } from "../components/BarChart";
+import { SplitView } from "../modules/extras";
 import { Icon } from "../components/Icon";
 import { EmptyState, ErrorState, Loading, Progress, Tabs } from "../components/ui";
 import { useAsync } from "../hooks/data";
@@ -13,7 +14,7 @@ import { fmtMonth, money, monthNames } from "../utils/format";
 import { cx } from "../utils/cx";
 import type { Rec } from "../modules/types";
 
-type Tab = "resumo" | "lancamentos" | "orcamentos" | "contas";
+type Tab = "resumo" | "lancamentos" | "orcamentos" | "contas" | "divisao";
 
 function shiftMonth(ym: string, n: number): string {
   const [y, m] = ym.split("-").map(Number);
@@ -155,10 +156,12 @@ export function FinancePage() {
       <Tabs value={tab} onChange={setTab} tabs={[
         { key: "resumo", label: "Resumo", icon: "BarChart3" }, { key: "lancamentos", label: "Lançamentos", icon: "Receipt" },
         { key: "orcamentos", label: "Orçamentos", icon: "PiggyBank" }, { key: "contas", label: ws === "family" ? "Contas da casa" : "Contas", icon: "Calendar" },
+        ...(ws === "family" ? [{ key: "divisao" as Tab, label: "Divisão de despesas", icon: "Users" as const }] : []),
       ]} />
       {tab === "resumo" && <Summary key={ws} ws={ws} />}
       {tab === "lancamentos" && <ModulePage key={`t-${ws}`} mod={getModule("transactions")!} ws={ws} embedded />}
       {tab === "orcamentos" && <ModulePage key={`b-${ws}`} mod={getModule("budgets")!} ws={ws} embedded />}
+      {tab === "divisao" && ws === "family" && <SplitView />}
       {tab === "contas" && <ModulePage key={`c-${ws}`} mod={getModule("bills")!} ws={ws} embedded />}
     </div>
   );

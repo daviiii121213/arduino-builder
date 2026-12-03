@@ -18,6 +18,7 @@ pub mod decorate;
 pub mod entities;
 pub mod error;
 pub mod family;
+pub mod familyx;
 pub mod finance;
 pub mod hooks;
 pub mod logger;
@@ -111,6 +112,10 @@ impl Core {
             "family.transfer_admin" => family::transfer_admin(conn, &ctx, args),
             "family.set_permissions" => family::set_permissions(conn, &ctx, args),
             "family.members" => Ok(json!({ "items": family::members_basic(conn, &ctx)? })),
+            "family.points" => familyx::points(conn, &ctx),
+            "family.redeem" => familyx::redeem(conn, &ctx, args),
+            "family.timeline" => familyx::timeline(conn, &ctx, args),
+            "family.balances" => familyx::balances(conn, &ctx, args),
             "audit.list" => family::audit_list(conn, &ctx, args),
             // registros
             "schema" => Ok(entities::schema()),
