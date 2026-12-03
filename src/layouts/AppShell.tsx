@@ -134,8 +134,8 @@ export function AppShell({ children, version }: { children: ReactNode; version: 
                   <b>{user.full_name}</b>
                   <span className="muted small">@{user.username}</span>
                   {sub && (
-                    <span className={`badge ${sub.status === "promocional" || sub.status === "ativa" ? "success" : "warning"}`} style={{ alignSelf: "flex-start", marginTop: 4 }}>
-                      Plano {sub.plan === "pessoal" ? "Pessoal" : sub.plan === "casal" ? "Casal" : `Familiar${sub.children ? ` (${sub.children} filhos)` : ""}`} · {sub.status === "promocional" ? "acesso total" : sub.status === "ativa" ? "ativo" : `R$ ${(sub.price_cents / 100).toFixed(2).replace(".", ",")}/mês · aguardando pagamento`}
+                    <span className={`badge ${sub.status === "promocional" ? "success" : "primary"}`} style={{ alignSelf: "flex-start", marginTop: 4 }}>
+                      Plano {sub.plan === "pessoal" ? "Pessoal" : sub.plan === "casal" ? "Casal" : `Familiar${sub.children ? ` (${sub.children} filhos)` : ""}`} · {sub.status === "promocional" ? "acesso total" : `R$ ${(sub.price_cents / 100).toFixed(2).replace(".", ",")}/mês`}
                     </span>
                   )}
                 </div>

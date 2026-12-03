@@ -71,9 +71,6 @@ export function PlanPicker({ value, onChange, error, promoError }: { value: Plan
       </div>
       {promoError ? <span className="error small" role="alert" style={{ color: "var(--danger)" }}>{promoError}</span>
         : promoValid ? <span className="small" style={{ color: "var(--success)" }}>Código aplicado: acesso total e ilimitado, sem cobrança.</span> : null}
-      {!promoValid && value.plan && (
-        <div className="alert warning small"><Icon name="Info" size={16} /><span>O pagamento online ainda não está disponível. Seu plano fica registrado como <b>aguardando pagamento</b> e você pode usar o aplicativo normalmente enquanto isso.</span></div>
-      )}
     </section>
   );
 }
