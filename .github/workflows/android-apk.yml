@@ -1,0 +1,32 @@
+name: Android APK
+
+on:
+  push:
+    branches: ["claude/**", "main"]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Compilar versão web (núcleo em WebAssembly embutido)
+        run: npm run build:web
+      - name: Garantir plataforma Android 34
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+      - name: Montar e assinar o APK
+        run: bash android/build-apk.sh dist-web/index.html PersonalLifeUltra.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PersonalLifeUltra-android
+          path: PersonalLifeUltra.apk
