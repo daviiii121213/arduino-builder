@@ -9,6 +9,7 @@ pub mod attachments;
 pub mod auth;
 pub mod automation;
 pub mod backup;
+pub mod billing;
 pub mod calendar;
 pub mod core;
 pub mod dashboard;
@@ -64,6 +65,7 @@ impl Core {
                 }));
             }
             "auth.profiles" => return auth::list_profiles(self, conn),
+            "billing.plans" => return Ok(billing::plans()),
             "auth.register" => return auth::register(self, conn, args),
             "auth.login" => return auth::login(self, conn, args),
             "auth.logout" => return auth::logout(self, conn),
@@ -88,6 +90,8 @@ impl Core {
                 "installation_admin": settings::installation_admin(conn)?.as_deref() == Some(uid.as_str()),
             })),
             // configurações
+            "billing.get" => billing::get(conn, &uid),
+            "billing.apply_promo" => billing::apply_promo(conn, &uid, args),
             "settings.get" => settings::get_all(conn, &uid),
             "settings.set" => settings::set(conn, &ctx, args),
             "settings.reset" => settings::reset(conn, &ctx),

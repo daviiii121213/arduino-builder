@@ -8,6 +8,7 @@ use std::path::Path;
 /// Migrações em ordem. Nunca altere uma migração já publicada: crie uma nova.
 pub const MIGRATIONS: &[(i64, &str, &str)] = &[
     (1, "esquema inicial", include_str!("../migrations/001_init.sql")),
+    (2, "assinaturas", include_str!("../migrations/002_subscriptions.sql")),
 ];
 
 pub fn schema_version_latest() -> i64 {

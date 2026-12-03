@@ -501,7 +501,7 @@ fn backup_restore_and_persistence() {
     login(&core, "ana");
     assert_eq!(ok(&core, "rec.list", json!({"entity": "tasks"}))["total"], 1);
     let st = ok(&core, "app.status", json!({}));
-    assert_eq!(st["schema_version"], 1);
+    assert_eq!(st["schema_version"], 2);
 }
 
 #[test]
@@ -637,4 +637,21 @@ fn family_two_admins_max() {
     let info = ok(&core, "family.info", json!({}));
     assert_eq!(info["family"]["admin_id"], b.as_str());
     assert_eq!(info["members"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn subscription_plans_and_promo() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::open(dir.path()).unwrap();
+    let e = err(&core, "auth.register", json!({"full_name": "Ana Souza", "username": "ana", "password": "senha1234", "password_confirm": "senha1234", "plan": "familiar", "children": 3, "promo_code": "xpto"}));
+    assert_eq!(e.field.as_deref(), Some("promo_code"));
+    ok(&core, "auth.register", json!({"full_name": "Ana Souza", "username": "ana", "password": "senha1234", "password_confirm": "senha1234", "plan": "familiar", "children": 3}));
+    let s = ok(&core, "billing.get", json!({}));
+    assert_eq!(s["subscription"]["price_cents"], 3490);
+    assert_eq!(s["subscription"]["status"], "aguardando_pagamento");
+    ok(&core, "auth.logout", json!({}));
+    ok(&core, "auth.register", json!({"full_name": "Bruno Lima", "username": "bruno", "password": "senha1234", "password_confirm": "senha1234", "plan": "casal", "promo_code": "LIFESTYLE"}));
+    let s = ok(&core, "billing.get", json!({}));
+    assert_eq!(s["subscription"]["status"], "promocional");
+    assert_eq!(s["subscription"]["full_access"], true);
 }

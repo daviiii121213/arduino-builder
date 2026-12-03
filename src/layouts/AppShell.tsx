@@ -9,7 +9,7 @@ import { NotificationsButton } from "./Notifications";
 import { comboFromEvent, effectiveShortcuts } from "./shortcuts";
 import { fmtLongDate } from "../utils/format";
 import { appIcon } from "../assets";
-import { isTauri, isWebDemo } from "../api/client";
+import { call, isTauri, isWebDemo } from "../api/client";
 
 interface NavItem {
   to: string;
@@ -49,6 +49,8 @@ export function AppShell({ children, version }: { children: ReactNode; version: 
   const keys = useMemo(() => effectiveShortcuts(settings.shortcuts), [settings.shortcuts]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [sub, setSub] = useState<{ plan: string; price_cents: number; status: string; children: number } | null>(null);
+  useEffect(() => { call<{ subscription: typeof sub }>("billing.get").then((r) => setSub(r.subscription)).catch(() => {}); }, [user.id]);
   useEffect(() => setNavOpen(false), [route.path]);
 
   // ambiente indicado na URL (ex.: vindo da pesquisa)
@@ -131,6 +133,11 @@ export function AppShell({ children, version }: { children: ReactNode; version: 
                 <div className="card-pad col" style={{ gap: 4 }}>
                   <b>{user.full_name}</b>
                   <span className="muted small">@{user.username}</span>
+                  {sub && (
+                    <span className={`badge ${sub.status === "promocional" || sub.status === "ativa" ? "success" : "warning"}`} style={{ alignSelf: "flex-start", marginTop: 4 }}>
+                      Plano {sub.plan === "pessoal" ? "Pessoal" : sub.plan === "casal" ? "Casal" : `Familiar${sub.children ? ` (${sub.children} filhos)` : ""}`} · {sub.status === "promocional" ? "acesso total" : sub.status === "ativa" ? "ativo" : `R$ ${(sub.price_cents / 100).toFixed(2).replace(".", ",")}/mês · aguardando pagamento`}
+                    </span>
+                  )}
                 </div>
                 <div className="list">
                   <button className="list-item" onClick={() => { setMenuOpen(false); navigate("/config?tab=perfil"); }}><Icon name="User" size={16} /> Meu perfil</button>

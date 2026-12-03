@@ -7,6 +7,7 @@ import { appIcon } from "../assets";
 import { welcomeHero } from "../onboardingAssets";
 import type { User } from "../contexts/app";
 import { applyAppearance } from "../contexts/app";
+import { PlanPicker, type PlanChoice } from "./auth/PlanPicker";
 
 interface Profile {
   id: string;
@@ -36,7 +37,8 @@ export async function resizeAvatar(file: File): Promise<string> {
   }
 }
 
-export function RegisterForm({ first, onDone, onCancel }: { first: boolean; onDone: (u: User, loggedIn: boolean) => void; onCancel?: () => void }) {
+export function RegisterForm({ first, onDone, onCancel, withPlans }: { first: boolean; onDone: (u: User, loggedIn: boolean) => void; onCancel?: () => void; withPlans?: boolean }) {
+  const [plan, setPlan] = useState<PlanChoice>({ plan: "", children: 0, promo: "" });
   const [f, setF] = useState({ full_name: "", username: "", password: "", password_confirm: "", color: "#4f46e5" });
   const [avatar, setAvatar] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -52,11 +54,13 @@ export function RegisterForm({ first, onDone, onCancel }: { first: boolean; onDo
     if (!/^[a-zA-Z0-9._-]{3,32}$/.test(f.username.trim())) errs.username = "Use de 3 a 32 caracteres: letras sem acento, números, ponto, hífen ou sublinhado.";
     if (f.password.length < 8 || !/[0-9]/.test(f.password) || !/[A-Za-zÀ-ÿ]/.test(f.password)) errs.password = "Mínimo de 8 caracteres, com letras e números.";
     if (f.password !== f.password_confirm) errs.password_confirm = "As senhas não conferem.";
+    if (withPlans && !plan.plan) errs.plan = "Escolha um plano.";
+    if (withPlans && plan.promo.trim() && plan.promo.trim().toLowerCase() !== "lifestyle") errs.promo_code = "Código promocional inválido.";
     setErrors(errs);
     if (Object.values(errs).some(Boolean)) return;
     setBusy(true);
     try {
-      const r = await call<{ user: User; logged_in: boolean }>("auth.register", { ...f, avatar });
+      const r = await call<{ user: User; logged_in: boolean }>("auth.register", { ...f, avatar, ...(withPlans ? { plan: plan.plan, children: plan.children, promo_code: plan.promo.trim() || undefined } : {}) });
       onDone(r.user, r.logged_in);
     } catch (err) {
       const a = err as ApiError;
@@ -97,6 +101,7 @@ export function RegisterForm({ first, onDone, onCancel }: { first: boolean; onDo
           <input id="r-pass2" className="input" type={show ? "text" : "password"} value={f.password_confirm} onChange={(e) => set("password_confirm", e.target.value)} autoComplete="new-password" aria-invalid={!!errors.password_confirm} />
         </Field>
       </div>
+      {withPlans && <PlanPicker value={plan} onChange={(v) => { setPlan(v); setErrors((e) => ({ ...e, plan: "", promo_code: "" })); }} error={errors.plan} promoError={errors.promo_code} />}
       <label className="check small"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Mostrar senhas</label>
       <div className="alert small"><Icon name="Shield" size={18} /><span>A senha é guardada somente como hash seguro (Argon2id) neste computador. Não há recuperação pela internet: anote-a em local seguro.</span></div>
       <div className="row">
@@ -158,7 +163,7 @@ export function AuthScreen({ hasUsers, onLogin }: { hasUsers: boolean; onLogin: 
                 <h1>Bem-vindo(a)!</h1>
                 <p className="muted">Crie o primeiro perfil deste computador. Ele será o administrador da instalação (backups e restauração).</p>
               </div>
-              <RegisterForm first onDone={(u) => onLogin(u)} />
+              <RegisterForm first withPlans onDone={(u) => onLogin(u)} />
             </>
           ) : mode === "cadastro" ? (
             <div className="col" style={{ gap: 16 }}>
@@ -173,7 +178,7 @@ export function AuthScreen({ hasUsers, onLogin }: { hasUsers: boolean; onLogin: 
               {profiles.length >= max ? (
                 <div className="alert warning">Este aparelho já tem o máximo de {max} perfis.</div>
               ) : (
-                <RegisterForm first={false} onDone={(u, loggedIn) => (loggedIn ? onLogin(u) : setMode("entrar"))} onCancel={() => setMode("entrar")} />
+                <RegisterForm first={false} withPlans onDone={(u, loggedIn) => (loggedIn ? onLogin(u) : setMode("entrar"))} onCancel={() => setMode("entrar")} />
               )}
             </div>
           ) : (

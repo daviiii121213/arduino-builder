@@ -112,6 +112,9 @@ pub fn register(core: &Core, conn: &Connection, args: &Value) -> ApiResult<Value
         return Err(ApiError::validation("password_confirm", "As senhas não conferem."));
     }
     let color = validate_color(util::arg_opt_str(args, "color"))?;
+    // Plano escolhido no cadastro (obrigatório na tela de cadastro; perfis criados
+    // por um perfil já conectado podem vir sem plano).
+    let choice = if args.get("plan").is_some() { Some(crate::billing::validate_choice(args)?) } else { None };
     let taken: Option<String> = conn.query_row("SELECT id FROM users WHERE username = ?1", params![username], |r| r.get(0)).optional()?;
     if taken.is_some() {
         return Err(ApiError::validation("username", "Este nome de usuário já está em uso."));
@@ -130,6 +133,9 @@ pub fn register(core: &Core, conn: &Connection, args: &Value) -> ApiResult<Value
         crate::dashboard::ensure_default(conn, &id, "family")?;
         if count == 0 {
             crate::settings::app_set(conn, "installation_admin", &id)?;
+        }
+        if let Some((plan, children, price, promo)) = &choice {
+            crate::billing::create(conn, &id, plan, *children, *price, promo.as_deref())?;
         }
         audit(conn, Some(&id), None, "cadastro_perfil", Some("users"), Some(&id), None);
         Ok(())
