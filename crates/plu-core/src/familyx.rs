@@ -178,3 +178,109 @@ pub fn balances(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> 
     let people: Vec<Value> = ms.iter().map(|(id, n, c)| json!({"user_id": id, "name": n, "color": c, "net": (net.get(id).copied().unwrap_or(0.0) * 100.0).round() / 100.0})).collect();
     Ok(json!({ "people": people, "transfers": transfers, "shared_total": (shared_total * 100.0).round() / 100.0, "shared_count": count }))
 }
+
+// ---------------- localização, uso de apps e chats ----------------
+
+fn consent(conn: &Connection, uid: &str, key: &str) -> ApiResult<bool> {
+    Ok(crate::settings::get_one(conn, uid, key)?.as_bool().unwrap_or(false))
+}
+
+/// O próprio integrante envia sua localização (somente com consentimento ativo).
+pub fn report_location(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
+    let fam = ctx.require_family()?.clone();
+    if !consent(conn, &ctx.uid, "share_location")? {
+        return Err(ApiError::forbidden("O compartilhamento de localização está desativado no seu perfil."));
+    }
+    let lat = args.get("lat").and_then(|v| v.as_f64()).filter(|v| (-90.0..=90.0).contains(v)).ok_or_else(|| ApiError::validation("lat", "Latitude inválida."))?;
+    let lng = args.get("lng").and_then(|v| v.as_f64()).filter(|v| (-180.0..=180.0).contains(v)).ok_or_else(|| ApiError::validation("lng", "Longitude inválida."))?;
+    let acc = args.get("accuracy").and_then(|v| v.as_f64());
+    conn.execute("INSERT INTO member_locations (id, user_id, family_id, lat, lng, accuracy, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![util::new_id(), ctx.uid, fam.id, lat, lng, acc, now()])?;
+    // mantém só as 50 últimas posições de cada pessoa
+    conn.execute("DELETE FROM member_locations WHERE user_id = ?1 AND id NOT IN (SELECT id FROM member_locations WHERE user_id = ?1 ORDER BY at DESC LIMIT 50)", params![ctx.uid])?;
+    Ok(json!({ "ok": true }))
+}
+
+/// O próprio integrante envia o resumo de uso de apps do dia (somente com consentimento).
+pub fn report_usage(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
+    let fam = ctx.require_family()?.clone();
+    if !consent(conn, &ctx.uid, "share_app_usage")? {
+        return Err(ApiError::forbidden("O compartilhamento de uso de apps está desativado no seu perfil."));
+    }
+    let apps = args.get("apps").and_then(|v| v.as_array()).ok_or_else(|| ApiError::validation("apps", "Lista de apps inválida."))?;
+    let mut clean: Vec<Value> = apps.iter().filter_map(|a| {
+        let name = a["name"].as_str()?.chars().take(80).collect::<String>();
+        let minutes = a["minutes"].as_f64()?.clamp(0.0, 1440.0);
+        Some(json!({"name": name, "package": a["package"].as_str().unwrap_or("").chars().take(120).collect::<String>(), "minutes": minutes.round()}))
+    }).collect();
+    clean.sort_by(|a, b| b["minutes"].as_f64().partial_cmp(&a["minutes"].as_f64()).unwrap_or(std::cmp::Ordering::Equal));
+    clean.truncate(15);
+    let day = util::arg_opt_str(args, "day").map(String::from).unwrap_or_else(util::today);
+    conn.execute("INSERT INTO member_app_usage (user_id, family_id, day, apps, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+                  ON CONFLICT(user_id, day) DO UPDATE SET apps = excluded.apps, updated_at = excluded.updated_at, family_id = excluded.family_id",
+        params![ctx.uid, fam.id, day, json!(clean).to_string(), now()])?;
+    Ok(json!({ "ok": true }))
+}
+
+/// Painel dos chefes: localização e apps mais usados de quem autorizou.
+/// Integrantes comuns veem só o próprio status de compartilhamento.
+pub fn sharing_overview(conn: &Connection, ctx: &Ctx) -> ApiResult<Value> {
+    let fam = ctx.require_family()?.clone();
+    let is_head = fam.role == "admin";
+    let mut people = Vec::new();
+    for (uid, name, color) in members(conn, &fam.id)? {
+        let me = uid == ctx.uid;
+        if !is_head && !me { continue; }
+        let role: String = conn.query_row("SELECT role FROM family_members WHERE family_id = ?1 AND user_id = ?2", params![fam.id, uid], |r| r.get(0))?;
+        let share_loc = consent(conn, &uid, "share_location")?;
+        let share_apps = consent(conn, &uid, "share_app_usage")?;
+        let loc = if share_loc {
+            conn.query_row("SELECT lat, lng, accuracy, at FROM member_locations WHERE user_id = ?1 AND family_id = ?2 ORDER BY at DESC LIMIT 1", params![uid, fam.id],
+                |r| Ok(json!({"lat": r.get::<_, f64>(0)?, "lng": r.get::<_, f64>(1)?, "accuracy": r.get::<_, Option<f64>>(2)?, "at": r.get::<_, String>(3)?}))).ok()
+        } else { None };
+        let usage = if share_apps {
+            conn.query_row("SELECT day, apps, updated_at FROM member_app_usage WHERE user_id = ?1 AND family_id = ?2 ORDER BY day DESC LIMIT 1", params![uid, fam.id],
+                |r| Ok(json!({"day": r.get::<_, String>(0)?, "apps": serde_json::from_str::<Value>(&r.get::<_, String>(1)?).unwrap_or(json!([])), "updated_at": r.get::<_, String>(2)?}))).ok()
+        } else { None };
+        people.push(json!({"user_id": uid, "name": name, "color": color, "role": role, "me": me,
+            "share_location": share_loc, "share_app_usage": share_apps, "location": loc, "usage": usage}));
+    }
+    Ok(json!({ "is_head": is_head, "people": people }))
+}
+
+/// Conversa da família inteira ou do casal (somente os dois chefes). Cria se não existir.
+pub fn special_chat(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
+    let fam = ctx.require_family()?.clone();
+    let kind = util::arg_str(args, "kind")?;
+    let (title, restricted): (&str, Option<Vec<String>>) = match kind {
+        "familia" => ("Chat da família", None),
+        "casal" => {
+            if fam.role != "admin" {
+                return Err(ApiError::forbidden("O chat do casal é só para os chefes da família."));
+            }
+            let mut st = conn.prepare("SELECT user_id FROM family_members WHERE family_id = ?1 AND role = 'admin' ORDER BY joined_at")?;
+            let heads: Vec<String> = st.query_map(params![fam.id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            if heads.len() < 2 {
+                return Err(ApiError::conflict("O chat do casal precisa de dois chefes na família. Em Família › Permissões, torne o(a) parceiro(a) administrador(a)."));
+            }
+            ("Chat do casal", Some(heads))
+        }
+        _ => return Err(ApiError::validation("kind", "Tipo de conversa inválido.")),
+    };
+    let existing: Option<String> = conn.query_row(
+        "SELECT id FROM family_records WHERE module = 'conversation' AND family_id = ?1 AND deleted_at IS NULL AND json_extract(data, '$.special') = ?2 LIMIT 1",
+        params![fam.id, kind], |r| r.get(0)).ok();
+    if let Some(id) = existing {
+        if let Some(h) = &restricted {
+            conn.execute("UPDATE family_records SET restricted_to = ?1 WHERE id = ?2", params![json!(h).to_string(), id])?;
+        }
+        return Ok(json!({ "id": id }));
+    }
+    let id = util::new_id();
+    let ts = now();
+    conn.execute(
+        "INSERT INTO family_records (id, scope, owner_id, family_id, shared, restricted_to, data, created_by, updated_by, created_at, updated_at, module, title)
+         VALUES (?1, 'family', ?2, ?3, 0, ?4, ?5, ?2, ?2, ?6, ?6, 'conversation', ?7)",
+        params![id, ctx.uid, fam.id, restricted.map(|h| json!(h).to_string()), json!({"special": kind}).to_string(), ts, title])?;
+    Ok(json!({ "id": id }))
+}

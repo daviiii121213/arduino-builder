@@ -10,6 +10,7 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
     (1, "esquema inicial", include_str!("../migrations/001_init.sql")),
     (2, "assinaturas", include_str!("../migrations/002_subscriptions.sql")),
     (3, "anexos no banco (versão web)", include_str!("../migrations/003_attachment_blobs.sql")),
+    (4, "localização e uso de apps", include_str!("../migrations/004_family_sharing.sql")),
 ];
 
 pub fn schema_version_latest() -> i64 {

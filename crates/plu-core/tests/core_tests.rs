@@ -501,7 +501,7 @@ fn backup_restore_and_persistence() {
     login(&core, "ana");
     assert_eq!(ok(&core, "rec.list", json!({"entity": "tasks"}))["total"], 1);
     let st = ok(&core, "app.status", json!({}));
-    assert_eq!(st["schema_version"], 3);
+    assert_eq!(st["schema_version"], 4);
 }
 
 #[test]
@@ -781,4 +781,50 @@ fn family_points_timeline_split() {
     let b = ok(&core, "family.balances", json!({}));
     assert_eq!(b["transfers"].as_array().unwrap().len(), 0);
     ok(&core, "settings.set", json!({"values": {"saved_filters": {"tasks": [{"name": "Urgentes", "q": "", "filters": {"status": "pendente"}}]}}}));
+}
+
+#[test]
+fn location_usage_consent_and_chats() {
+    let core = Core::open_memory(None).unwrap();
+    let ana = register(&core, "ana", "Ana Souza");
+    ok(&core, "auth.logout", json!({}));
+    let bia = register(&core, "bia", "Bia Souza");
+    ok(&core, "auth.logout", json!({}));
+    login(&core, "ana");
+    ok(&core, "family.create", json!({"name": "F"}));
+    let code = ok(&core, "family.invite", json!({"user_id": bia}))["code"].as_str().unwrap().to_string();
+    ok(&core, "auth.logout", json!({})); login(&core, "bia");
+    ok(&core, "family.accept_invite", json!({"code": code}));
+    // sem consentimento, nada é gravado
+    assert_eq!(err(&core, "family.report_location", json!({"lat": -23.5, "lng": -46.6})).code, "forbidden");
+    ok(&core, "settings.set", json!({"values": {"share_location": true, "share_app_usage": true}}));
+    ok(&core, "family.report_location", json!({"lat": -23.5, "lng": -46.6, "accuracy": 20}));
+    ok(&core, "family.report_usage", json!({"apps": [{"name": "YouTube", "minutes": 95}, {"name": "WhatsApp", "minutes": 40}]}));
+    // integrante comum vê só a si mesmo
+    let me = ok(&core, "family.sharing", json!({}));
+    assert_eq!(me["people"].as_array().unwrap().len(), 1);
+    assert_eq!(err(&core, "family.special_chat", json!({"kind": "casal"})).code, "forbidden");
+    ok(&core, "family.special_chat", json!({"kind": "familia"}));
+    // chefe vê quem autorizou
+    ok(&core, "auth.logout", json!({})); login(&core, "ana");
+    let ov = ok(&core, "family.sharing", json!({}));
+    let b = ov["people"].as_array().unwrap().iter().find(|p| p["user_id"] == bia.as_str()).unwrap().clone();
+    assert_eq!(b["location"]["lat"], -23.5);
+    assert_eq!(b["usage"]["apps"][0]["name"], "YouTube");
+    let a = ov["people"].as_array().unwrap().iter().find(|p| p["user_id"] == ana.as_str()).unwrap().clone();
+    assert!(a["location"].is_null());
+    // Bia desliga: some para os chefes
+    ok(&core, "auth.logout", json!({})); login(&core, "bia");
+    ok(&core, "settings.set", json!({"values": {"share_location": false}}));
+    ok(&core, "auth.logout", json!({})); login(&core, "ana");
+    let ov = ok(&core, "family.sharing", json!({}));
+    assert!(ov["people"].as_array().unwrap().iter().find(|p| p["user_id"] == bia.as_str()).unwrap()["location"].is_null());
+    // chat do casal exige dois chefes
+    assert_eq!(err(&core, "family.special_chat", json!({"kind": "casal"})).code, "conflict");
+    ok(&core, "family.set_permissions", json!({"user_id": bia, "role": "admin"}));
+    let c = ok(&core, "family.special_chat", json!({"kind": "casal"}));
+    let c2 = ok(&core, "family.special_chat", json!({"kind": "casal"}));
+    assert_eq!(c["id"], c2["id"]);
+    // a conversa da família criada pela Bia aparece; as localizações não aparecem em listas comuns
+    assert!(ok(&core, "rec.list", json!({"entity": "conversation", "scope": "family"}))["total"].as_i64().unwrap() >= 2);
 }

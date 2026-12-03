@@ -296,6 +296,8 @@ pub(crate) fn detach_member(conn: &Connection, fid: &str, uid: &str, admin_id: &
         }
     }
     conn.execute("DELETE FROM permissions WHERE family_id = ?1 AND user_id = ?2", params![fid, uid])?;
+    conn.execute("DELETE FROM member_locations WHERE family_id = ?1 AND user_id = ?2", params![fid, uid])?;
+    conn.execute("DELETE FROM member_app_usage WHERE family_id = ?1 AND user_id = ?2", params![fid, uid])?;
     conn.execute("DELETE FROM family_members WHERE family_id = ?1 AND user_id = ?2", params![fid, uid])?;
     Ok(())
 }

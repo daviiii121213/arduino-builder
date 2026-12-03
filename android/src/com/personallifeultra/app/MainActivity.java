@@ -5,7 +5,16 @@ import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.AppOpsManager;
 import android.app.PendingIntent;
+import android.app.usage.UsageStats;
+import android.app.usage.UsageStatsManager;
+import android.content.pm.ApplicationInfo;
+import android.location.Location;
+import android.location.LocationManager;
+import android.provider.Settings;
+import java.util.Calendar;
+import java.util.List;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -50,9 +59,15 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         createChannel(this);
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        // Pedidos de permissão na primeira abertura: notificações e localização.
+        // (O compartilhamento só acontece se a própria pessoa ativar no app.)
+        java.util.ArrayList<String> ask = new java.util.ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            ask.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            ask.add(Manifest.permission.ACCESS_COARSE_LOCATION);
         }
+        if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 1);
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -168,6 +183,87 @@ public class MainActivity extends Activity {
                 }
                 prefs.edit().putString("ids", ids.toString()).apply();
             } catch (Exception ignored) {
+            }
+        }
+
+        /** Última localização conhecida do aparelho, ou "" sem permissão/sinal. */
+        @JavascriptInterface
+        public String getLocation() {
+            try {
+                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                    && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return "";
+                LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+                Location best = null;
+                for (String p : lm.getProviders(true)) {
+                    Location l = lm.getLastKnownLocation(p);
+                    if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+                }
+                if (best == null) return "";
+                JSONObject o = new JSONObject();
+                o.put("lat", best.getLatitude());
+                o.put("lng", best.getLongitude());
+                o.put("accuracy", best.getAccuracy());
+                o.put("time", best.getTime());
+                return o.toString();
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean hasLocationPermission() {
+            return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void requestLocationPermission() {
+            runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 2));
+        }
+
+        /** O acesso ao uso de apps é liberado pelo usuário numa tela do sistema. */
+        @JavascriptInterface
+        public boolean hasUsageAccess() {
+            AppOpsManager ops = (AppOpsManager) getSystemService(Context.APP_OPS_SERVICE);
+            int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), getPackageName());
+            return mode == AppOpsManager.MODE_ALLOWED;
+        }
+
+        @JavascriptInterface
+        public void openUsageAccessSettings() {
+            Intent i = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+            i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        }
+
+        /** Tempo de uso (minutos) por app hoje: [{name, package, minutes}]. */
+        @JavascriptInterface
+        public String getUsageToday() {
+            try {
+                if (!hasUsageAccess()) return "[]";
+                UsageStatsManager um = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+                Calendar c = Calendar.getInstance();
+                c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0);
+                List<UsageStats> list = um.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, c.getTimeInMillis(), System.currentTimeMillis());
+                JSONArray out = new JSONArray();
+                PackageManager pm = getPackageManager();
+                for (UsageStats u : list) {
+                    long ms = u.getTotalTimeInForeground();
+                    if (ms < 60000 || u.getPackageName().equals(getPackageName())) continue;
+                    String label = u.getPackageName();
+                    try {
+                        ApplicationInfo ai = pm.getApplicationInfo(u.getPackageName(), 0);
+                        label = pm.getApplicationLabel(ai).toString();
+                    } catch (Exception ignored) { }
+                    JSONObject o = new JSONObject();
+                    o.put("name", label);
+                    o.put("package", u.getPackageName());
+                    o.put("minutes", Math.round(ms / 60000.0));
+                    out.put(o);
+                }
+                return out.toString();
+            } catch (Exception e) {
+                return "[]";
             }
         }
 

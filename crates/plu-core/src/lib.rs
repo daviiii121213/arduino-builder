@@ -116,6 +116,10 @@ impl Core {
             "family.redeem" => familyx::redeem(conn, &ctx, args),
             "family.timeline" => familyx::timeline(conn, &ctx, args),
             "family.balances" => familyx::balances(conn, &ctx, args),
+            "family.report_location" => familyx::report_location(conn, &ctx, args),
+            "family.report_usage" => familyx::report_usage(conn, &ctx, args),
+            "family.sharing" => familyx::sharing_overview(conn, &ctx),
+            "family.special_chat" => familyx::special_chat(conn, &ctx, args),
             "audit.list" => family::audit_list(conn, &ctx, args),
             // registros
             "schema" => Ok(entities::schema()),

@@ -1,5 +1,6 @@
 // Ambiente FAMÍLIA: criação, entrada, integrantes, convites, permissões e administração.
 import { FamilyTimeline } from "./FamilyTimeline";
+import { FamilyChats, FamilySharing } from "./FamilySharing";
 import { useState } from "react";
 import { call } from "../api/client";
 import { useApp } from "../contexts/app";
@@ -363,7 +364,7 @@ function AdminTab({ info, reload }: { info: Info; reload: () => void }) {
 export function FamilyPage() {
   const { can, toast, perm } = useApp();
   const { data: info, loading, error, reload } = useAsync(() => call<Info>("family.info"), [perm.family_id, perm.family_role]);
-  const [tab, setTab] = useState<"modulos" | "timeline" | "integrantes" | "permissoes" | "admin">("modulos");
+  const [tab, setTab] = useState<"modulos" | "timeline" | "conversas" | "localizacao" | "integrantes" | "permissoes" | "admin">("modulos");
   const [renaming, setRenaming] = useState<string | null>(null);
   const act = useFamilyActions(reload);
 
@@ -400,6 +401,8 @@ export function FamilyPage() {
           <Tabs value={tab} onChange={setTab} tabs={[
             { key: "modulos", label: "Módulos", icon: "LayoutGrid" },
             { key: "timeline", label: "Linha do tempo", icon: "History" },
+            { key: "conversas", label: "Conversas", icon: "MessageCircle" },
+            { key: "localizacao", label: "Localização e apps", icon: "MapPin" },
             { key: "integrantes", label: "Integrantes", icon: "Users" },
             { key: "permissoes", label: "Permissões", icon: "Shield" },
             { key: "admin", label: "Administração", icon: "Settings" },
@@ -414,6 +417,8 @@ export function FamilyPage() {
           {tab === "permissoes" && <PermissionsTab info={info} reload={reload} />}
           {tab === "admin" && <AdminTab info={info} reload={reload} />}
           {tab === "timeline" && <FamilyTimeline />}
+          {tab === "conversas" && <FamilyChats />}
+          {tab === "localizacao" && <FamilySharing />}
         </>
       )}
       {renaming !== null && (

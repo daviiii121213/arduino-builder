@@ -7,6 +7,7 @@ import { fmtDateTime } from "../utils/format";
 import { routeFor } from "./Search";
 import { useApp } from "../contexts/app";
 import { syncAndroidReminders } from "../api/reminders";
+import { syncSharing } from "../api/sharing";
 import type { Rec } from "../modules/types";
 
 const KIND_ICON: Record<string, Parameters<typeof Icon>[0]["name"]> = {
@@ -22,6 +23,7 @@ export function NotificationsButton() {
   const load = useCallback(async () => {
     try { setData(await call("notif.list")); } catch { /* sessão encerrada */ }
     syncAndroidReminders();
+    syncSharing();
   }, []);
   useEffect(() => {
     // primeira verificação imediata; depois, a cada minuto

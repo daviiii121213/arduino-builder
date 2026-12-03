@@ -99,7 +99,17 @@ export async function setCloseToTray(on: boolean): Promise<void> {
 declare global {
   interface Window {
     /** Ponte do APK Android (MainActivity.java). */
-    Android?: { saveFile(name: string, base64: string, mime: string): string; scheduleReminders?(json: string): void; showNotification?(title: string, body: string): void };
+    Android?: {
+      saveFile(name: string, base64: string, mime: string): string;
+      scheduleReminders?(json: string): void;
+      showNotification?(title: string, body: string): void;
+      getLocation?(): string;
+      hasLocationPermission?(): boolean;
+      requestLocationPermission?(): void;
+      hasUsageAccess?(): boolean;
+      openUsageAccessSettings?(): void;
+      getUsageToday?(): string;
+    };
   }
 }
 
