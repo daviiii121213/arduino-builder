@@ -32,13 +32,14 @@ pub fn defaults() -> Value {
         "auto_lock_minutes": 0,
         "close_to_tray": false,
         "last_workspace": "personal",
-        "currency": "BRL"
+        "currency": "BRL",
+        "wallpaper": "nenhum"
     })
 }
 
 const ALLOWED: &[&str] = &[
     "theme", "primary_color", "accent_color", "density", "animations", "font_scale", "sidebar_collapsed", "shortcuts",
-    "notifications", "search_history", "diary_lock", "auto_lock_minutes", "close_to_tray", "last_workspace", "currency",
+    "notifications", "search_history", "diary_lock", "auto_lock_minutes", "close_to_tray", "last_workspace", "currency", "wallpaper",
 ];
 
 fn validate(key: &str, v: &Value) -> ApiResult<()> {
@@ -47,6 +48,7 @@ fn validate(key: &str, v: &Value) -> ApiResult<()> {
         "theme" if !matches!(v.as_str(), Some("claro" | "escuro" | "sistema")) => bad("Tema inválido."),
         "density" if !matches!(v.as_str(), Some("confortavel" | "compacta")) => bad("Densidade inválida."),
         "animations" if !matches!(v.as_str(), Some("normais" | "reduzidas" | "desativadas")) => bad("Opção inválida."),
+        "wallpaper" if !matches!(v.as_str(), Some("nenhum" | "aurora" | "oceano" | "floresta" | "por_do_sol" | "pontos" | "ondas")) => bad("Papel de parede inválido."),
         "last_workspace" if !matches!(v.as_str(), Some("personal" | "family")) => bad("Ambiente inválido."),
         "primary_color" | "accent_color" => match v.as_str() {
             Some(s) if s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit()) => Ok(()),

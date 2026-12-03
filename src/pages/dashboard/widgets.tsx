@@ -12,8 +12,30 @@ export const WIDGET_ICONS: Record<string, IconName> = {
   shortcuts: "LayoutGrid", tasks_summary: "CheckSquare", upcoming_events: "CalendarDays", goals_progress: "Target",
   finance_summary: "Wallet", recent_activity: "History", mini_calendar: "Calendar", habits_today: "Flame", bills_due: "Receipt",
   notes_pinned: "StickyNote", shopping_lists: "ShoppingCart", pantry_expiring: "Package", board_posts: "Megaphone",
-  birthdays: "Cake", members: "Users",
+  birthdays: "Cake", members: "Users", quote: "Sparkles", countdown: "Hourglass", weekly_summary: "BarChart3",
 };
+
+/** Frases curtas (domínio público ou provérbios); escolhida pelo dia do ano. */
+const QUOTES: Array<[string, string]> = [
+  ["A persistência é o caminho do êxito.", "Charles Chaplin"],
+  ["Grandes coisas são feitas por uma série de pequenas coisas reunidas.", "Vincent van Gogh"],
+  ["Quem quer fazer alguma coisa encontra um meio; quem não quer, uma desculpa.", "Provérbio árabe"],
+  ["O segredo de progredir é começar.", "Mark Twain"],
+  ["Devagar se vai ao longe.", "Provérbio popular"],
+  ["Não é o mais forte que sobrevive, mas o que melhor se adapta.", "Leon C. Megginson"],
+  ["A disciplina é a ponte entre metas e realizações.", "Jim Rohn"],
+  ["Tudo parece impossível até que seja feito.", "Nelson Mandela"],
+  ["Pequenos passos todos os dias levam a grandes resultados.", "Provérbio"],
+  ["Organize sua vida e você terá tempo para viver.", "Provérbio"],
+  ["Quem planta colhe.", "Provérbio popular"],
+  ["O hábito é uma segunda natureza.", "Cícero"],
+  ["Faça hoje o que muitos não querem, e amanhã terá o que muitos não têm.", "Provérbio"],
+  ["Lar é onde o coração está.", "Plínio, o Velho"],
+];
+
+function dayOfYear(d = new Date()) {
+  return Math.floor((d.getTime() - new Date(d.getFullYear(), 0, 0).getTime()) / 86400000);
+}
 
 const go = (to: string) => navigate(to);
 const mod = (id: string, ws: Workspace, open?: string) => `/m/${id}?ws=${ws}${open ? `&open=${encodeURIComponent(open)}` : ""}`;
@@ -28,7 +50,7 @@ const KIND_MODULE: Record<string, string> = {
 
 export function WidgetBody({ type, data, ws, reload }: { type: string; data: Rec | undefined; ws: Workspace; reload: () => void }) {
   const { toast } = useApp();
-  if (type !== "shortcuts" && !data) return <Empty text="Sem dados." />;
+  if (type !== "shortcuts" && type !== "quote" && !data) return <Empty text="Sem dados." />;
   if (data?.forbidden) return <p className="muted small row"><Icon name="Lock" size={14} /> Sem permissão para visualizar estas informações.</p>;
   if (data?.error) return <p className="small" style={{ color: "var(--danger)" }}>{data.error}</p>;
   const items: Rec[] = data?.items ?? [];
@@ -233,6 +255,41 @@ export function WidgetBody({ type, data, ws, reload }: { type: string; data: Rec
           ))}
         </div>
       );
+    case "quote": {
+      const [q, a] = QUOTES[dayOfYear() % QUOTES.length];
+      return (
+        <figure style={{ margin: 0 }} className="col">
+          <blockquote style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: "1.15rem", lineHeight: 1.4 }}>“{q}”</blockquote>
+          <figcaption className="muted small">— {a}</figcaption>
+        </figure>
+      );
+    }
+    case "countdown":
+      if (!items.length) return <Empty text="Nenhum evento ou prazo nos próximos 60 dias." />;
+      return (
+        <div className="list">
+          {items.map((c, i) => (
+            <div key={i} className="list-item" style={{ padding: "8px 4px" }}>
+              <div className="countdown-num"><b>{c.days}</b><span>{c.days === 1 ? "dia" : "dias"}</span></div>
+              <div className="grow"><div className="title ellipsis">{c.title}</div><div className="tiny muted">{fmtDate(c.date)}</div></div>
+            </div>
+          ))}
+        </div>
+      );
+    case "weekly_summary": {
+      const pct = data!.habits_possible ? Math.round((data!.habits_done / data!.habits_possible) * 100) : null;
+      return (
+        <div className="col" style={{ gap: 10 }}>
+          <span className="tiny muted">Desde segunda, {fmtDate(data!.from)}</span>
+          <div className="stats">
+            <div className="stat"><b>{data!.tasks_done}</b><span>tarefas concluídas</span></div>
+            {pct !== null && <div className="stat"><b>{pct}%</b><span>dos hábitos cumpridos</span></div>}
+            <div className="stat"><b>{money(data!.spent)}</b><span>em gastos</span></div>
+          </div>
+          {pct !== null && <Progress value={pct} tone="accent" label="Hábitos da semana" />}
+        </div>
+      );
+    }
     case "members":
       return (
         <div className="row wrap" style={{ gap: 14 }}>

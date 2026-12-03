@@ -150,6 +150,21 @@ pub fn scan(conn: &Connection, ctx: &Ctx) -> ApiResult<()> {
         }
     }
 
+    // Conta em aberto com valor bem acima do habitual (média dos últimos pagamentos).
+    if automation::enabled(conn, &ctx.uid, "bill_due")?.is_some() {
+        let mut st = conn.prepare(
+            "SELECT b.id, b.title, b.amount, (SELECT AVG(v) FROM (SELECT COALESCE(p.paid_amount, p.amount) v FROM bills p WHERE p.owner_id = b.owner_id AND p.scope = b.scope AND p.paid = 1 AND p.deleted_at IS NULL AND p.id != b.id AND plu_norm(p.title) = plu_norm(b.title) ORDER BY p.due_date DESC LIMIT 3))
+             FROM bills b WHERE b.deleted_at IS NULL AND b.paid = 0 AND b.scope = 'personal' AND b.owner_id = ?1",
+        )?;
+        let rows: Vec<(String, String, f64, Option<f64>)> = st.query_map(params![ctx.uid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<Result<_, _>>()?;
+        for (id, title, amount, avg) in rows {
+            if let Some(avg) = avg.filter(|a| *a > 0.0 && amount > a * 1.15) {
+                let pct = ((amount / avg - 1.0) * 100.0).round();
+                push(conn, &ctx.uid, "vencimento", "Conta mais cara que o normal", &format!("{title}: R$ {amount:.2}, {pct:.0}% acima da média (R$ {avg:.2})."), Some("bills"), Some(&id), None, &format!("billhigh:{id}:{amount}"))?;
+            }
+        }
+    }
+
     if let Some((rid, _)) = automation::enabled(conn, &ctx.uid, "habit_reminder")? {
         let mut st = conn.prepare(
             "SELECT h.id, h.title, h.reminder_time FROM habits h WHERE h.owner_id = ?1 AND h.deleted_at IS NULL AND h.active = 1 AND h.reminder_time IS NOT NULL

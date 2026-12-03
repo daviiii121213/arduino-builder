@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { call } from "../api/client";
 import { useApp } from "../contexts/app";
+import { HBars } from "../components/BarChart";
 import { Icon } from "../components/Icon";
 import { EmptyState, ErrorState, Loading, Progress, Tabs } from "../components/ui";
 import { useAsync } from "../hooks/data";
@@ -80,6 +81,12 @@ function Summary({ ws }: { ws: "personal" | "family" }) {
               <div className="card-head"><h3><Icon name="BarChart3" size={17} /> Últimos 6 meses</h3></div>
               <div className="card-body"><MonthsChart months={data.months} current={month} /></div>
             </section>
+            {(data.by_person as Rec[] | undefined)?.length ? (
+              <section className="card">
+                <div className="card-head"><h3><Icon name="Users" size={17} /> Gastos por integrante</h3></div>
+                <div className="card-body"><HBars isMoney bars={(data.by_person as Rec[]).map((p) => ({ label: p.name, value: p.amount, color: "var(--accent)" }))} /></div>
+              </section>
+            ) : null}
             <section className="card">
               <div className="card-head"><h3><Icon name="Tag" size={17} /> Despesas por categoria</h3></div>
               <div className="card-body col" style={{ gap: 10 }}>

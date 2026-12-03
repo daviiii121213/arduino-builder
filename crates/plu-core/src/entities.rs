@@ -267,6 +267,7 @@ pub static ENTITIES: &[EntityDef] = &[
     prec("mindmap", "Mapas mentais", None, "date_start"),
     prec("portfolio", "Portfólio", None, "date_start"),
     prec("research", "Pesquisas", None, "date_start"),
+    prec("template", "Modelos", None, "date_start"),
     // ----- módulos familiares em family_records -----
     frec("duty", "Divisão de responsabilidades", "tasks", None, "date_start"),
     frec("pantry", "Despensa", "home", None, "date_end"),

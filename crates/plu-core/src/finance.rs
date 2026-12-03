@@ -56,10 +56,16 @@ pub fn summary(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
     let (bills_open, bills_amount): (i64, f64) = conn.query_row(
         &format!("SELECT COUNT(*), COALESCE(SUM(amount),0) FROM bills t WHERE {blf} AND t.deleted_at IS NULL AND t.paid = 0 AND substr(t.due_date,1,7) <= ?"),
         params_from_iter(pbl.iter()), |r| Ok((r.get(0)?, r.get(1)?)))?;
+    // Família: gastos do mês por integrante (quem registrou).
+    let mut by_person = Vec::new();
+    if scope == "family" {
+        let mut st = conn.prepare(&format!("SELECT COALESCE(u.full_name, 'Removido'), SUM(t.amount) FROM transactions t LEFT JOIN users u ON u.id = t.owner_id WHERE {filt} AND t.deleted_at IS NULL AND t.kind = 'despesa' AND substr(t.date,1,7) = ? GROUP BY t.owner_id ORDER BY 2 DESC"))?;
+        by_person = st.query_map(params_from_iter(pm.iter()), |r| Ok(json!({"name": r.get::<_, String>(0)?, "amount": r.get::<_, f64>(1)?})))?.collect::<Result<Vec<_>, _>>()?;
+    }
     let r2 = |x: f64| (x * 100.0).round() / 100.0;
     Ok(json!({
         "month": month, "income": r2(inc), "expense": r2(exp), "balance": r2(inc - exp),
-        "by_category": by_cat, "months": months, "budgets": budgets,
+        "by_category": by_cat, "by_person": by_person, "months": months, "budgets": budgets,
         "bills_open": bills_open, "bills_open_amount": r2(bills_amount),
     }))
 }

@@ -2,6 +2,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { call } from "../../api/client";
 import { useApp } from "../../contexts/app";
+import { BarChart } from "../../components/BarChart";
 import { useAsync } from "../../hooks/data";
 import { Icon } from "../../components/Icon";
 import { EmptyState, ErrorState, Loading } from "../../components/ui";
@@ -13,6 +14,24 @@ import { useChanged, useRecordPanels } from "./common";
 function scheduled(h: Rec, d: Date): boolean {
   if (h.frequency === "dias" && Array.isArray(h.weekdays) && h.weekdays.length) return h.weekdays.includes(d.getDay());
   return true;
+}
+
+/** Dias registrados por mês nos últimos 6 meses. */
+function HabitTrend({ habit }: { habit: Rec }) {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+  const { data } = useAsync(() => call<{ dates: string[] }>("habit.logs", { habit_id: habit.id, from: toISODate(start), to: toISODate(now) }), [habit.id, (habit.logs ?? []).length]);
+  const bars = Array.from({ length: 6 }, (_, i) => {
+    const m = new Date(start.getFullYear(), start.getMonth() + i, 1);
+    const key = toISODate(m).slice(0, 7);
+    return { label: monthNames[m.getMonth()].slice(0, 3), value: (data?.dates ?? []).filter((d) => d.startsWith(key)).length, color: habit.color || "var(--accent)" };
+  });
+  return (
+    <div className="card card-pad col">
+      <b className="small">Evolução: dias registrados por mês</b>
+      <BarChart bars={bars} title={`Evolução do hábito ${habit.title}`} unit=" dias" height={120} />
+    </div>
+  );
 }
 
 function MonthCalendar({ habit, onToggle }: { habit: Rec; onToggle: (date: string) => void | Promise<void> }) {
@@ -150,6 +169,7 @@ export function HabitsView({ mod, ws }: ModuleViewProps) {
                 <Icon name={selected.done_today ? "RotateCcw" : "Check"} size={16} /> {selected.done_today ? "Desfazer registro de hoje" : "Concluir hoje"}
               </button>
               <MonthCalendar key={selected.id} habit={selected} onToggle={(ds) => toggle(selected, ds)} />
+              <HabitTrend key={`t-${selected.id}`} habit={selected} />
               <p className="muted tiny">Consistência (30 dias): {Math.round(((selected.count_30 ?? 0) / 30) * 100)}% · Frequência: {selected.frequency === "diario" ? "todos os dias" : selected.frequency === "semanal" ? `${selected.target_per_week ?? "?"}x por semana` : "dias específicos"}</p>
             </div>
           )}

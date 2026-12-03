@@ -4,7 +4,10 @@ import type { FieldDef, Rec } from "./types";
 import type { Workspace } from "../contexts/app";
 import { listAll, useMembers } from "../hooks/data";
 import { ColorPicker } from "../components/ui";
-import { Icon } from "../components/Icon";
+import { Icon, type IconName } from "../components/Icon";
+
+/** Ícones disponíveis para projetos e metas. */
+export const ITEM_ICONS: IconName[] = ["Target", "Star", "Flame", "Home", "Briefcase", "GraduationCap", "BookOpen", "HeartPulse", "Wallet", "PiggyBank", "Plane", "Camera", "Palette", "Wrench", "Gift", "Coffee", "Zap", "Sparkles", "Users", "Building2", "Languages", "Timer", "Flag", "Network"];
 import { PRIORITY } from "./registry";
 import { weekdayShort } from "../utils/format";
 
@@ -191,6 +194,15 @@ export function FieldInput(p: Props) {
       );
     case "color":
       return <ColorPicker value={str} onChange={onChange} label={f.label} />;
+    case "icon":
+      return (
+        <div className="icon-grid" role="radiogroup" aria-label={f.label}>
+          <button type="button" role="radio" aria-checked={!str} aria-pressed={!str} onClick={() => onChange(null)} title="Sem ícone"><Icon name="Minus" size={16} /></button>
+          {ITEM_ICONS.map((n) => (
+            <button type="button" key={n} role="radio" aria-checked={str === n} aria-pressed={str === n} title={n} onClick={() => onChange(n)}><Icon name={n} size={18} /></button>
+          ))}
+        </div>
+      );
     case "member":
       return (
         <select className="input" {...common} value={str} onChange={(e) => onChange(e.target.value || null)}>

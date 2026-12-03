@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { call } from "../api/client";
 import { useApp } from "../contexts/app";
+import { HBars } from "../components/BarChart";
 import { useAsync } from "../hooks/data";
 import { Icon, type IconName } from "../components/Icon";
 import { EmptyState, Tabs } from "../components/ui";
@@ -25,6 +26,27 @@ function readTab(): Tab {
   return (TABS.find((t) => t.key === m?.[1])?.key ?? "study_subject") as Tab;
 }
 
+/** Tempo de estudo por matéria nos últimos 30 dias. */
+function StudyBySubject() {
+  const { data } = useAsync(async () => {
+    const from = toISODate(new Date(Date.now() - 29 * 86400000));
+    const [subs, ses] = await Promise.all([
+      call<{ items: Rec[] }>("rec.list", { entity: "study_subject", scope: "personal", page_size: 200 }),
+      call<{ items: Rec[] }>("rec.list", { entity: "study_session", scope: "personal", from, page_size: 500 }),
+    ]);
+    const by = new Map<string, number>();
+    for (const x of ses.items) by.set(x.ref_id ?? "", (by.get(x.ref_id ?? "") ?? 0) + Number(x.amount ?? 0));
+    return Array.from(by.entries()).map(([id, m]) => ({ label: subs.items.find((s) => s.id === id)?.title ?? "Sem matéria", value: Math.round((m / 60) * 10) / 10, color: subs.items.find((s) => s.id === id)?.data?.color })).sort((a, b) => b.value - a.value);
+  }, []);
+  if (!data?.length) return null;
+  return (
+    <section className="card card-pad col" style={{ marginBottom: 16 }}>
+      <h3 className="row small"><Icon name="BarChart3" size={15} /> Horas de estudo por matéria (últimos 30 dias)</h3>
+      <HBars bars={data} unit=" h" />
+    </section>
+  );
+}
+
 function Summary() {
   const t = today();
   const week = toISODate(startOfWeek(new Date()));
@@ -37,6 +59,7 @@ function Summary() {
     return { upcoming: items.items, minutes: sessions.items.reduce((s, x) => s + Number(x.amount ?? 0), 0), sessions: sessions.items.length, courses: courses.items };
   }, [t, week]);
   return (
+    <>
     <div className="studies-summary">
       <div className="card card-pad col">
         <h3 className="row small"><Icon name="Flag" size={15} /> Próximas provas e entregas</h3>
@@ -56,6 +79,8 @@ function Summary() {
         ))}
       </div>
     </div>
+    <StudyBySubject />
+    </>
   );
 }
 

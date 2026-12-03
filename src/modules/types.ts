@@ -8,7 +8,7 @@ export type Rec = Record<string, any>;
 export type FieldType =
   | "text" | "textarea" | "number" | "money" | "date" | "datetime" | "time" | "select" | "priority" | "checkbox"
   | "color" | "member" | "members" | "ref" | "tags" | "stringlist" | "checklist" | "ingredients" | "options"
-  | "restricted" | "weekdays" | "rating" | "datetext";
+  | "restricted" | "weekdays" | "rating" | "datetext" | "icon";
 
 export interface Opt {
   value: string;
@@ -106,6 +106,8 @@ export interface ModuleDef {
   emptyTitle?: string;
   emptyText?: string;
   newLabel?: string;
+  /** Botões extras no topo do painel de detalhes (ex.: "Salvar como modelo"). */
+  drawerActions?: ComponentType<DetailProps>;
   /** Exige confirmação de senha ao abrir (Diário). */
   protected?: boolean;
   hidden?: boolean;

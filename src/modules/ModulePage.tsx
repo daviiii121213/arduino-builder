@@ -62,11 +62,13 @@ export function RecordDrawer({ mod, ws, id, onClose, onChanged, onEdit, occurren
     }
   };
   const Detail = mod.detail;
+  const DrawerActions = mod.drawerActions;
   const shown = mod.fields.filter((f) => (!f.workspaces || f.workspaces.includes(ws)) && !["title"].includes(f.key));
   return (
-    <Drawer title={r.title} onClose={onClose}
+    <Drawer title={<span className="row">{r.data?.icon && <Icon name={r.data.icon} size={20} />}{r.title}</span>} onClose={onClose}
       actions={canEdit && (
         <>
+          {DrawerActions && <DrawerActions mod={mod} ws={ws} record={r} reload={changed} />}
           <button className="btn sm" onClick={() => onEdit(base!)}><Icon name="Pencil" size={15} /> Editar</button>
           {(r.owner_id === perm.user_id || ws === "family") && <button className="btn icon sm ghost" aria-label="Excluir" title="Excluir" onClick={del}><Icon name="Trash2" size={16} /></button>}
         </>
@@ -287,7 +289,7 @@ export function ModulePage({ mod, ws, embedded, baseFilters }: { mod: ModuleDef;
             <div className="grid-auto">
               {items.map((r) => (
                 <button key={r.id} className="card clickable card-pad col" onClick={() => setOpenId(r.id)} style={{ alignItems: "stretch", borderTop: r.color ? `3px solid ${r.color}` : undefined }}>
-                  <div className="row between"><b className="ellipsis">{r.title}</b>{r.pinned && <Icon name="Pin" size={14} />}{r.shared && <Icon name="Share2" size={14} label="Compartilhado" />}</div>
+                  <div className="row between"><b className="ellipsis row">{r.data?.icon && <Icon name={r.data.icon} size={16} style={{ color: r.color || "var(--primary)" }} />}{r.title}</b>{r.pinned && <Icon name="Pin" size={14} />}{r.shared && <Icon name="Share2" size={14} label="Compartilhado" />}</div>
                   {(r.content || r.body || r.description) && <p className="muted small" style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{r.content || r.body || r.description}</p>}
                   <div className="row wrap">{mod.columns.map((c) => <span key={c.key} className="small">{cell(c, r)}</span>)}</div>
                 </button>
@@ -314,6 +316,7 @@ export function ModulePage({ mod, ws, embedded, baseFilters }: { mod: ModuleDef;
                       <td>
                         <div className="row">
                           {r.color && <span className="dot" style={{ background: r.color }} />}
+                          {r.data?.icon && <Icon name={r.data.icon} size={16} style={{ color: r.color || "var(--primary)" }} />}
                           <span style={{ fontWeight: 560, textDecoration: r.status === "concluida" ? "line-through" : undefined }}>{r.title}</span>
                           {r.is_late && <span className="badge danger">Atrasada</span>}
                           {r.shared && <span className="badge accent" title="Compartilhado"><Icon name="Share2" size={11} />{ws === "family" && r.owner_name ? ` ${r.owner_name}` : ""}</span>}

@@ -464,3 +464,30 @@ button.list-item:hover { background: var(--bg-hover); }
 .fab { position: fixed; right: 24px; bottom: 44px; width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--primary); color: #fff; box-shadow: var(--shadow-lg); display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 35; transition: transform var(--dur); }
 .fab:hover { transform: scale(1.06); }
 @media (max-width: 760px) { .fab { right: 16px; bottom: 20px; } .toasts { bottom: 90px; } }
+.countdown-num { width: 52px; height: 52px; border-radius: 12px; background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; flex: none; }
+.countdown-num b { font-size: 1.2rem; font-family: var(--font-display); }
+.countdown-num span { font-size: 0.66rem; }
+
+/* ---------- papéis de parede (área de conteúdo) ---------- */
+[data-wallpaper="aurora"] .content { background: radial-gradient(1200px 500px at 0% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 60%), radial-gradient(900px 500px at 100% 100%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%), var(--bg); }
+[data-wallpaper="oceano"] .content { background: linear-gradient(180deg, color-mix(in srgb, #0ea5e9 14%, var(--bg)) 0%, var(--bg) 55%); }
+[data-wallpaper="floresta"] .content { background: linear-gradient(160deg, color-mix(in srgb, #16a34a 14%, var(--bg)) 0%, var(--bg) 60%); }
+[data-wallpaper="por_do_sol"] .content { background: linear-gradient(170deg, color-mix(in srgb, #f97316 16%, var(--bg)) 0%, color-mix(in srgb, #db2777 8%, var(--bg)) 35%, var(--bg) 70%); }
+[data-wallpaper="pontos"] .content { background-color: var(--bg); background-image: radial-gradient(color-mix(in srgb, var(--primary) 22%, transparent) 1px, transparent 1px); background-size: 22px 22px; }
+[data-wallpaper="ondas"] .content { background-color: var(--bg); background-image: repeating-radial-gradient(circle at 100% 0%, transparent 0 28px, color-mix(in srgb, var(--accent) 7%, transparent) 28px 30px); }
+.theme-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.theme-preset { border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 10px; background: var(--bg-elev); cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 8px; color: var(--text); }
+.theme-preset[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+.theme-preset .sw { display: flex; gap: 4px; }
+.theme-preset .sw span { width: 22px; height: 22px; border-radius: 6px; }
+.wall-preview { height: 44px; border-radius: 8px; border: 1px solid var(--border); }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; }
+.icon-grid button { height: 40px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-elev); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-2); }
+.icon-grid button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--bg-elev)); }
+[data-wallpaper-preview="nenhum"] { background: var(--bg); }
+[data-wallpaper-preview="aurora"] { background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 30%, var(--bg)), color-mix(in srgb, var(--accent) 30%, var(--bg))); }
+[data-wallpaper-preview="oceano"] { background: linear-gradient(180deg, #7dd3fc55, var(--bg)); }
+[data-wallpaper-preview="floresta"] { background: linear-gradient(160deg, #86efac66, var(--bg)); }
+[data-wallpaper-preview="por_do_sol"] { background: linear-gradient(170deg, #fdba7499, #f9a8d455, var(--bg)); }
+[data-wallpaper-preview="pontos"] { background-color: var(--bg); background-image: radial-gradient(color-mix(in srgb, var(--primary) 40%, transparent) 1px, transparent 1px); background-size: 8px 8px; }
+[data-wallpaper-preview="ondas"] { background-color: var(--bg); background-image: repeating-radial-gradient(circle at 100% 0%, transparent 0 8px, color-mix(in srgb, var(--accent) 25%, transparent) 8px 9px); }

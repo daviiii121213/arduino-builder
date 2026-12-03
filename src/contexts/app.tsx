@@ -79,6 +79,7 @@ export function applyAppearance(s: Settings) {
   root.dataset.theme = theme;
   root.dataset.density = s.density ?? "confortavel";
   root.dataset.motion = s.animations ?? "normais";
+  root.dataset.wallpaper = s.wallpaper ?? "nenhum";
   if (s.primary_color) root.style.setProperty("--primary", s.primary_color);
   if (s.accent_color) root.style.setProperty("--accent", s.accent_color);
   root.style.setProperty("--font-scale", String((s.font_scale ?? 100) / 100));

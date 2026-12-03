@@ -715,3 +715,27 @@ fn optional_fields_left_empty_use_defaults() {
     assert_eq!(t["priority"], 1);
     ok(&core, "rec.update", json!({"entity": "tasks", "id": t["id"], "values": {"priority": null}}));
 }
+
+#[test]
+fn smart_bills_widgets_templates() {
+    let core = Core::open_memory(None).unwrap();
+    register(&core, "ana", "Ana Souza");
+    for (d, v) in [("2026-01-10", 100.0), ("2026-02-10", 110.0), ("2026-03-10", 90.0)] {
+        ok(&core, "rec.create", json!({"entity": "bills", "values": {"title": "Luz", "amount": v, "due_date": d, "paid": true}}));
+    }
+    let b = ok(&core, "rec.create", json!({"entity": "bills", "values": {"title": "luz", "amount": 150, "due_date": "2026-04-10"}}));
+    assert_eq!(b["usual_amount"], 100.0);
+    assert_eq!(b["above_usual_pct"], 50.0);
+    ok(&core, "notif.scan", json!({}));
+    let n = ok(&core, "notif.list", json!({}));
+    assert!(n["items"].as_array().unwrap().iter().any(|x| x["title"] == "Conta mais cara que o normal"));
+    let d = ok(&core, "dashboard.data", json!({"workspace": "personal"}));
+    assert!(d["weekly_summary"]["tasks_done"].is_number());
+    assert!(d["countdown"]["items"].is_array());
+    let w = ok(&core, "dashboard.get", json!({"workspace": "personal"}));
+    assert!(w["catalog"].as_array().unwrap().iter().any(|c| c["key"] == "quote"));
+    ok(&core, "rec.create", json!({"entity": "template", "values": {"title": "Mercado do mês", "category": "shopping_lists", "data": {"values": {"title": "Mercado"}, "children": []}}}));
+    assert_eq!(ok(&core, "rec.list", json!({"entity": "template", "filters": {"category": "shopping_lists"}}))["total"], 1);
+    ok(&core, "settings.set", json!({"values": {"wallpaper": "oceano"}}));
+    assert!(core.call("settings.set", json!({"values": {"wallpaper": "xpto"}})).is_err());
+}

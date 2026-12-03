@@ -19,6 +19,21 @@ function Toggle({ label, hint, checked, onChange, disabled, id }: { label: strin
   );
 }
 
+const PRESETS: Array<{ name: string; primary: string; accent: string; wallpaper?: string }> = [
+  { name: "Padrão", primary: "#4f46e5", accent: "#0d9488" },
+  { name: "Oceano", primary: "#0369a1", accent: "#0891b2", wallpaper: "oceano" },
+  { name: "Floresta", primary: "#15803d", accent: "#ca8a04", wallpaper: "floresta" },
+  { name: "Pôr do sol", primary: "#ea580c", accent: "#db2777", wallpaper: "por_do_sol" },
+  { name: "Lavanda", primary: "#7c3aed", accent: "#db2777", wallpaper: "aurora" },
+  { name: "Grafite", primary: "#334155", accent: "#0d9488", wallpaper: "pontos" },
+  { name: "Cereja", primary: "#be123c", accent: "#9333ea", wallpaper: "ondas" },
+];
+
+const WALLPAPERS = [
+  { key: "nenhum", label: "Nenhum" }, { key: "aurora", label: "Aurora" }, { key: "oceano", label: "Oceano" }, { key: "floresta", label: "Floresta" },
+  { key: "por_do_sol", label: "Pôr do sol" }, { key: "pontos", label: "Pontos" }, { key: "ondas", label: "Ondas" },
+];
+
 export function AppearanceTab() {
   const { settings, saveSettings, toast, confirm } = useApp();
   const s = settings;
@@ -27,6 +42,27 @@ export function AppearanceTab() {
       <section className="card card-pad stack">
         <h2>Tema</h2>
         <Segmented label="Tema" value={s.theme} onChange={(v) => saveSettings({ theme: v })} options={[{ key: "claro", label: "Claro", icon: "Sun" }, { key: "escuro", label: "Escuro", icon: "Moon" }, { key: "sistema", label: "Sistema", icon: "Monitor" }]} />
+        <Field label="Temas prontos">
+          <div className="theme-presets" role="group" aria-label="Temas prontos">
+            {PRESETS.map((p) => (
+              <button key={p.name} type="button" className="theme-preset" aria-pressed={s.primary_color === p.primary && s.accent_color === p.accent}
+                onClick={() => saveSettings({ primary_color: p.primary, accent_color: p.accent, wallpaper: p.wallpaper ?? "nenhum" })}>
+                <span className="sw"><span style={{ background: p.primary }} /><span style={{ background: p.accent }} /></span>
+                <b className="small">{p.name}</b>
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="Papel de parede">
+          <div className="theme-presets" role="radiogroup" aria-label="Papel de parede">
+            {WALLPAPERS.map((w) => (
+              <button key={w.key} type="button" role="radio" className="theme-preset" aria-checked={s.wallpaper === w.key} aria-pressed={(s.wallpaper ?? "nenhum") === w.key} onClick={() => saveSettings({ wallpaper: w.key })}>
+                <div className="wall-preview" data-wallpaper-preview={w.key} />
+                <span className="small">{w.label}</span>
+              </button>
+            ))}
+          </div>
+        </Field>
         <Field label="Cor principal"><ColorPicker value={s.primary_color} onChange={(c) => saveSettings({ primary_color: c })} label="Cor principal" /></Field>
         <Field label="Cor de destaque"><ColorPicker value={s.accent_color} onChange={(c) => saveSettings({ accent_color: c })} label="Cor de destaque" /></Field>
       </section>

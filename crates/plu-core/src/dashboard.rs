@@ -31,15 +31,18 @@ pub const WIDGETS: &[WidgetType] = &[
     WidgetType { key: "board_posts", label: "Mural familiar", description: "Comunicados recentes.", personal: false, family: true },
     WidgetType { key: "birthdays", label: "Aniversários", description: "Próximos 30 dias.", personal: false, family: true },
     WidgetType { key: "members", label: "Integrantes", description: "Pessoas da família.", personal: false, family: true },
+    WidgetType { key: "quote", label: "Frase do dia", description: "Uma frase para inspirar o dia.", personal: true, family: true },
+    WidgetType { key: "countdown", label: "Contagem regressiva", description: "Dias até os próximos eventos e prazos de metas.", personal: true, family: true },
+    WidgetType { key: "weekly_summary", label: "Resumo da semana", description: "Tarefas concluídas, hábitos e gastos da semana.", personal: true, family: true },
 ];
 
 fn defaults(ws: &str) -> Vec<(&'static str, &'static str)> {
     if ws == "personal" {
-        vec![("shortcuts", "l"), ("tasks_summary", "m"), ("upcoming_events", "m"), ("habits_today", "m"), ("goals_progress", "m"),
-             ("finance_summary", "m"), ("mini_calendar", "s"), ("recent_activity", "m")]
+        vec![("quote", "l"), ("shortcuts", "l"), ("tasks_summary", "m"), ("upcoming_events", "m"), ("habits_today", "m"), ("goals_progress", "m"),
+             ("weekly_summary", "m"), ("countdown", "m"), ("finance_summary", "m"), ("mini_calendar", "s"), ("recent_activity", "m")]
     } else {
-        vec![("members", "l"), ("tasks_summary", "m"), ("upcoming_events", "m"), ("board_posts", "m"), ("shopping_lists", "m"),
-             ("bills_due", "m"), ("pantry_expiring", "s"), ("birthdays", "s")]
+        vec![("members", "l"), ("tasks_summary", "m"), ("upcoming_events", "m"), ("countdown", "m"), ("board_posts", "m"), ("shopping_lists", "m"),
+             ("bills_due", "m"), ("weekly_summary", "m"), ("pantry_expiring", "s"), ("birthdays", "s")]
     }
 }
 
@@ -194,6 +197,58 @@ pub fn data(conn: &Connection, ctx: &Ctx, args: &Value) -> ApiResult<Value> {
             a
         }).collect();
         Ok(json!({"items": labeled}))
+    })()));
+
+    // contagem regressiva: próximos compromissos/eventos (60 dias) e prazos de metas
+    out.insert("countdown".into(), safe((|| {
+        let t = util::now_naive().date();
+        let to = (t + chrono::Duration::days(60)).format("%Y-%m-%d").to_string();
+        let mut list: Vec<Value> = Vec::new();
+        let cal = crate::calendar::range(conn, ctx, &json!({"scope": ws, "from": today, "to": to, "kinds": ["compromisso", "evento", "aniversario", "viagem"]}))?;
+        let mut seen = std::collections::HashSet::new();
+        for i in cal["items"].as_array().cloned().unwrap_or_default() {
+            let key = i["occurrence_of"].as_str().or(i["id"].as_str()).unwrap_or_default().to_string();
+            if !seen.insert(key) { continue; }
+            if let Some(d) = i["start_at"].as_str().and_then(util::parse_date) {
+                let days = (d - t).num_days();
+                if days >= 1 { list.push(json!({"title": i["title"], "date": d.format("%Y-%m-%d").to_string(), "days": days, "kind": i["kind"]})); }
+            }
+        }
+        let goals = items(conn, ctx, json!({"entity": "goals", "scope": ws, "filters": {"status": "em_andamento"}, "page_size": 50})).unwrap_or(json!([]));
+        for g in goals.as_array().cloned().unwrap_or_default() {
+            if let Some(d) = g["due_date"].as_str().and_then(util::parse_date) {
+                let days = (d - t).num_days();
+                if days >= 0 { list.push(json!({"title": format!("Meta: {}", g["title"].as_str().unwrap_or("")), "date": d.format("%Y-%m-%d").to_string(), "days": days, "kind": "meta"})); }
+            }
+        }
+        list.sort_by_key(|x| x["days"].as_i64());
+        list.truncate(5);
+        Ok(json!({"items": list}))
+    })()));
+
+    // resumo da semana (segunda a domingo)
+    out.insert("weekly_summary".into(), safe((|| {
+        use chrono::Datelike;
+        let t = util::now_naive().date();
+        let monday = t - chrono::Duration::days(t.weekday().num_days_from_monday() as i64);
+        let from = monday.format("%Y-%m-%d").to_string();
+        let mut p: Vec<rusqlite::types::Value> = Vec::new();
+        let filt = entities::scope_filter(ctx, entities::def("tasks")?, ws, "t", &mut p)?;
+        p.push(rusqlite::types::Value::Text(from.clone()));
+        let done: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM tasks t WHERE {filt} AND t.deleted_at IS NULL AND substr(t.completed_at,1,10) >= ?"), rusqlite::params_from_iter(p.iter()), |r| r.get(0))?;
+        let spent: f64 = {
+            let mut p: Vec<rusqlite::types::Value> = Vec::new();
+            match entities::scope_filter(ctx, entities::def("transactions")?, ws, "t", &mut p) {
+                Ok(f) => { p.push(rusqlite::types::Value::Text(from.clone())); conn.query_row(&format!("SELECT COALESCE(SUM(t.amount),0) FROM transactions t WHERE {f} AND t.deleted_at IS NULL AND t.kind = 'despesa' AND t.date >= ?"), rusqlite::params_from_iter(p.iter()), |r| r.get(0))? }
+                Err(_) => 0.0,
+            }
+        };
+        let (habit_done, habit_possible) = if ws == "personal" {
+            let n_habits: i64 = conn.query_row("SELECT COUNT(*) FROM habits WHERE owner_id = ?1 AND deleted_at IS NULL AND active = 1", params![ctx.uid], |r| r.get(0))?;
+            let logs: i64 = conn.query_row("SELECT COUNT(*) FROM habit_logs l JOIN habits h ON h.id = l.habit_id WHERE h.owner_id = ?1 AND h.deleted_at IS NULL AND l.log_date >= ?2", params![ctx.uid, from], |r| r.get(0))?;
+            (logs, n_habits * ((t - monday).num_days() + 1))
+        } else { (0, 0) };
+        Ok(json!({"from": from, "tasks_done": done, "spent": (spent * 100.0).round() / 100.0, "habits_done": habit_done, "habits_possible": habit_possible}))
     })()));
 
     if ws == "personal" {

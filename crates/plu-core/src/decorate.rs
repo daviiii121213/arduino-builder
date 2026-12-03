@@ -137,6 +137,30 @@ pub fn decorate(conn: &Connection, ctx: &Ctx, d: &EntityDef, rows: &mut [Row]) -
                 link_goal(conn, r)?;
             }
         }
+        "bills" => {
+            // Média dos últimos 3 pagamentos de contas com o mesmo nome (mesmo ambiente).
+            for r in rows.iter_mut() {
+                let title = r.get("title").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+                let id = r["id"].as_str().unwrap_or_default().to_string();
+                let (sql, key) = if r.get("scope").and_then(|v| v.as_str()) == Some("family") {
+                    ("SELECT AVG(v), COUNT(*) FROM (SELECT COALESCE(paid_amount, amount) v FROM bills WHERE scope = 'family' AND family_id = ?1 AND deleted_at IS NULL AND paid = 1 AND id != ?2 AND plu_norm(title) = plu_norm(?3) ORDER BY due_date DESC LIMIT 3)",
+                     r.get("family_id").and_then(|v| v.as_str()).unwrap_or_default().to_string())
+                } else {
+                    ("SELECT AVG(v), COUNT(*) FROM (SELECT COALESCE(paid_amount, amount) v FROM bills WHERE scope = 'personal' AND owner_id = ?1 AND deleted_at IS NULL AND paid = 1 AND id != ?2 AND plu_norm(title) = plu_norm(?3) ORDER BY due_date DESC LIMIT 3)",
+                     r.get("owner_id").and_then(|v| v.as_str()).unwrap_or_default().to_string())
+                };
+                let (avg, n): (Option<f64>, i64) = conn.query_row(sql, rusqlite::params![key, id, title], |x| Ok((x.get(0)?, x.get(1)?)))?;
+                if let (Some(avg), true) = (avg, n > 0) {
+                    let avg = (avg * 100.0).round() / 100.0;
+                    r.insert("usual_amount".into(), json!(avg));
+                    r.insert("usual_count".into(), json!(n));
+                    let amount = r.get("amount").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    if avg > 0.0 && amount > avg * 1.15 {
+                        r.insert("above_usual_pct".into(), json!(((amount / avg - 1.0) * 100.0).round()));
+                    }
+                }
+            }
+        }
         "shopping_lists" => {
             let it = grouped(conn, "SELECT list_id, COUNT(*), SUM(bought), SUM(COALESCE(est_price,0) * COALESCE(quantity,1)) FROM shopping_items WHERE deleted_at IS NULL AND list_id IN ({IN}) GROUP BY list_id", &keys)?;
             for r in rows.iter_mut() {
