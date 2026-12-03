@@ -44,7 +44,7 @@ def defs_common(accent_a=BLUE, accent_b=CYAN):
     <stop offset="0" stop-color="#18223A"/><stop offset="1" stop-color="#0E1424"/>
   </linearGradient>
   <linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="{accent_a}" stop-opacity=".45"/><stop offset="1" stop-color="{accent_a}" stop-opacity="0"/>
+    <stop offset="0" stop-color="{accent_a}" stop-opacity=".25"/><stop offset="1" stop-color="{accent_a}" stop-opacity="0"/>
   </linearGradient>
   <linearGradient id="gChrome" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" stop-color="#F4F8FF"/><stop offset=".35" stop-color="#8FA6C9"/>
@@ -52,10 +52,10 @@ def defs_common(accent_a=BLUE, accent_b=CYAN):
     <stop offset="1" stop-color="#DDF6FF"/>
   </linearGradient>
   <radialGradient id="gGlow" cx=".5" cy=".5" r=".5">
-    <stop offset="0" stop-color="{accent_a}" stop-opacity=".55"/><stop offset="1" stop-color="{accent_a}" stop-opacity="0"/>
+    <stop offset="0" stop-color="{accent_a}" stop-opacity=".22"/><stop offset="1" stop-color="{accent_a}" stop-opacity="0"/>
   </radialGradient>
   <radialGradient id="gGlowC" cx=".5" cy=".5" r=".5">
-    <stop offset="0" stop-color="{accent_b}" stop-opacity=".5"/><stop offset="1" stop-color="{accent_b}" stop-opacity="0"/>
+    <stop offset="0" stop-color="{accent_b}" stop-opacity=".14"/><stop offset="1" stop-color="{accent_b}" stop-opacity="0"/>
   </radialGradient>
   <radialGradient id="gSphere" cx=".35" cy=".3" r=".75">
     <stop offset="0" stop-color="#E9F4FF"/><stop offset=".25" stop-color="{accent_b}"/>
@@ -451,25 +451,29 @@ PW, PH = 1440, 900
 
 
 def proj_devgenius():
-    b = background(PW, PH, (0.72, 0.45), (0.05, 0.95))
-    b += text(70, 70, "DEVGENIUS.", 22, TXT, 800, "start", 1, 3)
+    # Reproduz a composição do hero atual: título grande alinhado à esquerda,
+    # objeto 3D à direita, linha fina e ações no rodapé. Cantos retos, azul chapado.
+    b = background(PW, PH, (0.74, 0.5), (0.05, 0.95))
+    b += text(70, 72, "DEVGENIUS", 22, TXT, 800, "start", 1, 3) + rect(229, 64, 7, 7, 0, BLUE)
     for i, lab in enumerate(["Início", "Sobre nós", "Soluções", "Projetos", "Parceiros", "Contato"]):
-        b += text(560 + i * 105, 70, lab, 15, TXT if i == 0 else TXT2, 500)
-    b += rect(1240, 46, 130, 38, 19, "url(#gAccentH)") + text(1305, 70, "Contato", 14, BG0, 700, "middle")
-    b += text(70, 330, "Transformamos ideias", 64, TXT, 800)
-    b += text(70, 410, "em possibilidades", 64, TXT, 800)
-    b += text(70, 490, "extraordinárias.", 64, "url(#gAccentH)", 800)
-    b += bars(70, 540, [520, 440], 10, 22, TXT2, 0.4)
-    b += rect(70, 610, 220, 56, 28, "url(#gAccentH)") + text(180, 644, "Conheça a DevGenius", 15, BG0, 700, "middle")
-    b += rect(306, 610, 230, 56, 28, "none", 1, "#FFFFFF55") + text(421, 644, "Explore os projetos", 15, TXT, 600, "middle")
-    cx, cy = 1040, 460
+        b += text(640 + i * 92, 72, lab, 14, TXT if i == 0 else TXT2, 500)
+    b += rect(640, 84, 40, 2, 0, BLUE)
+    b += rect(1222, 48, 148, 38, 3, "none", 1, "#FFFFFF44") + text(1296, 72, "Fale com a gente", 13, TXT, 600, "middle")
+    b += rect(70, 140, 9, 9, 0, BLUE) + text(92, 150, "Sites, plataformas digitais e automação", 14, TXT2, 500)
+    cx, cy = 1070, 430
     b += f'<ellipse cx="{cx}" cy="{cy}" rx="360" ry="300" fill="url(#gGlow)"/>'
-    b += f'<ellipse cx="{cx}" cy="{cy}" rx="330" ry="110" fill="none" stroke="#FFFFFF" stroke-opacity=".12" transform="rotate(-14 {cx} {cy})"/>'
     b += torus_ring(cx, cy, 190, 150, 54, -22)
     b += circ(cx, cy, 70, "url(#gSphere)")
-    b += circ(cx + 250, cy - 170, 18, "url(#gSphere)") + circ(cx - 260, cy + 140, 12, "url(#gSphere)")
-    b += rect(1180, 640, 200, 74, 14, "#FFFFFF", 0.06, "#FFFFFF22") + circ(1212, 677, 14, "url(#gAccent)") + bars(1236, 668, [110, 80], 7, 14, TXT, 0.35)
-    return svg(PW, PH, b, "Tela do site institucional da DevGenius com objeto 3D cromado")
+    b += circ(cx + 250, cy - 150, 16, "url(#gSphere)") + circ(cx - 255, cy - 60, 14, "url(#gSphere)")
+    b += text(66, 330, "Transformamos", 92, TXT, 800, "start", 1, -3)
+    b += text(66, 420, "ideias em", 92, TXT, 800, "start", 1, -3)
+    b += text(66, 510, "possibilidades", 92, TXT, 800, "start", 1, -3)
+    b += text(66, 600, "extraordinárias.", 92, BLUE, 800, "start", 1, -3)
+    b += rect(70, 680, 1300, 1, 0, "#FFFFFF", 0.14)
+    b += bars(70, 730, [420, 330], 9, 22, TXT2, 0.4)
+    b += rect(900, 712, 220, 58, 3, BLUE) + text(996, 747, "Conheça a DevGenius", 15, BG0, 700, "middle") + text(1094, 747, "→", 16, BG0, 700, "middle")
+    b += text(1160, 747, "Explore nossos projetos", 15, TXT, 600) + rect(1160, 758, 196, 1, 0, TXT)
+    return svg(PW, PH, b, "Tela do site institucional da DevGenius com título em destaque e objeto 3D cromado")
 
 
 def proj_painel():
@@ -479,7 +483,7 @@ def proj_painel():
 
 
 def proj_landing():
-    a, c = "#7B5CFF", "#00C8FF"
+    a, c = "#438CFF", "#00C8FF"
     b = rect(0, 0, PW, PH, 0, "#08070F") + rect(0, 0, PW, PH, 0, "url(#pGrid)")
     b += f'<ellipse cx="720" cy="560" rx="560" ry="360" fill="url(#gGlow)"/>'
     b += text(70, 70, "AURA", 24, TXT, 800, "start", 1, 6)

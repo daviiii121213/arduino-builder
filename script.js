@@ -82,7 +82,7 @@
       status: 'conceito',
       image: 'assets/images/projetos/landing-lancamento.svg',
       alt: 'Tela conceitual de landing page de produto com contagem regressiva e botão de reserva',
-      stage: 'rgba(123, 92, 255, .4)',
+      stage: 'rgba(67, 140, 255, .4)',
       summary: 'Estudo de página de campanha com produto em destaque, contagem regressiva e chamada para ação.',
       description: 'Conceito de landing page para divulgar o lançamento de um produto fictício, com foco em uma única ação: a reserva. A marca e o produto exibidos foram criados apenas para esta demonstração.',
       highlights: [
@@ -273,7 +273,7 @@
     $$('[data-split]').forEach(splitWords);
 
     // Atraso escalonado entre itens irmãos.
-    $$('.services, .pillars, .partner-grid, .contact__channels, .about__story').forEach((group) => {
+    $$('.about__story, .values, .partner-row, .channels').forEach((group) => {
       $$(':scope > [data-reveal]', group).forEach((el, i) => el.style.setProperty('--delay', `${i * 0.08}s`));
     });
 
@@ -412,7 +412,7 @@
       }
 
       // Halo azul ao redor do objeto.
-      float glow = exp(-minD * 5.5) * 0.35;
+      float glow = exp(-minD * 5.5) * 0.18;
       vec3 glowCol = mix(vec3(0.26, 0.55, 1.0), vec3(0.0, 0.78, 1.0), 0.5 + 0.5 * uv.y);
       col.rgb += glowCol * glow * (1.0 - col.a);
       col.a = max(col.a, glow * 0.9);
@@ -551,41 +551,6 @@
     start();
   }
 
-  /* 6. Interações 3D ----------------------------------------------------- */
-  function initTilt() { initTiltIn(document); }
-
-  function initHeroParallax() {
-    if (!finePointer) return;
-    const cards = $$('.float-card');
-    const hero = $('.hero');
-    hero.addEventListener('pointermove', (e) => {
-      if (prefersReduced()) return;
-      const x = e.clientX / window.innerWidth - 0.5;
-      const y = e.clientY / window.innerHeight - 0.5;
-      cards.forEach((c) => {
-        const d = parseFloat(c.dataset.depth || 1);
-        c.style.setProperty('--px', `${x * -28 * d}px`);
-        c.style.setProperty('--py', `${y * -22 * d}px`);
-      });
-    });
-  }
-
-  function initMagnetic() {
-    if (!finePointer) return;
-    $$('[data-magnetic]').forEach((btn) => {
-      btn.addEventListener('pointermove', (e) => {
-        if (prefersReduced()) return;
-        const r = btn.getBoundingClientRect();
-        btn.style.setProperty('--mx', `${(e.clientX - r.left - r.width / 2) * 0.18}px`);
-        btn.style.setProperty('--my', `${(e.clientY - r.top - r.height / 2) * 0.25}px`);
-      });
-      btn.addEventListener('pointerleave', () => {
-        btn.style.setProperty('--mx', '0px');
-        btn.style.setProperty('--my', '0px');
-      });
-    });
-  }
-
   /* 7. Visual de evolução (Sobre) --------------------------------------- */
   function initEvolution() {
     const fig = $('[data-evolution]');
@@ -622,40 +587,46 @@
   }
 
   /* 8. Portfólio --------------------------------------------------------- */
-  function projectCard(p, index, total) {
-    // Alterna cartões largos e estreitos para um ritmo editorial.
-    const row = Math.floor(index / 2);
-    const first = index % 2 === 0;
-    let size = '';
-    if (total > 1 && !(total % 2 === 1 && index === total - 1)) {
-      size = (row % 2 === 0) === first ? 'project--wide' : 'project--narrow';
-    }
-    const statusClass = p.status === 'real' ? 'badge badge--real' : 'badge';
-    return `
-      <li class="project ${size}" style="animation-delay:${index * 70}ms">
-        <button class="project__card" type="button" data-tilt data-project="${escapeHTML(p.id)}"
-          aria-label="Ver detalhes: ${escapeHTML(p.title)} (${escapeHTML(STATUS_LABELS[p.status])})">
-          <span class="project__stage" style="--stage:${escapeHTML(p.stage)}">
+  function projectCard(p, index) {
+    const label = `Ver detalhes: ${escapeHTML(p.title)} (${escapeHTML(STATUS_LABELS[p.status])})`;
+    const tag = `<span class="${p.status === 'real' ? 'tag tag--real' : 'tag'}">${escapeHTML(STATUS_LABELS[p.status])}</span>`;
+    const img = `<img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.alt)}" width="1440" height="900" loading="lazy" decoding="async">`;
+    // O projeto real ganha destaque: tela em notebook e ficha técnica.
+    if (p.status === 'real') {
+      return `
+      <li class="project project--featured" style="animation-delay:${index * 70}ms">
+        <button class="project__card" type="button" data-project="${escapeHTML(p.id)}" aria-label="${label}">
+          <span class="project__stage">
             <span class="device">
-              <span class="device__screen">
-                <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.alt)}" width="1440" height="900" loading="lazy" decoding="async">
-              </span>
+              <span class="device__screen">${img}</span>
               <span class="device__base" aria-hidden="true"></span>
             </span>
           </span>
           <span class="project__body">
-            <span class="project__meta">
-              <span class="${statusClass}">${escapeHTML(STATUS_LABELS[p.status])}</span>
-              <span>${escapeHTML(CATEGORY_LABELS[p.category])}</span>
-            </span>
+            <span class="project__meta">${tag}<span>${escapeHTML(CATEGORY_LABELS[p.category])}</span></span>
             <span class="project__title">${escapeHTML(p.title)}</span>
             <span class="project__summary">${escapeHTML(p.summary)}</span>
-            <span class="project__foot">
-              <span class="chips">${p.tech.slice(0, 3).map((t) => `<span class="chip">${escapeHTML(t)}</span>`).join('')}</span>
-              <span class="project__more">Ver detalhes ${icon('i-arrow')}</span>
+            <span class="spec">
+              <span class="spec__row"><span>Categoria</span><span>${escapeHTML(CATEGORY_LABELS[p.category])}</span></span>
+              <span class="spec__row"><span>Tecnologias</span><span>${p.tech.map(escapeHTML).join(' · ')}</span></span>
             </span>
+            <span class="project__more">Ver detalhes ${icon('i-arrow')}</span>
           </span>
-          <span class="service__glare" aria-hidden="true"></span>
+        </button>
+      </li>`;
+    }
+    // Conceitos em duas colunas desencontradas, como numa página editorial.
+    return `
+      <li class="project${index % 2 === 1 ? ' project--offset' : ''}" style="animation-delay:${index * 70}ms">
+        <button class="project__card" type="button" data-project="${escapeHTML(p.id)}" aria-label="${label}">
+          <span class="project__frame">${img}</span>
+          <span class="project__caption">
+            <span>
+              <span class="project__title">${escapeHTML(p.title)}</span>
+              <span class="project__meta">${tag}<span>${escapeHTML(CATEGORY_LABELS[p.category])}</span></span>
+            </span>
+            <span class="project__go" aria-hidden="true">${icon('i-arrow-up-right')}</span>
+          </span>
         </button>
       </li>`;
   }
@@ -670,9 +641,9 @@
 
     const render = (filter) => {
       const list = filter === 'todos' ? PROJECTS : PROJECTS.filter((p) => p.category === filter);
-      grid.innerHTML = list.map((p, i) => projectCard(p, i, list.length)).join('');
+      let n = 0;
+      grid.innerHTML = list.map((p) => projectCard(p, p.status === 'real' ? 0 : n++)).join('');
       count.textContent = `${list.length} ${list.length === 1 ? 'projeto' : 'projetos'}`;
-      initTiltIn(grid);
     };
 
     filters.forEach((btn) => btn.addEventListener('click', () => {
@@ -692,14 +663,13 @@
       const img = $('[data-dialog-img]', dialog);
       img.src = p.image;
       img.alt = p.alt;
-      $('.project-dialog__media', dialog).style.setProperty('--stage', p.stage);
       const status = $('[data-dialog-status]', dialog);
       status.textContent = STATUS_LABELS[p.status];
-      status.className = p.status === 'real' ? 'badge badge--real' : 'badge';
+      status.className = p.status === 'real' ? 'tag tag--real' : 'tag';
       $('[data-dialog-cat]', dialog).textContent = CATEGORY_LABELS[p.category];
       $('[data-dialog-title]', dialog).textContent = p.title;
       $('[data-dialog-desc]', dialog).textContent = p.description;
-      $('[data-dialog-highlights]', dialog).innerHTML = p.highlights.map((h) => `<li>${icon('i-check')}<span>${escapeHTML(h)}</span></li>`).join('');
+      $('[data-dialog-highlights]', dialog).innerHTML = p.highlights.map((h) => `<li><span>${escapeHTML(h)}</span></li>`).join('');
       $('[data-dialog-tech]', dialog).innerHTML = p.tech.map((t) => `<li>${escapeHTML(t)}</li>`).join('');
       const actions = $('[data-dialog-actions]', dialog);
       if (p.url) {
@@ -707,7 +677,7 @@
       } else if (p.status === 'conceito') {
         actions.innerHTML = `<p class="note">${icon('i-alert')}<span>Projeto conceitual criado para demonstração. Não há versão publicada.</span></p>`;
       } else {
-        actions.innerHTML = `<a class="btn btn--ghost" href="#inicio" data-dialog-close><span>Ver este site desde o início</span>${icon('i-arrow')}</a>`;
+        actions.innerHTML = `<a class="link-arrow" href="#inicio" data-dialog-close><span>Ver este site desde o início</span>${icon('i-arrow-up-right')}</a>`;
       }
       if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
       document.body.classList.add('is-locked');
@@ -733,151 +703,33 @@
     render('todos');
   }
 
-  // Aplica o efeito de inclinação a cartões criados dinamicamente.
-  function initTiltIn(root) {
-    if (!finePointer) return;
-    $$('[data-tilt]', root).forEach((el) => {
-      if (el.dataset.tiltReady) return;
-      el.dataset.tiltReady = '1';
-      el.addEventListener('pointermove', (e) => {
-        const r = el.getBoundingClientRect();
-        const px = (e.clientX - r.left) / r.width;
-        const py = (e.clientY - r.top) / r.height;
-        el.style.setProperty('--gx', `${px * 100}%`);
-        el.style.setProperty('--gy', `${py * 100}%`);
-        if (prefersReduced()) return;
-        const max = el.classList.contains('partner') ? 8 : 6;
-        el.style.setProperty('--ry', `${(px - 0.5) * max * 2}deg`);
-        el.style.setProperty('--rx', `${(0.5 - py) * max * 2}deg`);
-      });
-      el.addEventListener('pointerleave', () => {
-        el.style.setProperty('--rx', '0deg');
-        el.style.setProperty('--ry', '0deg');
-      });
+  /* 9. Soluções: lista com pré-visualização fixa ------------------------ */
+  function initSolutions() {
+    const list = $('[data-service-list]');
+    const preview = $('[data-service-preview]');
+    if (!list || !preview) return;
+    const items = $$('[data-service]', list);
+    const imgs = $$('.service-preview__frame img', preview);
+    const caption = $('[data-service-caption]', preview);
+    let current = 0;
+    const activate = (i) => {
+      if (i < 0 || i === current) return;
+      current = i;
+      items.forEach((el, k) => el.classList.toggle('is-active', k === i));
+      imgs.forEach((el, k) => el.classList.toggle('is-active', k === i));
+      if (caption) caption.textContent = $('.service__name', items[i]).textContent.trim();
+    };
+    items.forEach((el, i) => {
+      el.addEventListener('pointerenter', () => activate(i));
+      el.addEventListener('focusin', () => activate(i));
     });
-  }
-
-  /* 10. Globo do contato -------------------------------------------------- */
-  function initGlobe() {
-    const canvas = $('[data-globe]');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const N = 520;
-    const points = [];
-    const golden = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < N; i++) {
-      const y = 1 - (i / (N - 1)) * 2;
-      const r = Math.sqrt(1 - y * y);
-      const th = golden * i;
-      points.push([Math.cos(th) * r, y, Math.sin(th) * r]);
+    // Ao rolar, o item que cruza o centro da tela vira o ativo.
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((e) => { if (e.isIntersecting) activate(items.indexOf(e.target)); });
+      }, { rootMargin: '-45% 0px -50% 0px' });
+      items.forEach((el) => io.observe(el));
     }
-    // Pares de pontos ligados por arcos (conexões).
-    const seed = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    const arcs = [];
-    while (arcs.length < 8) {
-      const a = Math.floor(seed() * N);
-      const b = Math.floor(seed() * N);
-      const d = dot(points[a], points[b]);
-      if (d > 0.35 && d < 0.85) arcs.push([a, b, seed()]);
-    }
-
-    let angle = 0.6;
-    let running = false;
-    let raf = 0;
-    let size = 0;
-    let dpr = 1;
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      size = rect.width;
-      canvas.width = Math.round(rect.width * dpr);
-      canvas.height = Math.round(rect.height * dpr);
-    };
-
-    const project = (p) => {
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      const tilt = 0.35;
-      let x = p[0] * cos - p[2] * sin;
-      let z = p[0] * sin + p[2] * cos;
-      let y = p[1] * Math.cos(tilt) - z * Math.sin(tilt);
-      z = p[1] * Math.sin(tilt) + z * Math.cos(tilt);
-      return [x, y, z];
-    };
-
-    const draw = (t) => {
-      const w = canvas.width;
-      const h = canvas.height;
-      const R = Math.min(w, h) * 0.4;
-      const cx = w / 2;
-      const cy = h / 2;
-      ctx.clearRect(0, 0, w, h);
-
-      const g = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.25);
-      g.addColorStop(0, 'rgba(67,140,255,0.16)');
-      g.addColorStop(1, 'rgba(67,140,255,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-
-      for (const p of points) {
-        const [x, y, z] = project(p);
-        const depth = (z + 1) / 2;
-        const a = 0.12 + depth * 0.75;
-        ctx.fillStyle = depth > 0.55 ? `rgba(0,200,255,${a})` : `rgba(140,170,230,${a * 0.6})`;
-        const s = (0.7 + depth * 1.3) * dpr;
-        ctx.fillRect(cx + x * R - s / 2, cy - y * R - s / 2, s, s);
-      }
-
-      ctx.lineWidth = 1.4 * dpr;
-      arcs.forEach(([ia, ib, off]) => {
-        const a = project(points[ia]);
-        const b = project(points[ib]);
-        if (a[2] < -0.1 && b[2] < -0.1) return;
-        const mx = (a[0] + b[0]) / 2;
-        const my = (a[1] + b[1]) / 2;
-        const mz = (a[2] + b[2]) / 2;
-        const len = Math.hypot(mx, my, mz) || 1;
-        const lift = 1.18;
-        const ax = cx + a[0] * R, ay = cy - a[1] * R;
-        const bx = cx + b[0] * R, by = cy - b[1] * R;
-        const qx = cx + (mx / len) * R * lift, qy = cy - (my / len) * R * lift;
-        const grad = ctx.createLinearGradient(ax, ay, bx, by);
-        grad.addColorStop(0, 'rgba(67,140,255,0.0)');
-        grad.addColorStop(0.5, 'rgba(0,200,255,0.75)');
-        grad.addColorStop(1, 'rgba(67,140,255,0.0)');
-        ctx.strokeStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.quadraticCurveTo(qx, qy, bx, by);
-        ctx.stroke();
-        // Pulso percorrendo o arco.
-        const k = ((t / 2600) + off) % 1;
-        const px = (1 - k) * (1 - k) * ax + 2 * (1 - k) * k * qx + k * k * bx;
-        const py = (1 - k) * (1 - k) * ay + 2 * (1 - k) * k * qy + k * k * by;
-        ctx.fillStyle = '#E6F8FF';
-        ctx.beginPath();
-        ctx.arc(px, py, 2.4 * dpr, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    };
-
-    const loop = (t) => {
-      angle += 0.0025;
-      draw(t);
-      raf = requestAnimationFrame(loop);
-    };
-    const start = () => { if (!running && !prefersReduced()) { running = true; raf = requestAnimationFrame(loop); } };
-    const stop = () => { running = false; cancelAnimationFrame(raf); };
-
-    resize();
-    draw(0);
-    window.addEventListener('resize', () => { resize(); draw(performance.now()); });
-    const globeObserver = new IntersectionObserver(([e]) => { if (e.isIntersecting) start(); else stop(); });
-    globeObserver.observe(canvas);
   }
 
   /* 11. Formulário e cópia de telefone ---------------------------------- */
@@ -984,8 +836,8 @@
     const year = $('[data-year]');
     if (year) year.textContent = String(new Date().getFullYear());
 
-    const steps = [initNav, initReveal, initHero3D, initTilt, initHeroParallax, initMagnetic,
-      initEvolution, initProjects, initGlobe, initContactForm, initCopy];
+    const steps = [initNav, initReveal, initHero3D, initEvolution, initSolutions, initProjects,
+      initContactForm, initCopy];
     steps.forEach((fn) => {
       try { fn(); } catch (err) { /* Um módulo com falha não interrompe os demais. */ }
     });

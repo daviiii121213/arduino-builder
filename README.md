@@ -4,11 +4,13 @@ Site institucional da **DevGenius**, em português do Brasil, feito com HTML5, C
 
 Destaques:
 
-- Hero com objeto 3D metálico **renderizado em tempo real em WebGL** (anel torcido, esfera cromada e satélites), que reage ao mouse e à rolagem, com qualidade adaptativa e versão alternativa em CSS quando o WebGL não está disponível.
+- Identidade visual própria, derivada do logotipo: o ponto final azul de "DEVGENIUS." é o único elemento gráfico recorrente. Tipografia Archivo (variável, com largura ajustável) em títulos grandes e condensados, JetBrains Mono para dados técnicos, cantos retos, linhas finas e azul chapado, sem gradientes decorativos.
+- Ritmo por faixas de cor: hero escuro, "Sobre nós" em fundo claro, soluções, projetos e parceiros em fundo escuro, contato em faixa azul e rodapé com a marca em grande escala.
+- Hero tipográfico, alinhado à esquerda, com objeto 3D metálico **renderizado em tempo real em WebGL** entrelaçado ao título (qualidade adaptativa, pausa fora da tela e versão em CSS sem WebGL).
+- Cada seção tem uma composição diferente: história em colunas com valores em lista, soluções em lista com pré-visualização fixa que acompanha a rolagem, portfólio editorial com projeto em destaque e conceitos desencontrados, parceiros em linha com filetes.
 - Seções: Início, Sobre nós, Soluções, Projetos, Parceiros e Contato.
-- Navegação fixa com indicador da seção ativa, ocultação inteligente ao rolar e menu móvel animado (com foco preso, tecla Esc e travamento da rolagem).
-- Visuais originais: mockups vetoriais das soluções e dos projetos, camadas 3D em CSS mostrando a evolução de uma ideia e um globo de conexões em canvas.
-- Portfólio com filtros, cartões com inclinação 3D e apresentação expandida de cada projeto.
+- Navegação fixa com indicador da seção ativa, ocultação ao rolar e menu móvel (foco preso, tecla Esc e travamento da rolagem).
+- Portfólio com filtros e apresentação expandida de cada projeto.
 - Formulário com validação que abre o WhatsApp com a mensagem pronta.
 - Respeita `prefers-reduced-motion`, funciona pelo teclado, tem foco visível e não gera rolagem horizontal entre 360 px e telas largas.
 
