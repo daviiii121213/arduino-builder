@@ -401,19 +401,12 @@
           vec3 tint = vec3(0.78, 0.86, 1.0);
           c = refl * tint * mix(0.75, 1.25, fre) + spec * 1.6 + rim * vec3(0.0, 0.7, 1.0) * 0.6;
         } else if (h.y < 2.5) {
-          // Normal no espaço do objeto: o padrão gira com o anel.
-          vec3 nq = tf(n);
-          float lon = atan(nq.z, nq.x);
-          float rr = sqrt(max(1.0 - nq.y * nq.y, 0.0));
-          // Gomos alternados (6) e linhas finas: meridianos, equador e trópicos.
-          float panel = 0.5 + 0.5 * sign(sin(lon * 3.0));
-          float merid = 1.0 - smoothstep(0.015, 0.05, abs(sin(lon * 3.0)) * rr);
-          float equat = 1.0 - smoothstep(0.012, 0.035, abs(nq.y));
-          float trop = 1.0 - smoothstep(0.01, 0.03, abs(abs(nq.y) - 0.62));
-          float lines = max(max(merid, equat), trop * 0.7);
-          vec3 tint = mix(vec3(0.14, 0.36, 0.95), vec3(0.3, 0.6, 1.0), panel);
-          c = refl * tint * 1.1 + vec3(0.02, 0.06, 0.18) + spec * 1.2 + fre * vec3(0.0, 0.75, 1.0) * 0.9;
-          c = mix(c, vec3(0.55, 0.9, 1.0), lines * 0.75);
+          // Só reflexo, calculado no espaço do objeto: os brilhos deslizam
+          // pela superfície acompanhando a rotação do anel.
+          vec3 rq = tf(r);
+          vec3 tint = vec3(0.22, 0.5, 1.0);
+          float specQ = pow(max(dot(rq, lightDir), 0.0), 60.0);
+          c = env(rq) * tint * 1.1 + vec3(0.02, 0.06, 0.18) + specQ * 1.2 + fre * vec3(0.0, 0.75, 1.0) * 0.9;
         } else {
           c = refl * vec3(0.5, 0.85, 1.0) + vec3(0.0, 0.35, 0.6) + spec;
         }
