@@ -49,7 +49,7 @@ Os projetos marcados como **Conceito** são estudos de demonstração. Eles não
 
 ### Logotipos dos parceiros
 
-Os logotipos oficiais fornecidos ficam em `assets/logos/` (`exact-ti.svg`, `oncotime.svg` e `malha-acao.png`). O da Malha Ação foi recortado de uma imagem pequena (102 × 50 px), removendo o fundo; para mais nitidez, substitua `malha-acao.png` por um arquivo oficial em alta resolução ou SVG com o mesmo nome.
+Os logotipos oficiais fornecidos ficam em `assets/logos/` (`exact-ti.svg`, `oncotime.svg` e `malha-acao.png`). O da Malha Ação foi recortado a partir da arte oficial em alta resolução, com o fundo preto removido (PNG com transparência).
 
 ### Formulário de contato (WhatsApp)
 
