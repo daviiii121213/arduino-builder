@@ -65,6 +65,7 @@
         <feFuncB type="table" tableValues=".03 .04 .02 .04 .55 1"/>
       </feComponentTransfer>
     </filter>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4.5H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 8v5m0 3.5v.5M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
 
@@ -497,7 +498,13 @@
       <p class="footer__wordmark" aria-hidden="true">DEVGENIUS<span>.</span></p>
       <div class="footer__bottom">
         <span>© <span data-year>2026</span> DevGenius. Todos os direitos reservados.</span>
-        <a href="#inicio" class="footer__totop">Voltar ao topo <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+        <div class="footer__actions">
+          <button class="footer__replay" type="button" data-replay-loader>
+            <svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg>
+            Ver abertura
+          </button>
+          <a href="#inicio" class="footer__totop">Voltar ao topo <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+        </div>
       </div>
     </div>
   </footer>

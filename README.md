@@ -59,7 +59,7 @@ Os temas são definidos no início do `style.css`, pelo atributo `data-theme` da
 
 ### Tela de carregamento
 
-A duração fica em `LOADER_MS` no `script.js` (4000 ms).
+A duração fica em `LOADER_MS` no `script.js` (4000 ms). O botão "Ver abertura", no rodapé, mostra a tela de novo e volta ao hero.
 
 ### Logotipos dos parceiros
 

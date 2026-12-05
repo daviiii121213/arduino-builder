@@ -126,6 +126,7 @@ h1, h2, h3, h4 { font-weight: 700; letter-spacing: -.02em; line-height: 1; }
 
 ::selection { background: var(--blue); color: var(--on-accent); }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.hero__title:focus { outline: none; }
 section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
 
 /* 3. Componentes -------------------------------------------------------- */
@@ -931,6 +932,24 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   font-size: 13px;
 }
 .footer__totop { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+.footer__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; }
+.footer__replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 3px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color .3s, color .3s, border-color .3s;
+}
+.footer__replay .icon { transition: transform .6s var(--ease); }
+.footer__replay:hover { background: var(--blue); border-color: var(--blue); color: var(--on-accent); }
+.footer__replay:hover .icon { transform: rotate(-200deg); }
+.footer__replay[aria-disabled="true"] { opacity: .5; pointer-events: none; }
 
 
 /* Tela de carregamento --------------------------------------------------- */
@@ -944,11 +963,13 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   background: var(--ink);
   color: var(--text);
   clip-path: inset(0);
-  transition: clip-path .9s var(--ease-io), visibility 0s .9s;
+  transition: clip-path .9s var(--ease-io), visibility 0s;
   /* Segurança: se o script falhar, a tela some sozinha. */
   animation: loaderFailsafe 0s 9s forwards;
 }
-.js .loader.is-done { clip-path: inset(0 0 100% 0); visibility: hidden; }
+.js .loader.is-done { clip-path: inset(0 0 100% 0); visibility: hidden; transition: clip-path .9s var(--ease-io), visibility 0s .9s; }
+/* Reabertura pelo rodapé: a cortina desce de cima. */
+.js .loader.is-entering { clip-path: inset(0 0 100% 0); transition: none; }
 @keyframes loaderFailsafe { to { visibility: hidden; opacity: 0; pointer-events: none; } }
 .loader__inner { display: grid; justify-items: center; gap: 22px; }
 .loader__logo { width: 112px; height: 112px; border-radius: 16px; animation: loaderLogo 1.6s var(--ease) both; }

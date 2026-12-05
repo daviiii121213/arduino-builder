@@ -894,17 +894,23 @@
   /* 13. Tela de carregamento (4 s) ------------------------------------- */
   const LOADER_MS = 4000;
 
+  let loaderBusy = false;
+
   function runLoader(done) {
     const loader = $('[data-loader]');
     if (!loader) { done(); return; }
     const bar = $('[data-loader-bar]', loader);
     const count = $('[data-loader-count]', loader);
+    loaderBusy = true;
     document.body.classList.add('is-locked');
+    if (bar) bar.style.setProperty('--p', '0');
+    if (count) count.textContent = '0';
     const start = performance.now();
     let finished = false;
     const finish = () => {
       if (finished) return;
       finished = true;
+      loaderBusy = false;
       if (bar) bar.style.setProperty('--p', '1');
       if (count) count.textContent = '100';
       loader.classList.add('is-done');
@@ -925,12 +931,54 @@
     setTimeout(finish, LOADER_MS + 400);
   }
 
+  // Botão do rodapé: mostra a abertura de novo e volta ao hero.
+  function replayLoader() {
+    const loader = $('[data-loader]');
+    const btn = $('[data-replay-loader]');
+    if (!loader || loaderBusy) return;
+    const root = document.documentElement;
+    if (btn) btn.setAttribute('aria-disabled', 'true');
+
+    // Reinicia a trava de segurança do CSS (animação que esconde a tela).
+    loader.style.animation = 'none';
+    void loader.offsetWidth;
+    loader.style.animation = '';
+
+    // Cortina desce de cima e cobre a página.
+    loader.classList.add('is-entering');
+    loader.classList.remove('is-done');
+    loader.removeAttribute('aria-hidden');
+    void loader.offsetWidth;
+    loader.classList.remove('is-entering');
+
+    // Com a página coberta, volta ao topo e prepara a entrada do hero.
+    setTimeout(() => {
+      root.classList.remove('is-ready');
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }, prefersReduced() ? 0 : 900);
+
+    runLoader(() => {
+      requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('is-ready')));
+      if (btn) btn.removeAttribute('aria-disabled');
+      const title = $('.hero__title');
+      if (title) {
+        title.setAttribute('tabindex', '-1');
+        title.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  function initReplay() {
+    const btn = $('[data-replay-loader]');
+    if (btn) btn.addEventListener('click', replayLoader);
+  }
+
   function init() {
     document.documentElement.classList.add('js');
     const year = $('[data-year]');
     if (year) year.textContent = String(new Date().getFullYear());
 
-    const steps = [initTheme, initNav, initReveal, initHero3D, initEvolution, initSolutions, initProjects,
+    const steps = [initTheme, initReplay, initNav, initReveal, initHero3D, initEvolution, initSolutions, initProjects,
       initContactForm, initCopy];
     steps.forEach((fn) => {
       try { fn(); } catch (err) { /* Um módulo com falha não interrompe os demais. */ }
