@@ -303,8 +303,22 @@
     uniform vec2 uMouse;
     uniform float uScroll;
     uniform float uSteps;
+    uniform float uHue;
 
     mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+
+    // Temas verdes: mantém o brilho e a intensidade da cor de cada ponto,
+    // mas troca a direção da cor (azul/ciano) pelo verde da marca.
+    // Partes prateadas, quase sem cor, continuam neutras.
+    vec3 toGreen(vec3 c) {
+      const vec3 w = vec3(0.299, 0.587, 0.114);
+      const vec3 g = vec3(0.66, 0.98, 0.04);
+      float l = dot(c, w);
+      float m = length(c - l);
+      vec3 dir = normalize(g - dot(g, w));
+      m *= smoothstep(0.08, 0.3, m);
+      return l + dir * m * 1.2;
+    }
 
     float sdRing(vec3 p) {
       float a = atan(p.z, p.x);
@@ -420,6 +434,7 @@
       vec3 glowCol = mix(vec3(0.26, 0.55, 1.0), vec3(0.0, 0.78, 1.0), 0.5 + 0.5 * uv.y);
       col.rgb += glowCol * glow * (1.0 - col.a);
       col.a = max(col.a, glow * 0.9);
+      if (uHue > 0.5) col.rgb = clamp(toGreen(col.rgb), 0.0, 1.0);
       gl_FragColor = vec4(col.rgb, col.a);
     }
   `;
@@ -463,7 +478,8 @@
       time: gl.getUniformLocation(prog, 'uTime'),
       mouse: gl.getUniformLocation(prog, 'uMouse'),
       scroll: gl.getUniformLocation(prog, 'uScroll'),
-      steps: gl.getUniformLocation(prog, 'uSteps')
+      steps: gl.getUniformLocation(prog, 'uSteps'),
+      hue: gl.getUniformLocation(prog, 'uHue')
     };
 
     const isSmall = window.innerWidth < 700;
@@ -499,6 +515,7 @@
       gl.uniform2f(u.mouse, mouse.x, mouse.y);
       gl.uniform1f(u.scroll, scroll);
       gl.uniform1f(u.steps, steps);
+      gl.uniform1f(u.hue, currentTheme().startsWith('green') ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
@@ -540,6 +557,7 @@
       if (!running && inView) requestAnimationFrame(draw);
     }, { passive: true });
     window.addEventListener('resize', () => requestAnimationFrame(draw));
+    document.addEventListener('devgenius:theme', () => requestAnimationFrame(draw));
 
     const heroObserver = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
@@ -835,19 +853,93 @@
   }
 
   /* 12. Inicialização ----------------------------------------------------- */
+  /* 12. Cores do site (temas) ------------------------------------------- */
+  const THEMES = ['blue-light', 'blue-dark', 'green-dark', 'green-light'];
+  const THEME_COLOR = { 'blue-light': '#FFFFFF', 'blue-dark': '#07090E', 'green-dark': '#07090E', 'green-light': '#FFFFFF' };
+
+  function currentTheme() {
+    const t = document.documentElement.getAttribute('data-theme');
+    return THEMES.includes(t) ? t : 'blue-dark';
+  }
+
+  function applyTheme(theme, animate) {
+    const root = document.documentElement;
+    if (animate && !prefersReduced()) {
+      root.classList.add('is-theming');
+      clearTimeout(applyTheme.timer);
+      applyTheme.timer = setTimeout(() => root.classList.remove('is-theming'), 600);
+    }
+    root.setAttribute('data-theme', theme);
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', THEME_COLOR[theme]);
+    $$('.theme-opt').forEach((opt) => {
+      const input = $('input', opt);
+      input.checked = input.value === theme;
+      opt.classList.toggle('is-checked', input.checked);
+    });
+    document.dispatchEvent(new CustomEvent('devgenius:theme', { detail: theme }));
+  }
+
+  function initTheme() {
+    applyTheme(currentTheme(), false);
+    $$('[data-themes] input[name="tema"]').forEach((input) => {
+      input.addEventListener('change', () => {
+        if (!input.checked || !THEMES.includes(input.value)) return;
+        applyTheme(input.value, true);
+        try { localStorage.setItem('devgenius-tema', input.value); } catch (e) { /* armazenamento indisponível */ }
+      });
+    });
+  }
+
+  /* 13. Tela de carregamento (4 s) ------------------------------------- */
+  const LOADER_MS = 4000;
+
+  function runLoader(done) {
+    const loader = $('[data-loader]');
+    if (!loader) { done(); return; }
+    const bar = $('[data-loader-bar]', loader);
+    const count = $('[data-loader-count]', loader);
+    document.body.classList.add('is-locked');
+    const start = performance.now();
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (bar) bar.style.setProperty('--p', '1');
+      if (count) count.textContent = '100';
+      loader.classList.add('is-done');
+      loader.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('is-locked');
+      done();
+    };
+    const tick = (now) => {
+      const t = clamp((now - start) / LOADER_MS, 0, 1);
+      // Acelera no início e desacelera no fim (curva suave).
+      const eased = t * t * (3 - 2 * t);
+      if (bar) bar.style.setProperty('--p', eased.toFixed(4));
+      if (count) count.textContent = String(Math.round(eased * 100));
+      if (t < 1) requestAnimationFrame(tick); else finish();
+    };
+    requestAnimationFrame(tick);
+    // Garante o fim mesmo com a aba em segundo plano (rAF pausado).
+    setTimeout(finish, LOADER_MS + 400);
+  }
+
   function init() {
     document.documentElement.classList.add('js');
     const year = $('[data-year]');
     if (year) year.textContent = String(new Date().getFullYear());
 
-    const steps = [initNav, initReveal, initHero3D, initEvolution, initSolutions, initProjects,
+    const steps = [initTheme, initNav, initReveal, initHero3D, initEvolution, initSolutions, initProjects,
       initContactForm, initCopy];
     steps.forEach((fn) => {
       try { fn(); } catch (err) { /* Um módulo com falha não interrompe os demais. */ }
     });
 
-    // Entrada cinematográfica do hero.
-    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('is-ready')));
+    // Entrada do hero só depois da tela de carregamento.
+    runLoader(() => {
+      requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('is-ready')));
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

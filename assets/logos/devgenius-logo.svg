@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150" role="img" aria-label="DevGenius">
+  <rect width="150" height="150" fill="#000000"/>
+  <g transform="translate(34 35)" fill="#A9FA0B">
+    <path d="M26 0H82V26L54 54V26H0Z"/>
+    <path d="M56 80H0V54L28 26V54H82Z"/>
+  </g>
+</svg>

@@ -8,6 +8,8 @@ Destaques:
 - Ritmo por faixas de cor: hero escuro, "Sobre nós" em fundo claro, soluções, projetos e parceiros em fundo escuro, contato em faixa azul e rodapé com a marca em grande escala.
 - Hero tipográfico, alinhado à esquerda, com objeto 3D metálico **renderizado em tempo real em WebGL** entrelaçado ao título (qualidade adaptativa, pausa fora da tela e versão em CSS sem WebGL).
 - Cada seção tem uma composição diferente: história em colunas com valores em lista, soluções em lista com pré-visualização fixa que acompanha a rolagem, portfólio editorial com projeto em destaque e conceitos desencontrados, parceiros em linha com filetes.
+- Tela de carregamento de 4 segundos com a logo, barra de progresso e porcentagem, antes da entrada do hero.
+- Quatro combinações de cores, escolhidas no rodapé e lembradas pelo navegador: **Azul e branco**, **Azul e preto** (padrão), **Preto e verde** e **Branco e verde**. O fundo muda entre claro e escuro, e a cor de destaque (botões, marcadores, faixa de contato, objeto 3D e ilustrações) muda entre azul e verde. A logo não muda com o tema.
 - Seções: Início, Sobre nós, Soluções, Projetos, Parceiros e Contato.
 - Navegação fixa com indicador da seção ativa, ocultação ao rolar e menu móvel (foco preso, tecla Esc e travamento da rolagem).
 - Portfólio com filtros e apresentação expandida de cada projeto.
@@ -46,6 +48,18 @@ tools/generate-images.py   Gerador das ilustrações SVG (python3 tools/generate
 Edite a lista `PROJECTS` no início do `script.js`. Cada projeto tem título, categoria (`sites`, `sistemas` ou `especiais`), status (`real` ou `conceito`), imagem, textos, tecnologias e `url`. O botão "Visitar projeto publicado" só aparece quando `url` é preenchida.
 
 Os projetos marcados como **Conceito** são estudos de demonstração. Eles não representam trabalhos entregues a clientes, e o site informa isso ao visitante. Ao publicar trabalhos reais, substitua-os ou mude o status para `real`.
+
+### Logo da DevGenius
+
+A logo fica em `assets/logos/devgenius-logo.svg` (com o quadrado preto, usada na navegação, na tela de carregamento e no favicon) e `assets/logos/devgenius-mark.svg` (só o símbolo verde, fundo transparente).
+
+### Cores do site (temas)
+
+Os temas são definidos no início do `style.css`, pelo atributo `data-theme` da tag `<html>` (`blue-dark`, `blue-light`, `green-dark`, `green-light`). A escolha do visitante fica salva no `localStorage` (`devgenius-tema`). Nos temas claros, o destaque usado como texto recebe um tom mais escuro da mesma cor para manter a leitura.
+
+### Tela de carregamento
+
+A duração fica em `LOADER_MS` no `script.js` (4000 ms).
 
 ### Logotipos dos parceiros
 

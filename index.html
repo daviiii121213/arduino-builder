@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="blue-dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
   <title>DevGenius | Desenvolvimento web, sistemas e inovação</title>
   <meta name="description" content="A DevGenius transforma ideias em possibilidades extraordinárias: sites institucionais, landing pages, sistemas web, identidade digital e automação com tecnologia, criatividade e inovação.">
   <meta name="theme-color" content="#07090E">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
 
   <!-- Open Graph / redes sociais -->
   <meta property="og:type" content="website">
@@ -28,9 +28,24 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="style.css">
-  <script>document.documentElement.classList.add('js');</script>
+  <script>
+    document.documentElement.classList.add('js');
+    try {
+      var tema = localStorage.getItem('devgenius-tema');
+      if (/^(blue|green)-(dark|light)$/.test(tema)) document.documentElement.setAttribute('data-theme', tema);
+    } catch (e) {}
+  </script>
 </head>
 <body>
+  <div class="loader" data-loader role="status" aria-live="polite" aria-label="Carregando o site da DevGenius">
+    <div class="loader__inner">
+      <img class="loader__logo" src="assets/logos/devgenius-logo.svg" width="112" height="112" alt="DevGenius">
+      <p class="loader__name" aria-hidden="true">DEVGENIUS</p>
+      <div class="loader__bar" aria-hidden="true"><span data-loader-bar></span></div>
+      <p class="loader__count"><span data-loader-count>0</span>%</p>
+    </div>
+  </div>
+
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 
   <!-- Ícones (SVG sprite inline) -->
@@ -41,13 +56,22 @@
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 15V5.5A1.5 1.5 0 0 1 6.5 4H15" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 20l1.4-4.2A8 8 0 1 1 8.4 19L4 20Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 10.5h6M9 13.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <!-- Temas verdes: ilustrações em duotom com o verde da marca -->
+    <filter id="f-green" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values=".3 .59 .11 0 0  .3 .59 .11 0 0  .3 .59 .11 0 0  0 0 0 1 0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues=".02 .06 .42 .66 .9 1"/>
+        <feFuncG type="table" tableValues=".03 .1 .62 .98 1 1"/>
+        <feFuncB type="table" tableValues=".03 .04 .02 .04 .55 1"/>
+      </feComponentTransfer>
+    </filter>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 8v5m0 3.5v.5M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
 
   <!-- ============================== NAVEGAÇÃO ============================== -->
   <header class="nav" data-nav>
     <div class="nav__inner">
-      <a class="logo" href="#inicio" aria-label="DevGenius, voltar ao início">DEVGENIUS<span class="logo__dot" aria-hidden="true"></span></a>
+      <a class="logo" href="#inicio" aria-label="DevGenius, voltar ao início"><img class="logo__mark" src="assets/logos/devgenius-logo.svg" width="34" height="34" alt=""><span class="logo__text">DEVGENIUS</span></a>
 
       <nav class="nav__menu" aria-label="Navegação principal">
         <ul class="nav__list">
@@ -445,6 +469,31 @@
           <span>34 99500781</span>
         </div>
       </div>
+      <fieldset class="themes" data-themes>
+        <legend class="themes__title">Cores do site</legend>
+        <div class="themes__list">
+          <label class="theme-opt">
+            <input type="radio" name="tema" value="blue-light">
+            <span class="theme-opt__swatch" style="--sw-bg:#FFFFFF;--sw-ac:#438CFF" aria-hidden="true"></span>
+            <span class="theme-opt__name">Azul e branco</span>
+          </label>
+          <label class="theme-opt">
+            <input type="radio" name="tema" value="blue-dark" checked>
+            <span class="theme-opt__swatch" style="--sw-bg:#07090E;--sw-ac:#438CFF" aria-hidden="true"></span>
+            <span class="theme-opt__name">Azul e preto</span>
+          </label>
+          <label class="theme-opt">
+            <input type="radio" name="tema" value="green-dark">
+            <span class="theme-opt__swatch" style="--sw-bg:#07090E;--sw-ac:#A9FA0B" aria-hidden="true"></span>
+            <span class="theme-opt__name">Preto e verde</span>
+          </label>
+          <label class="theme-opt">
+            <input type="radio" name="tema" value="green-light">
+            <span class="theme-opt__swatch" style="--sw-bg:#FFFFFF;--sw-ac:#A9FA0B" aria-hidden="true"></span>
+            <span class="theme-opt__name">Branco e verde</span>
+          </label>
+        </div>
+      </fieldset>
       <p class="footer__wordmark" aria-hidden="true">DEVGENIUS<span>.</span></p>
       <div class="footer__bottom">
         <span>© <span data-year>2026</span> DevGenius. Todos os direitos reservados.</span>
