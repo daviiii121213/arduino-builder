@@ -4,17 +4,18 @@ Site institucional da **DevGenius**, em português do Brasil, feito com HTML5, C
 
 Destaques:
 
-- Identidade visual própria, derivada do logotipo: o ponto final azul de "DEVGENIUS." é o único elemento gráfico recorrente. Tipografia Archivo (variável, com largura ajustável) em títulos grandes e condensados, JetBrains Mono para dados técnicos, cantos retos, linhas finas e azul chapado, sem gradientes decorativos.
-- Ritmo por faixas de cor: hero escuro, "Sobre nós" em fundo claro, soluções, projetos e parceiros em fundo escuro, contato em faixa azul e rodapé com a marca em grande escala.
+- Identidade visual própria, derivada do logotipo: o ponto final quadrado de "DEVGENIUS." é o único elemento gráfico recorrente. Tipografia Archivo (variável, com largura ajustável) em títulos grandes e condensados, JetBrains Mono para dados técnicos, cantos retos e linhas finas. O verde da marca aparece em botões, marcadores e detalhes, nunca em faixas inteiras.
+- Ritmo por faixas: hero e rodapé no tom mais profundo (`#020B09`), "Sobre" em fundo claro, serviços e parceiros no fundo da marca (`#001B16`), landing pages e contato em painéis um pouco mais claros, projetos no tom profundo.
 - Hero tipográfico, alinhado à esquerda, com objeto 3D metálico **renderizado em tempo real em WebGL** entrelaçado ao título (qualidade adaptativa, pausa fora da tela e versão em CSS sem WebGL).
-- Cada seção tem uma composição diferente: história em colunas com valores em lista, soluções em lista com pré-visualização fixa que acompanha a rolagem, portfólio editorial com projeto em destaque e conceitos desencontrados, parceiros em linha com filetes.
+- Cada seção tem uma composição diferente: "Sobre" em colunas com princípios em lista; quatro serviços numerados, com o que cada um inclui e pré-visualização fixa que acompanha a rolagem; "Landing pages" mostra a anatomia de uma página real de exemplo, com marcadores numerados ligados à explicação de cada bloco; portfólio editorial com projeto em destaque e estudos em pares desencontrados (7 + 5 colunas), cada um com objetivo e tecnologias; parceiros em linha com filetes.
 - Tela de carregamento de 4 segundos com a logo, barra de progresso e porcentagem, antes da entrada do hero.
-- Quatro combinações de cores, escolhidas nos círculos ao lado da logo, no menu, e lembradas pelo navegador: **Azul e branco**, **Azul e preto** (padrão), **Preto e verde** (fundo verde-petróleo `#031817`) e **Branco e verde**. O fundo muda entre claro e escuro, e a cor de destaque (botões, marcadores, faixa de contato, objeto 3D e ilustrações) muda entre azul e verde. A logo não muda com o tema.
+- Quatro combinações de cores, escolhidas nos círculos ao lado da logo, no menu, e lembradas pelo navegador: **Preto e verde** (padrão, paleta da marca: `#A6FF00` sobre `#001B16` e `#020B09`), **Azul e branco**, **Azul e preto** e **Branco e verde**. O fundo muda entre claro e escuro, e a cor de destaque (botões, marcadores, objeto 3D e ilustrações) muda entre azul e verde. A logo não muda com o tema.
 - Interações 3D ligadas ao conteúdo:
   - o objeto do hero pode ser girado arrastando (mouse ou dedo, com inércia) ou pelas setas do teclado;
-  - em "Sobre nós", as etapas Ideia, Design, Código e Experiência são clicáveis e destacam a camada correspondente, com uma frase sobre cada etapa;
+  - em "Sobre", as etapas Ideia, Design, Código e Experiência são clicáveis e destacam a camada correspondente, com uma frase sobre cada etapa;
   - no portfólio, o notebook do projeto em destaque abre sozinho quando aparece na tela e fecha quando sai dela (o botão "Ver abertura" também o fecha de novo): a tampa gira pela dobradiça até cerca de 105°, a câmera desce até a vista de frente e a tela acende com luz azul `#4285FF` (verde nos temas verdes). Feito só com CSS 3D; com "reduzir movimento" ativado, ele já aparece aberto. As durações ficam em `NB_MS` e `NB_CLOSE_MS` no `script.js`.
-- Seções: Início, Sobre nós, Soluções, Projetos, Parceiros e Contato.
+- Seções: Início, Sobre, Serviços, Landing pages, Projetos, Parceiros e Contato. O menu principal mostra Início, Sobre, Serviços, Projetos e Contato; o rodapé lista todas.
+- SEO: título e descrição revisados, Open Graph com imagem atualizada e dados estruturados (`ProfessionalService`) com telefone e Instagram.
 - Navegação fixa com indicador da seção ativa, ocultação ao rolar e menu móvel (foco preso, tecla Esc e travamento da rolagem).
 - Portfólio com filtros e apresentação expandida de cada projeto.
 - Formulário com validação que abre o WhatsApp com a mensagem pronta.
@@ -36,7 +37,7 @@ Depois acesse `http://localhost:8000`.
 index.html                 Página única com todas as seções
 style.css                  Estilos (tokens, layout, animações, responsividade)
 script.js                  Interações, WebGL, portfólio, formulário
-assets/images/solucoes/    Ilustrações das 5 soluções (SVG originais)
+assets/images/solucoes/    Ilustrações dos serviços (SVG originais)
 assets/images/projetos/    Telas dos projetos exibidas em molduras de notebook (SVG originais)
 assets/images/og-devgenius.png  Imagem de compartilhamento (Open Graph)
 assets/icons/              Favicon e ícone para iOS

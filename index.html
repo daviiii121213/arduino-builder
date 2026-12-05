@@ -1,25 +1,39 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="blue-dark">
+<html lang="pt-BR" data-theme="green-dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="claude:viewport-fit-sides" content="cover">
-  <title>DevGenius | Desenvolvimento web, sistemas e inovação</title>
-  <meta name="description" content="A DevGenius transforma ideias em possibilidades extraordinárias: sites institucionais, landing pages, sistemas web, identidade digital e automação com tecnologia, criatividade e inovação.">
-  <meta name="theme-color" content="#07090E">
+  <title>DevGenius | Sites, landing pages, plataformas e automações</title>
+  <meta name="description" content="A DevGenius desenvolve sites, landing pages, plataformas digitais e automações sob medida, com design próprio, código leve e atendimento direto pelo WhatsApp.">
+  <meta name="theme-color" content="#001B16">
   <meta name="color-scheme" content="dark light">
 
   <!-- Open Graph / redes sociais -->
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:site_name" content="DevGenius">
-  <meta property="og:title" content="DevGenius | Transformamos ideias em possibilidades extraordinárias">
-  <meta property="og:description" content="Tecnologia, criatividade e inovação para desenvolver soluções que conectam o presente ao futuro.">
+  <meta property="og:title" content="DevGenius | Tecnologia que transforma ideias em soluções reais">
+  <meta property="og:description" content="Sites, landing pages, plataformas digitais e automações desenvolvidos sob medida.">
   <meta property="og:image" content="assets/images/og-devgenius.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="DevGenius: anel metálico em 3D ao lado do título Transformamos ideias em possibilidades extraordinárias">
+  <meta property="og:image:alt" content="DevGenius: anel metálico em 3D ao lado do título Tecnologia que transforma ideias em soluções reais">
   <meta name="twitter:card" content="summary_large_image">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ProfessionalService",
+    "name": "DevGenius",
+    "description": "Desenvolvimento de sites, landing pages, plataformas digitais e automações.",
+    "telephone": "+55 34 99500781",
+    "logo": "assets/logos/devgenius-logo.svg",
+    "sameAs": ["https://www.instagram.com/devgenius_tech/"],
+    "areaServed": "BR",
+    "knowsAbout": ["Desenvolvimento de sites", "Landing pages", "Plataformas digitais", "Automação"]
+  }
+  </script>
 
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -76,24 +90,24 @@
 
       <fieldset class="themes" data-themes>
         <legend class="sr-only">Cores do site</legend>
+        <label class="theme-opt" title="Preto e verde">
+          <input type="radio" name="tema" value="green-dark" checked>
+          <span class="theme-opt__swatch" style="--sw-bg:#001B16;--sw-ac:#A6FF00" aria-hidden="true"></span>
+          <span class="sr-only">Preto e verde</span>
+        </label>
         <label class="theme-opt" title="Azul e branco">
           <input type="radio" name="tema" value="blue-light">
           <span class="theme-opt__swatch" style="--sw-bg:#FFFFFF;--sw-ac:#438CFF" aria-hidden="true"></span>
           <span class="sr-only">Azul e branco</span>
         </label>
         <label class="theme-opt" title="Azul e preto">
-          <input type="radio" name="tema" value="blue-dark" checked>
+          <input type="radio" name="tema" value="blue-dark">
           <span class="theme-opt__swatch" style="--sw-bg:#07090E;--sw-ac:#438CFF" aria-hidden="true"></span>
           <span class="sr-only">Azul e preto</span>
         </label>
-        <label class="theme-opt" title="Preto e verde">
-          <input type="radio" name="tema" value="green-dark">
-          <span class="theme-opt__swatch" style="--sw-bg:#031817;--sw-ac:#A9FA0B" aria-hidden="true"></span>
-          <span class="sr-only">Preto e verde</span>
-        </label>
         <label class="theme-opt" title="Branco e verde">
           <input type="radio" name="tema" value="green-light">
-          <span class="theme-opt__swatch" style="--sw-bg:#FFFFFF;--sw-ac:#A9FA0B" aria-hidden="true"></span>
+          <span class="theme-opt__swatch" style="--sw-bg:#FFFFFF;--sw-ac:#A6FF00" aria-hidden="true"></span>
           <span class="sr-only">Branco e verde</span>
         </label>
       </fieldset>
@@ -101,16 +115,15 @@
       <nav class="nav__menu" aria-label="Navegação principal">
         <ul class="nav__list">
           <li><a class="nav__link" href="#inicio">Início</a></li>
-          <li><a class="nav__link" href="#sobre">Sobre nós</a></li>
-          <li><a class="nav__link" href="#solucoes">Soluções</a></li>
+          <li><a class="nav__link" href="#sobre">Sobre</a></li>
+          <li><a class="nav__link" href="#servicos">Serviços</a></li>
           <li><a class="nav__link" href="#projetos">Projetos</a></li>
-          <li><a class="nav__link" href="#parceiros">Parceiros</a></li>
           <li><a class="nav__link" href="#contato">Contato</a></li>
         </ul>
         <span class="nav__indicator" aria-hidden="true"></span>
       </nav>
 
-      <a class="nav__cta" href="#contato">Fale com a gente</a>
+      <a class="nav__cta" href="#contato">Fale com a DevGenius</a>
 
       <button class="burger" type="button" aria-expanded="false" aria-controls="menu-mobile" aria-label="Abrir menu">
         <span></span><span></span>
@@ -122,10 +135,9 @@
     <nav class="mobile-menu__nav" aria-label="Menu móvel">
       <ul>
         <li><a href="#inicio">Início</a></li>
-        <li><a href="#sobre">Sobre nós</a></li>
-        <li><a href="#solucoes">Soluções</a></li>
+        <li><a href="#sobre">Sobre</a></li>
+        <li><a href="#servicos">Serviços</a></li>
         <li><a href="#projetos">Projetos</a></li>
-        <li><a href="#parceiros">Parceiros</a></li>
         <li><a href="#contato">Contato</a></li>
       </ul>
       <div class="mobile-menu__footer">
@@ -148,22 +160,22 @@
         </div>
 
         <h1 class="hero__title" id="hero-title">
-          <span class="line"><span data-intro="2">Transformamos</span></span>
-          <span class="line"><span data-intro="2">ideias em</span></span>
-          <span class="line"><span data-intro="3">possibilidades</span></span>
-          <span class="line"><span class="hero__accent" data-intro="4">extraordinárias.</span></span>
+          <span class="line"><span data-intro="2">Tecnologia que</span></span>
+          <span class="line"><span data-intro="2">transforma ideias</span></span>
+          <span class="line"><span data-intro="3">em soluções</span></span>
+          <span class="line"><span class="hero__accent" data-intro="4">reais.</span></span>
         </h1>
       </div>
 
       <div class="hero__foot container" data-intro="5">
-        <p class="hero__subtitle">Tecnologia, criatividade e inovação para desenvolver soluções que conectam o presente ao futuro.</p>
+        <p class="hero__subtitle">Desenvolvemos experiências digitais, plataformas e soluções inteligentes para transformar projetos em realidade.</p>
         <div class="hero__actions">
-          <a class="btn btn--primary" href="#sobre">
-            <span>Conheça a DevGenius</span>
+          <a class="btn btn--primary" href="#projetos">
+            <span>Conheça nossos projetos</span>
             <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
           </a>
-          <a class="link-arrow" href="#projetos">
-            <span>Explore nossos projetos</span>
+          <a class="link-arrow" href="#contato">
+            <span>Fale com a DevGenius</span>
             <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
           </a>
         </div>
@@ -173,8 +185,8 @@
     <!-- ================================ SOBRE ================================ -->
     <section class="section about" id="sobre" aria-labelledby="about-title">
       <div class="container">
-        <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Nossa História</p>
-        <h2 class="about__headline" id="about-title" data-split>A tecnologia não precisa apenas acompanhar o futuro. Ela pode construí-lo.</h2>
+        <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Sobre</p>
+        <h2 class="about__headline" id="about-title" data-split>Design e código feitos lado a lado, do primeiro rascunho ao site no ar.</h2>
 
         <div class="about__grid">
           <!-- Visual original: a evolução de uma ideia em tecnologia (camadas 3D) -->
@@ -239,108 +251,135 @@
           </figure>
 
           <div class="about__story">
-            <p class="about__lead" data-reveal>A DevGenius nasceu de uma ideia simples: transformar criatividade e conhecimento em soluções digitais capazes de fazer a diferença.</p>
+            <p class="about__lead" data-reveal>A DevGenius cria sites, plataformas e automações para pessoas e empresas que querem uma presença digital feita sob medida.</p>
             <div class="about__columns" data-reveal>
-              <p>O que começou com o interesse pelo universo da tecnologia evoluiu para uma iniciativa dedicada à criação de sites, plataformas digitais e experiências modernas para pessoas e empresas.</p>
-              <p>Acreditamos que um site não deve ser apenas uma página na internet. Ele deve representar uma marca, transmitir confiança, conectar pessoas e abrir novas oportunidades. Por isso, unimos desenvolvimento, design e inovação para criar experiências digitais que combinam beleza, funcionalidade e tecnologia.</p>
-              <p>Nossa atuação vai além da criação de páginas. Exploramos novas possibilidades, desenvolvemos projetos, experimentamos tecnologias e buscamos constantemente maneiras melhores de transformar ideias em realidade.</p>
-              <p>Na DevGenius, cada projeto representa uma nova oportunidade de criar algo extraordinário.</p>
+              <p>Começou com a curiosidade por tecnologia e virou trabalho. Hoje desenhamos as telas, escrevemos o código e colocamos o projeto no ar, sem partir de templates prontos.</p>
+              <p>Antes de abrir o editor, entendemos o que o projeto precisa resolver e para quem. A partir daí, cada decisão de layout, texto e tecnologia é tomada em função disso.</p>
+              <p>Também gostamos de experimentar. Eletrônica, automação e 3D no navegador fazem parte do que estudamos e aplicamos, como você pode ver neste próprio site.</p>
             </div>
 
             <dl class="values" data-reveal>
               <div class="values__item">
-                <dt>Beleza</dt>
-                <dd>Uma presença que representa a marca e transmite confiança.</dd>
+                <dt>Clareza</dt>
+                <dd>Texto direto e navegação que não faz ninguém procurar o que precisa.</dd>
               </div>
               <div class="values__item">
-                <dt>Funcionalidade</dt>
-                <dd>Experiências claras, que conectam pessoas.</dd>
+                <dt>Leveza</dt>
+                <dd>Páginas enxutas, que abrem rápido também no celular.</dd>
               </div>
               <div class="values__item">
-                <dt>Tecnologia</dt>
-                <dd>Código atual, preparado para novas oportunidades.</dd>
+                <dt>Cuidado</dt>
+                <dd>Acessibilidade e detalhes revisados antes de cada entrega.</dd>
               </div>
             </dl>
           </div>
         </div>
 
-        <p class="statement" data-reveal>
-          <span class="statement__brand">DevGenius.</span>
-          Transformamos ideias em possibilidades extraordinárias.
-        </p>
       </div>
     </section>
 
-    <!-- =============================== SOLUÇÕES =============================== -->
-    <section class="section solutions" id="solucoes" aria-labelledby="solutions-title">
+    <!-- =============================== SERVIÇOS =============================== -->
+    <section class="section solutions" id="servicos" aria-labelledby="solutions-title">
       <div class="container">
-        <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Nossas Soluções</p>
+        <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Serviços</p>
         <div class="solutions__head">
-          <h2 class="section-title" id="solutions-title" data-split>Soluções que impulsionam ideias.</h2>
-          <p class="section-intro" data-reveal>Cada negócio possui necessidades diferentes. Por isso, desenvolvemos soluções digitais personalizadas, combinando design, tecnologia e funcionalidade para transformar desafios em oportunidades.</p>
+          <h2 class="section-title" id="solutions-title" data-split>Quatro frentes, um mesmo cuidado.</h2>
+          <p class="section-intro" data-reveal>Do site que apresenta a empresa à automação que tira uma tarefa repetitiva do caminho. Cada projeto começa pelo problema que precisa resolver, não pela ferramenta.</p>
         </div>
 
         <div class="solutions__body">
           <ol class="service-list" data-service-list>
             <li class="service is-active" data-service="0">
               <div class="service__text">
-                <h3 class="service__name">Sites Institucionais</h3>
-                <p class="service__desc">Sites profissionais para empresas apresentarem sua marca, história, serviços e diferenciais.</p>
+                <h3 class="service__name"><span class="service__num">01</span>Desenvolvimento de Sites</h3>
+                <p class="service__desc">Criação de sites modernos, responsivos e personalizados.</p>
+                <ul class="service__includes"><li>Layout próprio, sem template</li><li>Adaptado a celular, tablet e desktop</li><li>Estrutura preparada para o Google</li></ul>
               </div>
-              <img class="service__img" src="assets/images/solucoes/sites-institucionais.svg" width="800" height="600" alt="Mockup de site institucional em um navegador, com cabeçalho, chamada principal, ilustração de prédios e blocos de serviços" loading="lazy" decoding="async">
+              <img class="service__img" src="assets/images/solucoes/sites-institucionais.svg" width="800" height="600" alt="Mockup de site institucional em um navegador, com cabeçalho, chamada principal e blocos de serviços" loading="lazy" decoding="async">
             </li>
             <li class="service" data-service="1">
               <div class="service__text">
-                <h3 class="service__name">Landing Pages</h3>
-                <p class="service__desc">Páginas estratégicas para campanhas, divulgação de produtos e captação de clientes.</p>
+                <h3 class="service__name"><span class="service__num">02</span>Landing Pages</h3>
+                <p class="service__desc">Páginas estratégicas para apresentação de produtos e serviços.</p>
+                <ul class="service__includes"><li>Um objetivo claro por página</li><li>Contato por WhatsApp ou formulário</li><li>Carregamento rápido</li></ul>
               </div>
-              <img class="service__img" src="assets/images/solucoes/landing-pages.svg" width="800" height="600" alt="Mockup de landing page com produto em destaque, botão de chamada para ação e formulário de captação em um celular" loading="lazy" decoding="async">
+              <img class="service__img" src="assets/images/solucoes/landing-pages.svg" width="800" height="600" alt="Mockup de landing page com produto em destaque, botão de chamada para ação e formulário em um celular" loading="lazy" decoding="async">
             </li>
             <li class="service" data-service="2">
               <div class="service__text">
-                <h3 class="service__name">Sistemas Web</h3>
-                <p class="service__desc">Plataformas personalizadas, painéis administrativos e ferramentas digitais.</p>
+                <h3 class="service__name"><span class="service__num">03</span>Plataformas Digitais</h3>
+                <p class="service__desc">Desenvolvimento de sistemas e experiências digitais.</p>
+                <ul class="service__includes"><li>Painéis e áreas administrativas</li><li>Cadastros, login e permissões</li><li>Integração com outros sistemas</li></ul>
               </div>
-              <img class="service__img" src="assets/images/solucoes/sistemas-web.svg" width="800" height="600" alt="Interface de sistema web com painel administrativo, indicadores, gráfico de linha e gráfico de barras" loading="lazy" decoding="async">
+              <img class="service__img" src="assets/images/solucoes/sistemas-web.svg" width="800" height="600" alt="Interface de sistema web com painel administrativo, indicadores e gráficos" loading="lazy" decoding="async">
             </li>
             <li class="service" data-service="3">
               <div class="service__text">
-                <h3 class="service__name">Identidade Digital</h3>
-                <p class="service__desc">Apresentação visual, interfaces e experiências digitais alinhadas à marca.</p>
+                <h3 class="service__name"><span class="service__num">04</span>Automações</h3>
+                <p class="service__desc">Soluções para simplificar processos e aumentar a eficiência.</p>
+                <ul class="service__includes"><li>Integração entre sistemas</li><li>Eletrônica e microcontroladores</li><li>Tarefas repetitivas que rodam sozinhas</li></ul>
               </div>
-              <img class="service__img" src="assets/images/solucoes/identidade-digital.svg" width="800" height="600" alt="Composição de identidade digital com símbolo de marca, paleta de cores, tipografia e componentes de interface" loading="lazy" decoding="async">
-            </li>
-            <li class="service" data-service="4">
-              <div class="service__text">
-                <h3 class="service__name">Automação e Tecnologia</h3>
-                <p class="service__desc">Soluções envolvendo integração de sistemas, eletrônica e automação.</p>
-              </div>
-              <img class="service__img" src="assets/images/solucoes/automacao-tecnologia.svg" width="800" height="600" alt="Placa eletrônica com microcontrolador conectada a sensor, atuador, nuvem, Wi-Fi e painel, com sinais de dados em movimento" loading="lazy" decoding="async">
+              <img class="service__img" src="assets/images/solucoes/automacao-tecnologia.svg" width="800" height="600" alt="Placa eletrônica com microcontrolador conectada a sensor, atuador, nuvem e painel" loading="lazy" decoding="async">
             </li>
           </ol>
 
-          <!-- Prévia fixa (desktop): mostra a ilustração da solução em destaque -->
+          <!-- Prévia fixa (desktop): mostra a ilustração do serviço em destaque -->
           <div class="service-preview" aria-hidden="true" data-service-preview>
             <div class="service-preview__frame">
               <img src="assets/images/solucoes/sites-institucionais.svg" width="800" height="600" alt="" class="is-active" loading="lazy" decoding="async">
               <img src="assets/images/solucoes/landing-pages.svg" width="800" height="600" alt="" loading="lazy" decoding="async">
               <img src="assets/images/solucoes/sistemas-web.svg" width="800" height="600" alt="" loading="lazy" decoding="async">
-              <img src="assets/images/solucoes/identidade-digital.svg" width="800" height="600" alt="" loading="lazy" decoding="async">
               <img src="assets/images/solucoes/automacao-tecnologia.svg" width="800" height="600" alt="" loading="lazy" decoding="async">
             </div>
-            <p class="service-preview__caption" data-service-caption>Sites Institucionais</p>
+            <p class="service-preview__caption" data-service-caption>Desenvolvimento de Sites</p>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ============================= LANDING PAGES ============================= -->
+    <section class="section lp" id="landing-pages" aria-labelledby="lp-title">
+      <div class="container">
+        <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Landing pages</p>
+        <div class="lp__head">
+          <h2 class="section-title" id="lp-title" data-split>Uma página com um único trabalho.</h2>
+          <p class="section-intro" data-reveal>Landing page é a página que recebe quem clicou em um anúncio, post ou link. Ela tem um objetivo só, e cada bloco existe para levar até ele. Veja como montamos uma.</p>
+        </div>
+
+        <div class="lp__body" data-lp>
+          <figure class="lp__browser" data-reveal>
+            <div class="lp__chrome" aria-hidden="true"><i></i><i></i><i></i><span>aura-lancamento.exemplo</span></div>
+            <div class="lp__viewport">
+              <img src="assets/images/projetos/landing-lancamento.svg" width="1440" height="900" alt="Exemplo de landing page de lançamento de produto, com título, produto em destaque, contagem regressiva e botão Reservar agora" loading="lazy" decoding="async">
+              <button class="lp__pin" type="button" data-lp-pin="0" style="left:23.6%;top:30%" aria-label="Destacar: Título e proposta">1</button><button class="lp__pin" type="button" data-lp-pin="1" style="left:66%;top:60%" aria-label="Destacar: Produto em destaque">2</button><button class="lp__pin" type="button" data-lp-pin="2" style="left:7.6%;top:60%" aria-label="Destacar: Motivo para agir agora">3</button><button class="lp__pin" type="button" data-lp-pin="3" style="left:83%;top:64%" aria-label="Destacar: Chamada para ação">4</button>
+            </div>
+            <figcaption class="lp__note">Estudo de interface criado pela DevGenius. A marca Aura é fictícia.</figcaption>
+          </figure>
+
+          <ol class="lp__parts" data-reveal>
+            <li><button class="lp__part is-active" type="button" data-lp-part="0" aria-pressed="true"><span class="lp__part-num">01</span><span class="lp__part-text"><span class="lp__part-name">Título e proposta</span><span class="lp__part-desc">A primeira frase diz o que é e para quem. Quem chega entende em poucos segundos se está no lugar certo.</span></span></button></li>
+            <li><button class="lp__part" type="button" data-lp-part="1" aria-pressed="false"><span class="lp__part-num">02</span><span class="lp__part-text"><span class="lp__part-name">Produto em destaque</span><span class="lp__part-desc">A imagem mostra o que está sendo oferecido, sem banco de imagens genérico. É a prova visual da promessa.</span></span></button></li>
+            <li><button class="lp__part" type="button" data-lp-part="2" aria-pressed="false"><span class="lp__part-num">03</span><span class="lp__part-text"><span class="lp__part-name">Motivo para agir agora</span><span class="lp__part-desc">Prazo, vagas ou condição especial. Só entra quando é verdade, e dá contexto para a decisão.</span></span></button></li>
+            <li><button class="lp__part" type="button" data-lp-part="3" aria-pressed="false"><span class="lp__part-num">04</span><span class="lp__part-text"><span class="lp__part-name">Chamada para ação</span><span class="lp__part-desc">Um botão, uma ação. Ele aparece sem precisar rolar e se repete onde fizer sentido.</span></span></button></li>
+          </ol>
+        </div>
+
+        <ul class="lp__benefits" data-reveal>
+          <li><strong>Foco</strong><span>Sem menus que levam para longe. Quem chega tem um caminho só.</span></li>
+          <li><strong>Velocidade</strong><span>Página leve, pensada primeiro para o celular.</span></li>
+          <li><strong>Contato direto</strong><span>WhatsApp ou formulário ligados ao botão principal.</span></li>
+          <li><strong>Ajuste contínuo</strong><span>Textos e blocos fáceis de trocar conforme a campanha muda.</span></li>
+        </ul>
       </div>
     </section>
 
     <!-- =============================== PROJETOS =============================== -->
     <section class="section projects" id="projetos" aria-labelledby="projects-title">
       <div class="container">
-        <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Nossos Projetos</p>
+        <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Projetos</p>
         <div class="projects__head">
-          <h2 class="section-title" id="projects-title" data-split>Projetos que transformam ideias em realidade.</h2>
-          <p class="section-intro" data-reveal>Cada projeto representa uma oportunidade de explorar novas possibilidades e criar algo único. Na DevGenius, desenvolvemos experiências digitais que unem criatividade, tecnologia e funcionalidade.</p>
+          <h2 class="section-title" id="projects-title" data-split>Trabalho real e estudos de interface.</h2>
+          <p class="section-intro" data-reveal>O site da DevGenius abre a lista. Os demais são estudos criados pela equipe para mostrar, na prática, o tipo de interface que desenvolvemos. Clique em um projeto para ver objetivo, funcionalidades e tecnologias.</p>
         </div>
 
         <div class="filters" role="group" aria-label="Filtrar projetos por categoria" data-reveal>
@@ -365,10 +404,10 @@
     <!-- =============================== PARCEIROS =============================== -->
     <section class="section partners" id="parceiros" aria-labelledby="partners-title">
       <div class="container">
-        <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Nossos Parceiros</p>
+        <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Parceiros</p>
         <div class="partners__head">
-          <h2 class="section-title" id="partners-title" data-split>Conexões que impulsionam novas possibilidades.</h2>
-          <p class="section-intro" data-reveal>Acreditamos que a tecnologia também cresce através de conexões, colaboração e parcerias.</p>
+          <h2 class="section-title" id="partners-title" data-split>Empresas que caminham com a gente.</h2>
+          <p class="section-intro" data-reveal>Parcerias com quem também vive de tecnologia e de bons projetos. Clique em um logotipo para visitar o site oficial.</p>
         </div>
 
         <!-- Logotipos oficiais fornecidos pelos parceiros (assets/logos/). -->
@@ -417,9 +456,9 @@
     <section class="section contact" id="contato" aria-labelledby="contact-title">
       <div class="container contact__grid">
         <div class="contact__info">
-          <p class="section-label section-label--ink" data-reveal><span class="mark" aria-hidden="true"></span>Entre em Contato</p>
-          <h2 class="contact__title" id="contact-title" data-split>Vamos transformar ideias em realidade?</h2>
-          <p class="contact__intro" data-reveal>Tem um projeto, uma ideia ou deseja conhecer nosso trabalho? Entre em contato com a DevGenius.</p>
+          <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Contato</p>
+          <h2 class="contact__title" id="contact-title" data-split>Conte o que você quer construir.</h2>
+          <p class="contact__intro" data-reveal>Pode ser uma ideia ainda solta ou um projeto com prazo. Mande uma mensagem e a gente responde pelo WhatsApp.</p>
 
           <dl class="channels" data-reveal>
             <div class="channel">
@@ -485,18 +524,19 @@
   <footer class="footer">
     <div class="container">
       <div class="footer__top">
-        <p class="footer__tagline">Transformamos ideias em possibilidades extraordinárias.</p>
+        <p class="footer__tagline">Tecnologia que transforma ideias em soluções reais.</p>
         <nav class="footer__nav" aria-label="Rodapé">
           <a href="#inicio">Início</a>
-          <a href="#sobre">Sobre nós</a>
-          <a href="#solucoes">Soluções</a>
+          <a href="#sobre">Sobre</a>
+          <a href="#servicos">Serviços</a>
+          <a href="#landing-pages">Landing pages</a>
           <a href="#projetos">Projetos</a>
           <a href="#parceiros">Parceiros</a>
           <a href="#contato">Contato</a>
         </nav>
         <div class="footer__contact">
-          <a href="https://www.instagram.com/devgenius_tech/" target="_blank" rel="noopener noreferrer">@devgenius_tech</a>
-          <span>34 99500781</span>
+          <a href="https://wa.me/553499500781" target="_blank" rel="noopener noreferrer">WhatsApp 34 99500781<span class="sr-only"> (abre em nova aba)</span></a>
+          <a href="https://www.instagram.com/devgenius_tech/" target="_blank" rel="noopener noreferrer">Instagram @devgenius_tech<span class="sr-only"> (abre em nova aba)</span></a>
         </div>
       </div>
       <p class="footer__wordmark" aria-hidden="true">DEVGENIUS<span>.</span></p>

@@ -717,15 +717,22 @@
         </button>
       </li>`;
     }
-    // Conceitos em duas colunas desencontradas, como numa página editorial.
+    // Conceitos em pares desencontrados (7 + 5 colunas, alternando), como numa página editorial.
+    const pair = Math.floor(index / 2);
+    const first = index % 2 === 0;
+    const wide = first === (pair % 2 === 0);
+    const cls = `project ${wide ? 'project--wide' : 'project--narrow'}${first ? '' : ' project--offset'}`;
     return `
-      <li class="project${index % 2 === 1 ? ' project--offset' : ''}" style="animation-delay:${index * 70}ms">
+      <li class="${cls}" style="animation-delay:${index * 70}ms">
         <button class="project__card" type="button" data-project="${escapeHTML(p.id)}" aria-label="${label}">
           <span class="project__frame">${img}</span>
           <span class="project__caption">
-            <span>
+            <span class="project__index" aria-hidden="true">${String(PROJECTS.indexOf(p) + 1).padStart(2, '0')}</span>
+            <span class="project__info">
               <span class="project__title">${escapeHTML(p.title)}</span>
+              <span class="project__summary">${escapeHTML(p.summary)}</span>
               <span class="project__meta">${tag}<span>${escapeHTML(CATEGORY_LABELS[p.category])}</span></span>
+              <span class="project__tech">${p.tech.map(escapeHTML).join(' · ')}</span>
             </span>
             <span class="project__go" aria-hidden="true">${icon('i-arrow-up-right')}</span>
           </span>
@@ -890,7 +897,7 @@
       current = i;
       items.forEach((el, k) => el.classList.toggle('is-active', k === i));
       imgs.forEach((el, k) => el.classList.toggle('is-active', k === i));
-      if (caption) caption.textContent = $('.service__name', items[i]).textContent.trim();
+      if (caption) caption.textContent = $('.service__name', items[i]).lastChild.textContent.trim();
     };
     items.forEach((el, i) => {
       el.addEventListener('pointerenter', () => activate(i));
@@ -903,6 +910,26 @@
       }, { rootMargin: '-45% 0px -50% 0px' });
       items.forEach((el) => io.observe(el));
     }
+  }
+
+  /* 10b. Landing pages: partes da página e marcadores na tela ----------- */
+  function initLanding() {
+    const root = $('[data-lp]');
+    if (!root) return;
+    const parts = $$('[data-lp-part]', root);
+    const pins = $$('[data-lp-pin]', root);
+    const view = $('.lp__viewport', root);
+    const activate = (i) => {
+      parts.forEach((b, k) => { b.classList.toggle('is-active', k === i); b.setAttribute('aria-pressed', String(k === i)); });
+      pins.forEach((b, k) => b.classList.toggle('is-active', k === i));
+      if (view) view.dataset.active = String(i);
+    };
+    parts.forEach((b, i) => {
+      b.addEventListener('click', () => activate(i));
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') activate(i); });
+    });
+    pins.forEach((b, i) => b.addEventListener('click', () => { activate(i); parts[i].focus({ preventScroll: true }); }));
+    activate(0);
   }
 
   /* 11. Formulário e cópia de telefone ---------------------------------- */
@@ -1006,11 +1033,11 @@
   /* 12. Inicialização ----------------------------------------------------- */
   /* 12. Cores do site (temas) ------------------------------------------- */
   const THEMES = ['blue-light', 'blue-dark', 'green-dark', 'green-light'];
-  const THEME_COLOR = { 'blue-light': '#FFFFFF', 'blue-dark': '#07090E', 'green-dark': '#031817', 'green-light': '#FFFFFF' };
+  const THEME_COLOR = { 'blue-light': '#FFFFFF', 'blue-dark': '#07090E', 'green-dark': '#001B16', 'green-light': '#FFFFFF' };
 
   function currentTheme() {
     const t = document.documentElement.getAttribute('data-theme');
-    return THEMES.includes(t) ? t : 'blue-dark';
+    return THEMES.includes(t) ? t : 'green-dark';
   }
 
   function applyTheme(theme, animate) {
@@ -1130,7 +1157,7 @@
     const year = $('[data-year]');
     if (year) year.textContent = String(new Date().getFullYear());
 
-    const steps = [initTheme, initReplay, initNav, initReveal, initHero3D, initEvolution, initSolutions, initProjects, initNotebook,
+    const steps = [initTheme, initReplay, initNav, initReveal, initHero3D, initEvolution, initSolutions, initLanding, initProjects, initNotebook,
       initContactForm, initCopy];
     steps.forEach((fn) => {
       try { fn(); } catch (err) { /* Um módulo com falha não interrompe os demais. */ }
