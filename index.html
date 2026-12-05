@@ -74,6 +74,30 @@
     <div class="nav__inner">
       <a class="logo" href="#inicio" aria-label="DevGenius, voltar ao início"><img class="logo__mark" src="assets/logos/devgenius-logo.svg" width="34" height="34" alt=""><span class="logo__text">DEVGENIUS</span></a>
 
+      <fieldset class="themes" data-themes>
+        <legend class="sr-only">Cores do site</legend>
+        <label class="theme-opt" title="Azul e branco">
+          <input type="radio" name="tema" value="blue-light">
+          <span class="theme-opt__swatch" style="--sw-bg:#FFFFFF;--sw-ac:#438CFF" aria-hidden="true"></span>
+          <span class="sr-only">Azul e branco</span>
+        </label>
+        <label class="theme-opt" title="Azul e preto">
+          <input type="radio" name="tema" value="blue-dark" checked>
+          <span class="theme-opt__swatch" style="--sw-bg:#07090E;--sw-ac:#438CFF" aria-hidden="true"></span>
+          <span class="sr-only">Azul e preto</span>
+        </label>
+        <label class="theme-opt" title="Preto e verde">
+          <input type="radio" name="tema" value="green-dark">
+          <span class="theme-opt__swatch" style="--sw-bg:#031817;--sw-ac:#A9FA0B" aria-hidden="true"></span>
+          <span class="sr-only">Preto e verde</span>
+        </label>
+        <label class="theme-opt" title="Branco e verde">
+          <input type="radio" name="tema" value="green-light">
+          <span class="theme-opt__swatch" style="--sw-bg:#FFFFFF;--sw-ac:#A9FA0B" aria-hidden="true"></span>
+          <span class="sr-only">Branco e verde</span>
+        </label>
+      </fieldset>
+
       <nav class="nav__menu" aria-label="Navegação principal">
         <ul class="nav__list">
           <li><a class="nav__link" href="#inicio">Início</a></li>
@@ -475,31 +499,6 @@
           <span>34 99500781</span>
         </div>
       </div>
-      <fieldset class="themes" data-themes>
-        <legend class="themes__title">Cores do site</legend>
-        <div class="themes__list">
-          <label class="theme-opt">
-            <input type="radio" name="tema" value="blue-light">
-            <span class="theme-opt__swatch" style="--sw-bg:#FFFFFF;--sw-ac:#438CFF" aria-hidden="true"></span>
-            <span class="theme-opt__name">Azul e branco</span>
-          </label>
-          <label class="theme-opt">
-            <input type="radio" name="tema" value="blue-dark" checked>
-            <span class="theme-opt__swatch" style="--sw-bg:#07090E;--sw-ac:#438CFF" aria-hidden="true"></span>
-            <span class="theme-opt__name">Azul e preto</span>
-          </label>
-          <label class="theme-opt">
-            <input type="radio" name="tema" value="green-dark">
-            <span class="theme-opt__swatch" style="--sw-bg:#07090E;--sw-ac:#A9FA0B" aria-hidden="true"></span>
-            <span class="theme-opt__name">Preto e verde</span>
-          </label>
-          <label class="theme-opt">
-            <input type="radio" name="tema" value="green-light">
-            <span class="theme-opt__swatch" style="--sw-bg:#FFFFFF;--sw-ac:#A9FA0B" aria-hidden="true"></span>
-            <span class="theme-opt__name">Branco e verde</span>
-          </label>
-        </div>
-      </fieldset>
       <p class="footer__wordmark" aria-hidden="true">DEVGENIUS<span>.</span></p>
       <div class="footer__bottom">
         <span>© <span data-year>2026</span> DevGenius. Todos os direitos reservados.</span>

@@ -966,7 +966,7 @@
   /* 12. Inicialização ----------------------------------------------------- */
   /* 12. Cores do site (temas) ------------------------------------------- */
   const THEMES = ['blue-light', 'blue-dark', 'green-dark', 'green-light'];
-  const THEME_COLOR = { 'blue-light': '#FFFFFF', 'blue-dark': '#07090E', 'green-dark': '#07090E', 'green-light': '#FFFFFF' };
+  const THEME_COLOR = { 'blue-light': '#FFFFFF', 'blue-dark': '#07090E', 'green-dark': '#031817', 'green-light': '#FFFFFF' };
 
   function currentTheme() {
     const t = document.documentElement.getAttribute('data-theme');
