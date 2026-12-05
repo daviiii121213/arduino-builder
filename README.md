@@ -13,7 +13,7 @@ Destaques:
 - Interações 3D ligadas ao conteúdo:
   - o objeto do hero pode ser girado arrastando (mouse ou dedo, com inércia) ou pelas setas do teclado;
   - em "Sobre nós", as etapas Ideia, Design, Código e Experiência são clicáveis e destacam a camada correspondente, com uma frase sobre cada etapa;
-  - no portfólio, o notebook do projeto em destaque abre sozinho uma vez quando aparece na tela: a tampa gira pela dobradiça até cerca de 105°, a câmera desce até a vista de frente e a tela acende com luz azul `#4285FF` (verde nos temas verdes). Feito só com CSS 3D; com "reduzir movimento" ativado, ele já aparece aberto. A duração fica em `NB_MS` no `script.js`.
+  - no portfólio, o notebook do projeto em destaque abre sozinho quando aparece na tela e fecha quando sai dela (o botão "Ver abertura" também o fecha de novo): a tampa gira pela dobradiça até cerca de 105°, a câmera desce até a vista de frente e a tela acende com luz azul `#4285FF` (verde nos temas verdes). Feito só com CSS 3D; com "reduzir movimento" ativado, ele já aparece aberto. As durações ficam em `NB_MS` e `NB_CLOSE_MS` no `script.js`.
 - Seções: Início, Sobre nós, Soluções, Projetos, Parceiros e Contato.
 - Navegação fixa com indicador da seção ativa, ocultação ao rolar e menu móvel (foco preso, tecla Esc e travamento da rolagem).
 - Portfólio com filtros e apresentação expandida de cada projeto.

@@ -806,53 +806,71 @@
   }
 
   /* Notebook do projeto em destaque: abre e acende conforme a rolagem. */
-  // Notebook do projeto em destaque: abre sozinho uma vez, quando aparece na tela.
-  const NB_MS = 2800;
-  let nbPlayed = false;
-  function setNotebook(stage, lid, cam, lit) {
-    stage.style.setProperty('--lid', lid.toFixed(2) + 'deg');
-    stage.style.setProperty('--cam', cam.toFixed(4));
-    stage.style.setProperty('--lit', lit.toFixed(4));
-  }
+  // Notebook do projeto em destaque: abre quando aparece na tela e fecha quando sai.
+  // O botão "Ver abertura" fecha o notebook de novo (evento devgenius:replay).
+  const NB_MS = 2800;        // abrir
+  const NB_CLOSE_MS = 1700;  // fechar
   function initNotebook() {
     const smooth = (x) => x * x * (3 - 2 * x);
     const inOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-    const finish = (stage) => { setNotebook(stage, 15, 0, 1); stage.classList.add('is-open'); };
-    const play = (stage) => {
-      nbPlayed = true;
-      stage.classList.add('is-opening');
-      const t0 = performance.now();
-      const frame = (now) => {
-        const t = clamp((now - t0) / NB_MS, 0, 1);
-        const open = inOut(clamp((t - 0.04) / 0.66, 0, 1));
-        // De 2° (fechado sobre o teclado) a 105°: a tampa gira pela dobradiça.
-        const lid = -88 + 103 * open;
-        const cam = 1 - smooth(clamp((t - 0.08) / 0.8, 0, 1));
-        const lit = smooth(clamp((t - 0.56) / 0.44, 0, 1));
-        setNotebook(stage, lid, cam, lit);
-        if (t < 1) requestAnimationFrame(frame);
-        else { stage.classList.remove('is-opening'); finish(stage); }
-      };
-      requestAnimationFrame(frame);
-    };
+    let stage = null;
+    let q = 0;        // progresso da animação: 0 fechado, 1 aberto
+    let target = 0;
+    let last = 0;
+    let raf = 0;
     let io = null;
+
+    const paint = () => {
+      if (!stage) return;
+      const t = q;
+      const open = inOut(clamp((t - 0.04) / 0.66, 0, 1));
+      // De 2° (fechado sobre o teclado) a 105°: a tampa gira pela dobradiça.
+      stage.style.setProperty('--lid', (-88 + 103 * open).toFixed(2) + 'deg');
+      stage.style.setProperty('--cam', (1 - smooth(clamp((t - 0.08) / 0.8, 0, 1))).toFixed(4));
+      stage.style.setProperty('--lit', smooth(clamp((t - 0.56) / 0.44, 0, 1)).toFixed(4));
+      stage.classList.toggle('is-open', q === 1);
+    };
+    const frame = (now) => {
+      const dt = Math.min(now - last, 64);
+      last = now;
+      const step = dt / (target > q ? NB_MS : NB_CLOSE_MS);
+      q = target > q ? Math.min(target, q + step) : Math.max(target, q - step);
+      paint();
+      if (q !== target) raf = requestAnimationFrame(frame);
+      else { raf = 0; if (stage) stage.classList.remove('is-opening'); }
+    };
+    const go = (to) => {
+      target = to;
+      if (prefersReduced()) { q = to; paint(); return; }
+      if (q === target || raf) return;
+      if (stage) stage.classList.add('is-opening');
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    };
     const watch = () => {
-      const stage = $('.project--featured .project__stage');
-      if (!stage || stage.dataset.nb) return;
-      stage.dataset.nb = '1';
-      if (nbPlayed || prefersReduced() || !('IntersectionObserver' in window)) { finish(stage); return; }
-      setNotebook(stage, -88, 1, 0);
+      const s = $('.project--featured .project__stage');
+      if (!s || s === stage) return;
+      stage = s;
+      paint();
+      if (!('IntersectionObserver' in window)) { q = 1; target = 1; paint(); return; }
       if (io) io.disconnect();
+      // Abre com metade do palco visível; fecha quando quase todo saiu da tela.
       io = new IntersectionObserver((entries) => {
         entries.forEach((e) => {
-          if (!e.isIntersecting || nbPlayed) return;
-          io.disconnect();
-          play(e.target);
+          if (e.intersectionRatio >= 0.5) go(1);
+          else if (e.intersectionRatio < 0.12) go(0);
         });
-      }, { threshold: 0.55 });
+      }, { threshold: [0, 0.12, 0.5] });
       io.observe(stage);
     };
-    // A grade é redesenhada pelos filtros: o novo notebook já aparece aberto se a animação rodou.
+    // "Ver abertura": volta fechado, pronto para abrir de novo.
+    document.addEventListener('devgenius:replay', () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0; q = 0; target = 0;
+      if (stage) stage.classList.remove('is-opening');
+      paint();
+    });
+    // A grade é redesenhada pelos filtros: o novo notebook continua do mesmo ponto.
     const grid = $('[data-project-grid]');
     if (grid && 'MutationObserver' in window) new MutationObserver(watch).observe(grid, { childList: true });
     watch();
@@ -1087,6 +1105,7 @@
     // Com a página coberta, volta ao topo e prepara a entrada do hero.
     setTimeout(() => {
       root.classList.remove('is-ready');
+      document.dispatchEvent(new CustomEvent('devgenius:replay'));
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }, prefersReduced() ? 0 : 900);
 
