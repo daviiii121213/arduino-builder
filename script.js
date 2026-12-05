@@ -700,8 +700,8 @@
         <button class="project__card" type="button" data-project="${escapeHTML(p.id)}" aria-label="${label}">
           <span class="project__stage">
             <span class="device">
-              <span class="device__screen">${img}</span>
-              <span class="device__base" aria-hidden="true"></span>
+              <span class="device__screen">${img}<span class="device__glare" aria-hidden="true"></span><span class="device__lid" aria-hidden="true"></span></span>
+              <span class="device__base" aria-hidden="true"><span class="device__deck"><span class="device__keys"></span><span class="device__lip"></span></span></span>
             </span>
           </span>
           <span class="project__body">
@@ -806,34 +806,56 @@
   }
 
   /* Notebook do projeto em destaque: abre e acende conforme a rolagem. */
+  // Notebook do projeto em destaque: abre sozinho uma vez, quando aparece na tela.
+  const NB_MS = 2800;
+  let nbPlayed = false;
+  function setNotebook(stage, lid, cam, lit) {
+    stage.style.setProperty('--lid', lid.toFixed(2) + 'deg');
+    stage.style.setProperty('--cam', cam.toFixed(4));
+    stage.style.setProperty('--lit', lit.toFixed(4));
+  }
   function initNotebook() {
-    let ticking = false;
-    const update = () => {
-      ticking = false;
-      const stage = $('.project--featured .project__stage');
-      if (!stage) return;
-      if (prefersReduced()) {
-        stage.style.setProperty('--open', '1');
-        stage.style.setProperty('--lit', '1');
-        return;
-      }
-      const r = stage.getBoundingClientRect();
-      const vh = window.innerHeight;
-      // 0 quando o topo do palco entra pela base da tela; 1 quando chega a 30% da altura.
-      const p = clamp((vh - r.top) / (vh * 0.7), 0, 1);
-      const open = clamp(p / 0.85, 0, 1);
-      const eased = open * open * (3 - 2 * open);
-      stage.style.setProperty('--open', eased.toFixed(3));
-      // A tela acende no fim da abertura.
-      stage.style.setProperty('--lit', clamp((p - 0.78) / 0.22, 0, 1).toFixed(3));
+    const smooth = (x) => x * x * (3 - 2 * x);
+    const inOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+    const finish = (stage) => { setNotebook(stage, 15, 0, 1); stage.classList.add('is-open'); };
+    const play = (stage) => {
+      nbPlayed = true;
+      stage.classList.add('is-opening');
+      const t0 = performance.now();
+      const frame = (now) => {
+        const t = clamp((now - t0) / NB_MS, 0, 1);
+        const open = inOut(clamp((t - 0.04) / 0.66, 0, 1));
+        // De 2° (fechado sobre o teclado) a 105°: a tampa gira pela dobradiça.
+        const lid = -88 + 103 * open;
+        const cam = 1 - smooth(clamp((t - 0.08) / 0.8, 0, 1));
+        const lit = smooth(clamp((t - 0.56) / 0.44, 0, 1));
+        setNotebook(stage, lid, cam, lit);
+        if (t < 1) requestAnimationFrame(frame);
+        else { stage.classList.remove('is-opening'); finish(stage); }
+      };
+      requestAnimationFrame(frame);
     };
-    const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    // A grade é redesenhada pelos filtros: atualiza o novo notebook.
+    let io = null;
+    const watch = () => {
+      const stage = $('.project--featured .project__stage');
+      if (!stage || stage.dataset.nb) return;
+      stage.dataset.nb = '1';
+      if (nbPlayed || prefersReduced() || !('IntersectionObserver' in window)) { finish(stage); return; }
+      setNotebook(stage, -88, 1, 0);
+      if (io) io.disconnect();
+      io = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (!e.isIntersecting || nbPlayed) return;
+          io.disconnect();
+          play(e.target);
+        });
+      }, { threshold: 0.55 });
+      io.observe(stage);
+    };
+    // A grade é redesenhada pelos filtros: o novo notebook já aparece aberto se a animação rodou.
     const grid = $('[data-project-grid]');
-    if (grid && 'MutationObserver' in window) new MutationObserver(onScroll).observe(grid, { childList: true });
-    update();
+    if (grid && 'MutationObserver' in window) new MutationObserver(watch).observe(grid, { childList: true });
+    watch();
   }
 
   /* 9. Soluções: lista com pré-visualização fixa ------------------------ */
