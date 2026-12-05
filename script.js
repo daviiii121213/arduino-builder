@@ -304,6 +304,7 @@
     uniform float uScroll;
     uniform float uSteps;
     uniform float uHue;
+    uniform vec2 uDrag;
 
     mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 
@@ -335,8 +336,8 @@
     }
 
     vec3 tf(vec3 p) {
-      p.yz = rot(0.95 + uMouse.y * 1.05 + uScroll * 1.8) * p.yz;
-      p.xz = rot(uTime * 0.22 + uMouse.x * 2.1 + uScroll * 3.6) * p.xz;
+      p.yz = rot(0.95 + uMouse.y * 1.05 + uScroll * 1.8 + uDrag.y) * p.yz;
+      p.xz = rot(uTime * 0.22 + uMouse.x * 2.1 + uScroll * 3.6 + uDrag.x) * p.xz;
       p.xy = rot(0.32) * p.xy;
       return p;
     }
@@ -479,13 +480,16 @@
       mouse: gl.getUniformLocation(prog, 'uMouse'),
       scroll: gl.getUniformLocation(prog, 'uScroll'),
       steps: gl.getUniformLocation(prog, 'uSteps'),
-      hue: gl.getUniformLocation(prog, 'uHue')
+      hue: gl.getUniformLocation(prog, 'uHue'),
+      drag: gl.getUniformLocation(prog, 'uDrag')
     };
 
     const isSmall = window.innerWidth < 700;
     let quality = isSmall ? 0.85 : 1;
     const steps = isSmall ? 90 : 120;
     const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+    // Rotação manual: giro (x) com inércia e inclinação (y) que volta ao lugar.
+    const drag = { x: 0, y: 0, vx: 0, active: false, px: 0, py: 0 };
     let scroll = 0;
     let running = false;
     let inView = true;
@@ -515,6 +519,7 @@
       gl.uniform2f(u.mouse, mouse.x, mouse.y);
       gl.uniform1f(u.scroll, scroll);
       gl.uniform1f(u.steps, steps);
+      gl.uniform2f(u.drag, drag.x, drag.y);
       gl.uniform1f(u.hue, currentTheme().startsWith('green') ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
@@ -525,6 +530,12 @@
       time += dt / 1000;
       mouse.x = lerp(mouse.x, mouse.tx, 0.06);
       mouse.y = lerp(mouse.y, mouse.ty, 0.06);
+      if (!drag.active) {
+        drag.x += drag.vx;
+        drag.vx *= 0.955;
+        if (Math.abs(drag.vx) < 0.0002) drag.vx = 0;
+        drag.y = lerp(drag.y, 0, 0.035);
+      }
       draw();
 
       // Qualidade adaptativa: reduz a resolução em dispositivos mais lentos.
@@ -559,6 +570,49 @@
     window.addEventListener('resize', () => requestAnimationFrame(draw));
     document.addEventListener('devgenius:theme', () => requestAnimationFrame(draw));
 
+    // Arrastar para girar (mouse, toque e caneta). Na vertical o toque continua rolando a página.
+    const markDragged = () => wrap.classList.add('was-dragged');
+    wrap.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button > 0) return;
+      drag.active = true;
+      drag.px = e.clientX;
+      drag.py = e.clientY;
+      drag.vx = 0;
+      wrap.classList.add('is-dragging');
+      try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* sem captura */ }
+    });
+    wrap.addEventListener('pointermove', (e) => {
+      if (!drag.active) return;
+      const dx = e.clientX - drag.px;
+      const dy = e.clientY - drag.py;
+      drag.px = e.clientX;
+      drag.py = e.clientY;
+      drag.x += dx * 0.011;
+      drag.y = clamp(drag.y + dy * 0.008, -1.1, 1.1);
+      drag.vx = lerp(drag.vx, dx * 0.011, 0.5);
+      if (Math.abs(dx) + Math.abs(dy) > 2) markDragged();
+      if (!running) requestAnimationFrame(draw);
+    });
+    const endDrag = () => {
+      if (!drag.active) return;
+      drag.active = false;
+      wrap.classList.remove('is-dragging');
+      if (prefersReduced()) drag.vx = 0;
+    };
+    wrap.addEventListener('pointerup', endDrag);
+    wrap.addEventListener('pointercancel', endDrag);
+    wrap.addEventListener('lostpointercapture', endDrag);
+    wrap.addEventListener('keydown', (e) => {
+      const step = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.25], ArrowDown: [0, 0.25] }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      markDragged();
+      if (running) drag.vx += step[0];
+      else drag.x += step[0] * 4;
+      drag.y = clamp(drag.y + step[1], -1.1, 1.1);
+      if (!running) requestAnimationFrame(draw);
+    });
+
     const heroObserver = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
       if (inView && !document.hidden) start(); else stop();
@@ -574,10 +628,36 @@
   }
 
   /* 7. Visual de evolução (Sobre) --------------------------------------- */
+  const STEP_TEXT = [
+    'Ideia: tudo começa entendendo o objetivo, o público e o que precisa ser resolvido.',
+    'Design: a ideia ganha forma, com estrutura, identidade visual e a experiência de quem vai usar.',
+    'Código: desenvolvemos com tecnologia atual, foco em desempenho e base para crescer.',
+    'Experiência: o resultado é um produto no ar, que representa a marca e conecta pessoas.'
+  ];
+  const STEP_HINT = 'Toque em uma etapa para destacar a camada.';
+
   function initEvolution() {
     const fig = $('[data-evolution]');
     if (!fig) return;
     const scene = $('[data-tilt-scene]', fig);
+
+    // Etapas: destaca a camada escolhida; tocar de novo volta à pilha.
+    const stepBtns = $$('[data-step]', fig);
+    const desc = $('[data-step-desc]', fig);
+    const focusStep = (i) => {
+      const same = scene.getAttribute('data-focus') === String(i);
+      if (same || i < 0) scene.removeAttribute('data-focus');
+      else scene.setAttribute('data-focus', String(i));
+      const active = same || i < 0 ? -1 : i;
+      stepBtns.forEach((b, k) => b.setAttribute('aria-pressed', String(k === active)));
+      if (desc) desc.textContent = active < 0 ? STEP_HINT : STEP_TEXT[active];
+    };
+    stepBtns.forEach((b) => b.addEventListener('click', () => focusStep(Number(b.dataset.step))));
+    // Tocar numa camada também avança para a próxima etapa.
+    scene.addEventListener('click', () => {
+      const cur = scene.hasAttribute('data-focus') ? Number(scene.getAttribute('data-focus')) : -1;
+      focusStep(cur >= 3 ? -1 : cur + 1);
+    });
     let ticking = false;
 
     // As camadas se afastam conforme a seção avança na tela.
@@ -723,6 +803,37 @@
     });
 
     render('todos');
+  }
+
+  /* Notebook do projeto em destaque: abre e acende conforme a rolagem. */
+  function initNotebook() {
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const stage = $('.project--featured .project__stage');
+      if (!stage) return;
+      if (prefersReduced()) {
+        stage.style.setProperty('--open', '1');
+        stage.style.setProperty('--lit', '1');
+        return;
+      }
+      const r = stage.getBoundingClientRect();
+      const vh = window.innerHeight;
+      // 0 quando o topo do palco entra pela base da tela; 1 quando chega a 30% da altura.
+      const p = clamp((vh - r.top) / (vh * 0.7), 0, 1);
+      const open = clamp(p / 0.85, 0, 1);
+      const eased = open * open * (3 - 2 * open);
+      stage.style.setProperty('--open', eased.toFixed(3));
+      // A tela acende no fim da abertura.
+      stage.style.setProperty('--lit', clamp((p - 0.78) / 0.22, 0, 1).toFixed(3));
+    };
+    const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    // A grade é redesenhada pelos filtros: atualiza o novo notebook.
+    const grid = $('[data-project-grid]');
+    if (grid && 'MutationObserver' in window) new MutationObserver(onScroll).observe(grid, { childList: true });
+    update();
   }
 
   /* 9. Soluções: lista com pré-visualização fixa ------------------------ */
@@ -978,7 +1089,7 @@
     const year = $('[data-year]');
     if (year) year.textContent = String(new Date().getFullYear());
 
-    const steps = [initTheme, initReplay, initNav, initReveal, initHero3D, initEvolution, initSolutions, initProjects,
+    const steps = [initTheme, initReplay, initNav, initReveal, initHero3D, initEvolution, initSolutions, initProjects, initNotebook,
       initContactForm, initCopy];
     steps.forEach((fn) => {
       try { fn(); } catch (err) { /* Um módulo com falha não interrompe os demais. */ }

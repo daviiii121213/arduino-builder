@@ -117,9 +117,10 @@
       <div class="hero__stage container">
         <p class="hero__kicker" data-intro="1"><span class="mark" aria-hidden="true"></span>Sites, plataformas digitais e automação</p>
 
-        <div class="hero__visual" data-hero-visual>
-          <canvas class="hero__canvas" data-hero-canvas role="img" aria-label="Anel metálico torcido em 3D, com reflexos azuis, girando em torno de uma esfera cromada"></canvas>
+        <div class="hero__visual" data-hero-visual tabindex="0" role="img" aria-label="Anel metálico torcido em 3D em volta de uma esfera. Arraste ou use as setas do teclado para girar.">
+          <canvas class="hero__canvas" data-hero-canvas aria-hidden="true"></canvas>
           <div class="hero__fallback" aria-hidden="true"><span></span></div>
+          <span class="hero__hint" aria-hidden="true">Arraste para girar</span>
         </div>
 
         <h1 class="hero__title" id="hero-title">
@@ -182,13 +183,13 @@
                   <span class="layer__tag">Código</span>
                   <svg viewBox="0 0 200 200" aria-hidden="true">
                     <g stroke-linecap="square" stroke-width="7">
-                      <path d="M26 36h40" stroke="#438CFF"/><path d="M74 36h60" stroke="#A4A9B8" opacity=".6"/>
-                      <path d="M42 58h30" stroke="#438CFF" opacity=".7"/><path d="M80 58h76" stroke="#A4A9B8" opacity=".6"/>
+                      <path d="M26 36h40" class="c-ac"/><path d="M74 36h60" stroke="#A4A9B8" opacity=".6"/>
+                      <path d="M42 58h30" class="c-ac" opacity=".7"/><path d="M80 58h76" stroke="#A4A9B8" opacity=".6"/>
                       <path d="M42 80h66" stroke="#FFFFFF" opacity=".75"/>
-                      <path d="M58 102h44" stroke="#438CFF"/><path d="M110 102h48" stroke="#A4A9B8" opacity=".6"/>
+                      <path d="M58 102h44" class="c-ac"/><path d="M110 102h48" stroke="#A4A9B8" opacity=".6"/>
                       <path d="M58 124h80" stroke="#A4A9B8" opacity=".6"/>
                       <path d="M42 146h34" stroke="#FFFFFF" opacity=".75"/>
-                      <path d="M26 168h22" stroke="#438CFF"/>
+                      <path d="M26 168h22" class="c-ac"/>
                     </g>
                   </svg>
                 </div>
@@ -203,9 +204,13 @@
               </div>
             </div>
             <figcaption class="evolution__caption">
-              <ol class="evolution__steps">
-                <li>Ideia</li><li>Design</li><li>Código</li><li>Experiência</li>
+              <ol class="evolution__steps" data-evolution-steps>
+                <li><button class="evolution__step" type="button" data-step="0" aria-pressed="false">Ideia</button></li>
+                <li><button class="evolution__step" type="button" data-step="1" aria-pressed="false">Design</button></li>
+                <li><button class="evolution__step" type="button" data-step="2" aria-pressed="false">Código</button></li>
+                <li><button class="evolution__step" type="button" data-step="3" aria-pressed="false">Experiência</button></li>
               </ol>
+              <p class="evolution__desc" data-step-desc aria-live="polite">Toque em uma etapa para destacar a camada.</p>
             </figcaption>
           </figure>
 

@@ -10,6 +10,10 @@ Destaques:
 - Cada seção tem uma composição diferente: história em colunas com valores em lista, soluções em lista com pré-visualização fixa que acompanha a rolagem, portfólio editorial com projeto em destaque e conceitos desencontrados, parceiros em linha com filetes.
 - Tela de carregamento de 4 segundos com a logo, barra de progresso e porcentagem, antes da entrada do hero.
 - Quatro combinações de cores, escolhidas no rodapé e lembradas pelo navegador: **Azul e branco**, **Azul e preto** (padrão), **Preto e verde** e **Branco e verde**. O fundo muda entre claro e escuro, e a cor de destaque (botões, marcadores, faixa de contato, objeto 3D e ilustrações) muda entre azul e verde. A logo não muda com o tema.
+- Interações 3D ligadas ao conteúdo:
+  - o objeto do hero pode ser girado arrastando (mouse ou dedo, com inércia) ou pelas setas do teclado;
+  - em "Sobre nós", as etapas Ideia, Design, Código e Experiência são clicáveis e destacam a camada correspondente, com uma frase sobre cada etapa;
+  - no portfólio, a tela do notebook do projeto em destaque se levanta e acende conforme a rolagem.
 - Seções: Início, Sobre nós, Soluções, Projetos, Parceiros e Contato.
 - Navegação fixa com indicador da seção ativa, ocultação ao rolar e menu móvel (foco preso, tecla Esc e travamento da rolagem).
 - Portfólio com filtros e apresentação expandida de cada projeto.
