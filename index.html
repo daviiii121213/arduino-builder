@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="claude:viewport-fit-sides" content="cover">
   <title>DevGenius | Sites, landing pages, plataformas e automações</title>
+  <meta name="claude:search" content="Site institucional da DevGenius, estúdio que cria sites, landing pages, plataformas digitais e automações. Fundo escuro com verde neon, anel metálico 3D interativo no topo e apresentações 3D de cada serviço. Mostra processo de trabalho, portfólio, parceiros e um formulário que abre o WhatsApp.">
   <meta name="description" content="A DevGenius desenvolve sites, landing pages, plataformas digitais e automações sob medida, com design próprio, código leve e atendimento direto pelo WhatsApp.">
   <meta name="theme-color" content="#001B16">
   <meta name="color-scheme" content="dark light">
@@ -42,6 +43,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="vendor/three.min.js">
   <script>
     document.documentElement.classList.add('js');
     try {
@@ -117,6 +119,7 @@
           <li><a class="nav__link" href="#inicio">Início</a></li>
           <li><a class="nav__link" href="#sobre">Sobre</a></li>
           <li><a class="nav__link" href="#servicos">Serviços</a></li>
+          <li><a class="nav__link" href="#processo">Processo</a></li>
           <li><a class="nav__link" href="#projetos">Projetos</a></li>
           <li><a class="nav__link" href="#contato">Contato</a></li>
         </ul>
@@ -137,6 +140,7 @@
         <li><a href="#inicio">Início</a></li>
         <li><a href="#sobre">Sobre</a></li>
         <li><a href="#servicos">Serviços</a></li>
+        <li><a href="#processo">Processo</a></li>
         <li><a href="#projetos">Projetos</a></li>
         <li><a href="#contato">Contato</a></li>
       </ul>
@@ -150,11 +154,11 @@
   <main id="conteudo">
     <!-- ================================ HERO ================================ -->
     <section class="hero" id="inicio" aria-labelledby="hero-title">
+      <canvas class="hero__canvas" data-hero-canvas aria-hidden="true"></canvas>
       <div class="hero__stage container">
         <p class="hero__kicker" data-intro="1"><span class="mark" aria-hidden="true"></span>Sites, plataformas digitais e automação</p>
 
-        <div class="hero__visual" data-hero-visual tabindex="0" role="img" aria-label="Anel metálico torcido em 3D em volta de uma esfera. Arraste ou use as setas do teclado para girar.">
-          <canvas class="hero__canvas" data-hero-canvas aria-hidden="true"></canvas>
+        <div class="hero__visual" data-hero-visual tabindex="0" role="img" aria-label="Anel metálico torcido em 3D em volta de uma esfera de vidro com núcleo luminoso. Arraste ou use as setas do teclado para girar.">
           <div class="hero__fallback" aria-hidden="true"><span></span></div>
           <span class="hero__hint" aria-hidden="true">Arraste para girar</span>
         </div>
@@ -325,13 +329,14 @@
 
           <!-- Prévia fixa (desktop): mostra a ilustração do serviço em destaque -->
           <div class="service-preview" aria-hidden="true" data-service-preview>
-            <div class="service-preview__frame">
+            <div class="service-preview__frame" data-service-frame>
+              <canvas class="service-preview__canvas" data-service-canvas aria-hidden="true"></canvas>
               <img src="assets/images/solucoes/sites-institucionais.svg" width="800" height="600" alt="" class="is-active" loading="lazy" decoding="async">
               <img src="assets/images/solucoes/landing-pages.svg" width="800" height="600" alt="" loading="lazy" decoding="async">
               <img src="assets/images/solucoes/sistemas-web.svg" width="800" height="600" alt="" loading="lazy" decoding="async">
               <img src="assets/images/solucoes/automacao-tecnologia.svg" width="800" height="600" alt="" loading="lazy" decoding="async">
             </div>
-            <p class="service-preview__caption" data-service-caption>Desenvolvimento de Sites</p>
+            <p class="service-preview__caption"><span data-service-caption>Desenvolvimento de Sites</span><span class="service-preview__hint">Arraste para girar</span></p>
           </div>
         </div>
       </div>
@@ -370,6 +375,53 @@
           <li><strong>Contato direto</strong><span>WhatsApp ou formulário ligados ao botão principal.</span></li>
           <li><strong>Ajuste contínuo</strong><span>Textos e blocos fáceis de trocar conforme a campanha muda.</span></li>
         </ul>
+      </div>
+    </section>
+
+    <!-- =============================== PROCESSO =============================== -->
+    <section class="section process" id="processo" aria-labelledby="process-title">
+      <div class="container">
+        <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Processo</p>
+        <div class="process__head">
+          <h2 class="section-title" id="process-title" data-split>Do primeiro contato ao projeto no ar.</h2>
+          <p class="section-intro" data-reveal>O mesmo caminho em todo projeto, do tamanho que ele pedir. Você acompanha cada etapa e sabe o que vem a seguir.</p>
+        </div>
+
+        <div class="process__track" data-process>
+          <div class="process__rail" aria-hidden="true"><span class="process__fill"></span><span class="process__spark"></span></div>
+          <ol class="process__steps">
+            <li class="step" style="--i:0">
+              <span class="step__node" aria-hidden="true"></span>
+              <span class="step__num">01</span>
+              <h3 class="step__title">Conversa</h3>
+              <p class="step__text">Você conta a ideia pelo WhatsApp. Entendemos o objetivo, o público e o prazo antes de qualquer tela.</p>
+            </li>
+            <li class="step" style="--i:1">
+              <span class="step__node" aria-hidden="true"></span>
+              <span class="step__num">02</span>
+              <h3 class="step__title">Planejamento</h3>
+              <p class="step__text">Definimos as páginas, o conteúdo e o caminho de quem vai usar. É aqui que o projeto ganha forma no papel.</p>
+            </li>
+            <li class="step" style="--i:2">
+              <span class="step__node" aria-hidden="true"></span>
+              <span class="step__num">03</span>
+              <h3 class="step__title">Design</h3>
+              <p class="step__text">O layout é desenhado para o seu projeto, sem template, e ajustado com você antes de virar código.</p>
+            </li>
+            <li class="step" style="--i:3">
+              <span class="step__node" aria-hidden="true"></span>
+              <span class="step__num">04</span>
+              <h3 class="step__title">Código</h3>
+              <p class="step__text">Desenvolvemos com código leve e responsivo, testado no celular, no tablet e no computador.</p>
+            </li>
+            <li class="step" style="--i:4">
+              <span class="step__node" aria-hidden="true"></span>
+              <span class="step__num">05</span>
+              <h3 class="step__title">No ar</h3>
+              <p class="step__text">Colocamos o projeto no ar e seguimos por perto nos primeiros ajustes.</p>
+            </li>
+          </ol>
+        </div>
       </div>
     </section>
 
@@ -530,6 +582,7 @@
           <a href="#sobre">Sobre</a>
           <a href="#servicos">Serviços</a>
           <a href="#landing-pages">Landing pages</a>
+          <a href="#processo">Processo</a>
           <a href="#projetos">Projetos</a>
           <a href="#parceiros">Parceiros</a>
           <a href="#contato">Contato</a>
@@ -582,5 +635,6 @@
   </dialog>
 
   <script src="script.js"></script>
+  <script type="module" src="scene3d.js"></script>
 </body>
 </html>

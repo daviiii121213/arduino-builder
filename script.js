@@ -6,11 +6,10 @@
    2. Utilitários
    3. Navegação
    4. Animações de revelação
-   5. Objeto 3D do hero (WebGL)
-   6. Interações 3D (tilt, parallax, botões magnéticos)
+   5. Objeto 3D do hero e dos serviços: scene3d.js (Three.js)
+   6. Processo (linha animada pela rolagem)
    7. Visual de evolução (Sobre)
    8. Portfólio
-  10. Globo do contato
   11. Formulário e cópia de telefone
   12. Inicialização
    ========================================================================== */
@@ -47,14 +46,14 @@
       alt: 'Tela do site da DevGenius com título em destaque e anel 3D cromado',
       stage: 'rgba(67, 140, 255, .45)',
       summary: 'O site que você está navegando: uma identidade digital imersiva com objeto 3D renderizado em tempo real.',
-      description: 'Projeto da própria DevGenius para apresentar a marca, a história, as soluções e os parceiros. Foi construído com HTML, CSS e JavaScript puros, sem frameworks, priorizando desempenho, acessibilidade e uma experiência visual marcante.',
+      description: 'Projeto da própria DevGenius para apresentar a marca, a história, as soluções e os parceiros. Foi construído com HTML, CSS e JavaScript puros, sem frameworks, com Three.js para os objetos 3D, priorizando desempenho, acessibilidade e uma experiência visual marcante.',
       highlights: [
-        'Objeto 3D metálico renderizado em WebGL que reage ao movimento do mouse',
+        'Objetos 3D com metal e vidro renderizados em tempo real, que reagem ao mouse e giram ao arrastar',
         'Navegação com indicação da seção ativa e menu móvel animado',
         'Animações que respeitam a preferência de movimento reduzido',
         'Layout responsivo pensado para celular, tablet e desktop'
       ],
-      tech: ['HTML5', 'CSS3', 'JavaScript', 'WebGL', 'SVG'],
+      tech: ['HTML5', 'CSS3', 'JavaScript', 'Three.js', 'WebGL'],
       url: null
     },
     {
@@ -288,344 +287,7 @@
     items.forEach((el) => revealObserver.observe(el));
   }
 
-  /* 5. Objeto 3D do hero (WebGL) ---------------------------------------- */
-  const HERO_VERT = `
-    attribute vec2 aPos;
-    void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
-  `;
-
-  // Raymarching de um anel torcido de seção arredondada, uma esfera central
-  // cromada e três satélites. Iluminação por ambiente de estúdio procedural.
-  const HERO_FRAG = `
-    precision highp float;
-    uniform vec2 uRes;
-    uniform float uTime;
-    uniform vec2 uMouse;
-    uniform float uScroll;
-    uniform float uSteps;
-    uniform float uHue;
-    uniform vec2 uDrag;
-
-    mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
-
-    // Temas verdes: mantém o brilho e a intensidade da cor de cada ponto,
-    // mas troca a direção da cor (azul/ciano) pelo verde da marca.
-    // Partes prateadas, quase sem cor, continuam neutras.
-    vec3 toGreen(vec3 c) {
-      const vec3 w = vec3(0.299, 0.587, 0.114);
-      const vec3 g = vec3(0.66, 0.98, 0.04);
-      float l = dot(c, w);
-      float m = length(c - l);
-      vec3 dir = normalize(g - dot(g, w));
-      m *= smoothstep(0.08, 0.3, m);
-      return l + dir * m * 1.2;
-    }
-
-    float sdRing(vec3 p) {
-      float a = atan(p.z, p.x);
-      vec2 q = vec2(length(p.xz) - 1.0, p.y);
-      q = rot(a * 1.5 + uTime * 0.35) * q;
-      vec2 d = abs(q) - vec2(0.16, 0.16);
-      return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 0.1;
-    }
-
-    vec3 satPos(float i) {
-      float t = uTime * (0.45 + i * 0.12) + i * 2.1;
-      float r = 1.32 + i * 0.1;
-      return vec3(cos(t) * r, sin(t * 1.3 + i) * 0.45, sin(t) * r);
-    }
-
-    vec3 tf(vec3 p) {
-      p.yz = rot(0.95 + uMouse.y * 1.05 + uScroll * 1.8 + uDrag.y) * p.yz;
-      p.xz = rot(uTime * 0.22 + uMouse.x * 2.1 + uScroll * 3.6 + uDrag.x) * p.xz;
-      p.xy = rot(0.32) * p.xy;
-      return p;
-    }
-
-    vec2 map(vec3 p) {
-      vec3 q = tf(p);
-      float ring = sdRing(q);
-      float core = length(q) - 0.46;
-      vec2 res = vec2(ring, 1.0);
-      if (core < res.x) res = vec2(core, 2.0);
-      for (int i = 0; i < 3; i++) {
-        float s = length(p - satPos(float(i))) - (0.09 + float(i) * 0.025);
-        if (s < res.x) res = vec2(s, 3.0);
-      }
-      return res;
-    }
-
-    vec3 calcNormal(vec3 p) {
-      const vec2 e = vec2(1.0, -1.0) * 0.0015;
-      return normalize(
-        e.xyy * map(p + e.xyy).x + e.yyx * map(p + e.yyx).x +
-        e.yxy * map(p + e.yxy).x + e.xxx * map(p + e.xxx).x);
-    }
-
-    vec3 env(vec3 r) {
-      float y = r.y;
-      vec3 c = mix(vec3(0.012, 0.016, 0.03), vec3(0.045, 0.075, 0.15), smoothstep(-1.0, 1.0, y));
-      c += vec3(0.80, 0.88, 1.0) * smoothstep(0.55, 0.92, y) * 1.5;
-      c += vec3(0.26, 0.55, 1.0) * smoothstep(0.55, 0.95, -r.x) * smoothstep(-0.5, 0.5, y + 0.2) * 2.2;
-      c += vec3(0.0, 0.78, 1.0) * smoothstep(0.65, 0.98, r.x) * 1.8;
-      c += vec3(0.35, 0.55, 1.0) * exp(-abs(y + 0.05) * 26.0) * 0.9;
-      c += vec3(0.6, 0.8, 1.0) * smoothstep(0.85, 0.99, r.z) * 0.6;
-      c += vec3(0.04, 0.1, 0.28) * smoothstep(-0.2, -1.0, y);
-      return c;
-    }
-
-    float ao(vec3 p, vec3 n) {
-      float occ = 0.0, sca = 1.0;
-      for (int i = 1; i <= 4; i++) {
-        float h = 0.03 * float(i);
-        occ += (h - map(p + n * h).x) * sca;
-        sca *= 0.7;
-      }
-      return clamp(1.0 - 2.5 * occ, 0.0, 1.0);
-    }
-
-    void main() {
-      vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
-      vec3 ro = vec3(0.0, 0.0, 6.0);
-      vec3 rd = normalize(vec3(uv, -1.55));
-
-      float t = 0.0;
-      vec2 h = vec2(1.0, 0.0);
-      float minD = 10.0;
-      for (int i = 0; i < 128; i++) {
-        if (float(i) >= uSteps) break;
-        h = map(ro + rd * t);
-        minD = min(minD, h.x);
-        if (h.x < 0.0012 || t > 8.0) break;
-        t += h.x * 0.65;
-      }
-
-      vec4 col = vec4(0.0);
-      if (h.x < 0.0025 && t < 8.0) {
-        vec3 p = ro + rd * t;
-        vec3 n = calcNormal(p);
-        vec3 r = reflect(rd, n);
-        float fre = pow(clamp(1.0 + dot(rd, n), 0.0, 1.0), 4.0);
-        float occ = ao(p, n);
-        vec3 refl = env(r);
-        vec3 lightDir = normalize(vec3(-0.5, 0.8, 0.6));
-        float spec = pow(max(dot(r, lightDir), 0.0), 60.0);
-        float rim = pow(max(dot(r, normalize(vec3(1.0, 0.1, -0.2))), 0.0), 8.0);
-        vec3 c;
-        if (h.y < 1.5) {
-          vec3 tint = vec3(0.78, 0.86, 1.0);
-          c = refl * tint * mix(0.75, 1.25, fre) + spec * 1.6 + rim * vec3(0.0, 0.7, 1.0) * 0.6;
-        } else if (h.y < 2.5) {
-          // Só reflexo, calculado no espaço do objeto: os brilhos deslizam
-          // pela superfície acompanhando a rotação do anel.
-          vec3 rq = tf(r);
-          vec3 tint = vec3(0.22, 0.5, 1.0);
-          float specQ = pow(max(dot(rq, lightDir), 0.0), 60.0);
-          c = env(rq) * tint * 1.1 + vec3(0.02, 0.06, 0.18) + specQ * 1.2 + fre * vec3(0.0, 0.75, 1.0) * 0.9;
-        } else {
-          c = refl * vec3(0.5, 0.85, 1.0) + vec3(0.0, 0.35, 0.6) + spec;
-        }
-        c *= mix(0.55, 1.0, occ);
-        c = 1.0 - exp(-c * 1.35);
-        col = vec4(c, 1.0);
-      }
-
-      // Halo azul ao redor do objeto.
-      float glow = exp(-minD * 5.5) * 0.18;
-      vec3 glowCol = mix(vec3(0.26, 0.55, 1.0), vec3(0.0, 0.78, 1.0), 0.5 + 0.5 * uv.y);
-      col.rgb += glowCol * glow * (1.0 - col.a);
-      col.a = max(col.a, glow * 0.9);
-      if (uHue > 0.5) col.rgb = clamp(toGreen(col.rgb), 0.0, 1.0);
-      gl_FragColor = vec4(col.rgb, col.a);
-    }
-  `;
-
-  function initHero3D() {
-    const canvas = $('[data-hero-canvas]');
-    const wrap = $('[data-hero-visual]');
-    if (!canvas || !wrap) return;
-
-    const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
-    if (!gl) { wrap.classList.add('no-webgl'); return; }
-
-    const compile = (type, src) => {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { gl.deleteShader(s); return null; }
-      return s;
-    };
-    const vs = compile(gl.VERTEX_SHADER, HERO_VERT);
-    const fs = compile(gl.FRAGMENT_SHADER, HERO_FRAG);
-    const prog = gl.createProgram();
-    if (!vs || !fs) { wrap.classList.add('no-webgl'); return; }
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { wrap.classList.add('no-webgl'); return; }
-    gl.useProgram(prog);
-
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const aPos = gl.getAttribLocation(prog, 'aPos');
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
-    const u = {
-      res: gl.getUniformLocation(prog, 'uRes'),
-      time: gl.getUniformLocation(prog, 'uTime'),
-      mouse: gl.getUniformLocation(prog, 'uMouse'),
-      scroll: gl.getUniformLocation(prog, 'uScroll'),
-      steps: gl.getUniformLocation(prog, 'uSteps'),
-      hue: gl.getUniformLocation(prog, 'uHue'),
-      drag: gl.getUniformLocation(prog, 'uDrag')
-    };
-
-    const isSmall = window.innerWidth < 700;
-    let quality = isSmall ? 0.85 : 1;
-    const steps = isSmall ? 90 : 120;
-    const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
-    // Rotação manual: giro (x) com inércia e inclinação (y) que volta ao lugar.
-    const drag = { x: 0, y: 0, vx: 0, active: false, px: 0, py: 0 };
-    let scroll = 0;
-    let running = false;
-    let inView = true;
-    let rafId = 0;
-    let time = 6;
-    let last = performance.now();
-    const frameTimes = [];
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5) * quality;
-      const w = Math.max(1, Math.round(rect.width * dpr));
-      const h = Math.max(1, Math.round(rect.height * dpr));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-        gl.viewport(0, 0, w, h);
-      }
-    };
-
-    const draw = () => {
-      resize();
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.uniform2f(u.res, canvas.width, canvas.height);
-      gl.uniform1f(u.time, time);
-      gl.uniform2f(u.mouse, mouse.x, mouse.y);
-      gl.uniform1f(u.scroll, scroll);
-      gl.uniform1f(u.steps, steps);
-      gl.uniform2f(u.drag, drag.x, drag.y);
-      gl.uniform1f(u.hue, currentTheme().startsWith('green') ? 1 : 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    };
-
-    const loop = (now) => {
-      const dt = Math.min(now - last, 64);
-      last = now;
-      time += dt / 1000;
-      mouse.x = lerp(mouse.x, mouse.tx, 0.06);
-      mouse.y = lerp(mouse.y, mouse.ty, 0.06);
-      if (!drag.active) {
-        drag.x += drag.vx;
-        drag.vx *= 0.955;
-        if (Math.abs(drag.vx) < 0.0002) drag.vx = 0;
-        drag.y = lerp(drag.y, 0, 0.035);
-      }
-      draw();
-
-      // Qualidade adaptativa: reduz a resolução em dispositivos mais lentos.
-      frameTimes.push(dt);
-      if (frameTimes.length > 40) {
-        const avg = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
-        frameTimes.length = 0;
-        if (avg > 26 && quality > 0.5) quality = Math.max(0.5, quality - 0.15);
-      }
-      rafId = requestAnimationFrame(loop);
-    };
-
-    const start = () => {
-      if (running || prefersReduced()) return;
-      running = true;
-      last = performance.now();
-      rafId = requestAnimationFrame(loop);
-    };
-    const stop = () => { running = false; cancelAnimationFrame(rafId); };
-
-    if (finePointer) {
-      window.addEventListener('pointermove', (e) => {
-        mouse.tx = (e.clientX / window.innerWidth) * 2 - 1;
-        mouse.ty = (e.clientY / window.innerHeight) * 2 - 1;
-        if (prefersReduced()) { mouse.x = mouse.tx; mouse.y = mouse.ty; requestAnimationFrame(draw); }
-      }, { passive: true });
-    }
-    window.addEventListener('scroll', () => {
-      scroll = clamp(window.scrollY / window.innerHeight, 0, 1.2);
-      if (!running && inView) requestAnimationFrame(draw);
-    }, { passive: true });
-    window.addEventListener('resize', () => requestAnimationFrame(draw));
-    document.addEventListener('devgenius:theme', () => requestAnimationFrame(draw));
-
-    // Arrastar para girar (mouse, toque e caneta). Na vertical o toque continua rolando a página.
-    const markDragged = () => wrap.classList.add('was-dragged');
-    wrap.addEventListener('pointerdown', (e) => {
-      if (e.button !== undefined && e.button > 0) return;
-      drag.active = true;
-      drag.px = e.clientX;
-      drag.py = e.clientY;
-      drag.vx = 0;
-      wrap.classList.add('is-dragging');
-      try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* sem captura */ }
-    });
-    wrap.addEventListener('pointermove', (e) => {
-      if (!drag.active) return;
-      const dx = e.clientX - drag.px;
-      const dy = e.clientY - drag.py;
-      drag.px = e.clientX;
-      drag.py = e.clientY;
-      drag.x += dx * 0.011;
-      drag.y = clamp(drag.y + dy * 0.008, -1.1, 1.1);
-      drag.vx = lerp(drag.vx, dx * 0.011, 0.5);
-      if (Math.abs(dx) + Math.abs(dy) > 2) markDragged();
-      if (!running) requestAnimationFrame(draw);
-    });
-    const endDrag = () => {
-      if (!drag.active) return;
-      drag.active = false;
-      wrap.classList.remove('is-dragging');
-      if (prefersReduced()) drag.vx = 0;
-    };
-    wrap.addEventListener('pointerup', endDrag);
-    wrap.addEventListener('pointercancel', endDrag);
-    wrap.addEventListener('lostpointercapture', endDrag);
-    wrap.addEventListener('keydown', (e) => {
-      const step = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.25], ArrowDown: [0, 0.25] }[e.key];
-      if (!step) return;
-      e.preventDefault();
-      markDragged();
-      if (running) drag.vx += step[0];
-      else drag.x += step[0] * 4;
-      drag.y = clamp(drag.y + step[1], -1.1, 1.1);
-      if (!running) requestAnimationFrame(draw);
-    });
-
-    const heroObserver = new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
-      if (inView && !document.hidden) start(); else stop();
-    });
-    heroObserver.observe(wrap);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else if (inView) start(); });
-    reducedMotionQuery.addEventListener('change', () => { if (prefersReduced()) { stop(); draw(); } else if (inView) start(); });
-
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stop(); wrap.classList.add('no-webgl'); });
-
-    draw();
-    start();
-  }
+  /* 5. Objeto 3D do hero: ver scene3d.js (Three.js, carregado como módulo) */
 
   /* 7. Visual de evolução (Sobre) --------------------------------------- */
   const STEP_TEXT = [
@@ -898,9 +560,11 @@
       items.forEach((el, k) => el.classList.toggle('is-active', k === i));
       imgs.forEach((el, k) => el.classList.toggle('is-active', k === i));
       if (caption) caption.textContent = $('.service__name', items[i]).lastChild.textContent.trim();
+      document.dispatchEvent(new CustomEvent('devgenius:service', { detail: i }));
     };
     items.forEach((el, i) => {
-      el.addEventListener('pointerenter', () => activate(i));
+      el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') activate(i); });
+      el.addEventListener('click', () => activate(i));
       el.addEventListener('focusin', () => activate(i));
     });
     // Ao rolar, o item que cruza o centro da tela vira o ativo.
@@ -910,6 +574,54 @@
       }, { rootMargin: '-45% 0px -50% 0px' });
       items.forEach((el) => io.observe(el));
     }
+  }
+
+  /* 6. Processo: a linha acende e o ponto da marca percorre as etapas ---- */
+  function initProcess() {
+    const track = $('[data-process]');
+    if (!track) return;
+    const steps = $$('.step', track);
+    const n = steps.length;
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const r = track.getBoundingClientRect();
+      const vh = window.innerHeight;
+      // 0 quando o topo da trilha chega a 80% da tela; 1 quando ela termina de passar.
+      const p = prefersReduced() ? 1 : clamp((vh * 0.8 - r.top) / Math.max(1, r.height + vh * 0.25), 0, 1);
+      track.style.setProperty('--p', p.toFixed(4));
+      steps.forEach((el, i) => el.classList.toggle('is-on', p >= (n > 1 ? i / (n - 1) : 0) - 0.02));
+    };
+    const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    reducedMotionQuery.addEventListener('change', onScroll);
+    update();
+  }
+
+  /* 8b. Projetos: inclinação 3D e reflexo que seguem o mouse ------------- */
+  function initProjectTilt() {
+    if (!finePointer) return;
+    const grid = $('[data-project-grid]');
+    if (!grid) return;
+    let frame = null;
+    const reset = (el) => { el.classList.remove('is-tilting'); el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); };
+    grid.addEventListener('pointermove', (e) => {
+      if (prefersReduced()) return;
+      const el = e.target.closest('.project__frame, .project__stage');
+      if (frame && frame !== el) reset(frame);
+      frame = el;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width;
+      const y = (e.clientY - r.top) / r.height;
+      el.style.setProperty('--rx', `${((0.5 - y) * 6).toFixed(2)}deg`);
+      el.style.setProperty('--ry', `${((x - 0.5) * 8).toFixed(2)}deg`);
+      el.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`);
+      el.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`);
+      el.classList.add('is-tilting');
+    });
+    grid.addEventListener('pointerleave', () => { if (frame) reset(frame); frame = null; });
   }
 
   /* 10b. Landing pages: partes da página e marcadores na tela ----------- */
@@ -1069,8 +781,13 @@
     });
   }
 
-  /* 13. Tela de carregamento (4 s) ------------------------------------- */
-  const LOADER_MS = 4000;
+  /* 13. Tela de carregamento ------------------------------------------- */
+  // Fica no mínimo LOADER_MIN_MS e termina quando a cena 3D estiver pronta
+  // (evento devgenius:3d-ready do scene3d.js), no máximo LOADER_MAX_MS.
+  const LOADER_MIN_MS = 1600;
+  const LOADER_MAX_MS = 4500;
+  let sceneReady = false;
+  document.addEventListener('devgenius:3d-ready', () => { sceneReady = true; });
 
   let loaderBusy = false;
 
@@ -1084,6 +801,7 @@
     if (bar) bar.style.setProperty('--p', '0');
     if (count) count.textContent = '0';
     const start = performance.now();
+    let shown = 0;
     let finished = false;
     const finish = () => {
       if (finished) return;
@@ -1097,16 +815,20 @@
       done();
     };
     const tick = (now) => {
-      const t = clamp((now - start) / LOADER_MS, 0, 1);
-      // Acelera no início e desacelera no fim (curva suave).
-      const eased = t * t * (3 - 2 * t);
-      if (bar) bar.style.setProperty('--p', eased.toFixed(4));
-      if (count) count.textContent = String(Math.round(eased * 100));
-      if (t < 1) requestAnimationFrame(tick); else finish();
+      const elapsed = now - start;
+      // Progresso real: sobe até 90% enquanto a cena 3D carrega e completa quando ela fica pronta.
+      const ready = sceneReady || !!document.documentElement.dataset.three;
+      const target = ready ? Math.min(1, elapsed / LOADER_MIN_MS) : Math.min(0.9, 0.9 * (1 - Math.exp(-elapsed / 900)));
+      shown = Math.max(shown, lerp(shown, target, 0.12));
+      if (ready && elapsed >= LOADER_MIN_MS) shown = 1;
+      if (bar) bar.style.setProperty('--p', shown.toFixed(4));
+      if (count) count.textContent = String(Math.round(shown * 100));
+      if ((ready && elapsed >= LOADER_MIN_MS) || elapsed >= LOADER_MAX_MS) finish();
+      else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
     // Garante o fim mesmo com a aba em segundo plano (rAF pausado).
-    setTimeout(finish, LOADER_MS + 400);
+    setTimeout(finish, LOADER_MAX_MS + 400);
   }
 
   // Botão do rodapé: mostra a abertura de novo e volta ao hero.
@@ -1157,7 +879,7 @@
     const year = $('[data-year]');
     if (year) year.textContent = String(new Date().getFullYear());
 
-    const steps = [initTheme, initReplay, initNav, initReveal, initHero3D, initEvolution, initSolutions, initLanding, initProjects, initNotebook,
+    const steps = [initTheme, initReplay, initNav, initReveal, initEvolution, initSolutions, initProcess, initLanding, initProjects, initProjectTilt, initNotebook,
       initContactForm, initCopy];
     steps.forEach((fn) => {
       try { fn(); } catch (err) { /* Um módulo com falha não interrompe os demais. */ }

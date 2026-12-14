@@ -8,10 +8,13 @@
      O verde aparece só em botões, marcadores e detalhes, nunca em faixas inteiras.
    - Tipografia como imagem: Archivo variável (largura e peso) em títulos
      grandes e condensados; JetBrains Mono só para dados técnicos.
-   - Cantos retos, linhas finas de 1px e cor chapada, sem gradientes de cor.
-   - Ritmo por faixas: profundo (hero) → claro (sobre) → escuro (serviços)
-     → painel (landing pages) → profundo (projetos) → escuro (parceiros)
-     → painel (contato) → profundo (rodapé).
+   - Cantos retos, linhas finas de 1px e cor chapada. Luz só onde há objeto
+     3D (brilho suave atrás dele), nunca gradientes decorativos de cor.
+   - Objetos 3D reais (Three.js, scene3d.js): metal, vidro e luz de estúdio
+     no hero e nos serviços. Sem WebGL, as versões em CSS/SVG continuam.
+   - Ritmo por faixas: profundo (hero e sobre) → escuro (serviços)
+     → painel (landing pages) → profundo (processo e projetos) → escuro (parceiros)
+     → painel (contato) → profundo (rodapé). Nos temas claros, "Sobre" vira a faixa escura.
 
    Sumário
    1. Tokens   2. Base   3. Componentes   4. Navegação   5. Hero
@@ -216,8 +219,8 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
 }
 .btn .icon { transition: transform .45s var(--ease); }
 .btn:hover .icon { transform: translateX(5px); }
-.btn--primary { background: var(--blue); color: var(--on-accent); }
-.btn--primary:hover { background: var(--text); color: var(--ink); }
+.btn--primary { position: relative; background: var(--blue); color: var(--on-accent); box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 0%, transparent); transition: background-color .35s var(--ease), color .35s var(--ease), box-shadow .5s var(--ease); }
+.btn--primary:hover { background: var(--text); color: var(--ink); box-shadow: 0 10px 40px -10px color-mix(in srgb, var(--blue) 70%, transparent); }
 .btn--block { width: 100%; }
 
 .link-arrow {
@@ -263,9 +266,9 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   transition: transform .5s var(--ease), background-color .4s, border-color .4s;
 }
 .nav.is-scrolled {
-  background: color-mix(in srgb, var(--ink) 88%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--ink) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
   border-bottom-color: var(--line);
 }
 .nav.is-hidden { transform: translateY(-100%); }
@@ -397,10 +400,31 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   overflow: hidden;
   isolation: isolate;
   background:
-    radial-gradient(ellipse 45% 55% at 78% 52%, color-mix(in srgb, var(--blue) 9%, transparent), transparent 70%),
+    radial-gradient(ellipse 45% 55% at 78% 52%, color-mix(in srgb, var(--blue) 8%, transparent), transparent 70%),
+    radial-gradient(ellipse 120% 80% at 50% 120%, color-mix(in srgb, var(--blue) 5%, transparent), transparent 60%),
     var(--hero-bg, var(--ink));
 }
-.hero__stage { position: relative; flex: 1; display: flex; flex-direction: column; }
+/* Vinheta: escurece as bordas e dá profundidade à cena */
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 85% 75% at 60% 45%, transparent 55%, color-mix(in srgb, var(--hero-bg, var(--ink)) 70%, transparent));
+}
+:root[data-theme$="-light"] .hero::after { content: none; }
+.hero__canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+}
+.js.is-ready .hero__canvas { opacity: 1; transition: opacity 1.4s var(--ease) .15s; }
+.hero__stage { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; }
 .hero__kicker {
   display: flex;
   align-items: center;
@@ -436,7 +460,6 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   max-width: 62vw;
   aspect-ratio: 1;
 }
-.hero__canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero__visual { cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .hero__visual.is-dragging { cursor: grabbing; }
 .hero__visual:focus-visible { outline: 2px dashed var(--blue); outline-offset: -12%; border-radius: 50%; }
@@ -470,14 +493,14 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   position: absolute;
   inset: 30%;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #EAF2FF, #8FB5F0 25%, #2B5FC4 60%, #0A1430 85%);
+  background: radial-gradient(circle at 35% 30%, #FFFFFF, color-mix(in srgb, var(--blue) 70%, #FFFFFF) 22%, color-mix(in srgb, var(--blue) 70%, #000000) 62%, #020B09 88%);
 }
 .hero__visual.no-webgl .hero__fallback span {
   position: absolute;
   inset: -20% -45%;
   border-radius: 50%;
-  border: 18px solid #C8D7EE;
-  border-bottom-color: #2F5EB8;
+  border: 18px solid #D5DBD8;
+  border-bottom-color: #6E7773;
   transform: rotate(-18deg) scaleY(.35);
 }
 
@@ -487,6 +510,8 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   align-items: end;
   gap: 24px 48px;
   margin-top: 40px;
+  position: relative;
+  z-index: 1;
 }
 .hero__foot::before {
   content: "";
@@ -498,8 +523,19 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
 .hero__subtitle { max-width: 42ch; color: var(--muted); font-size: clamp(17px, 1.4vw, 20px); line-height: 1.5; }
 .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; }
 
-/* 6. Sobre (faixa clara) ------------------------------------------------ */
+/* 6. Sobre ----------------------------------------------------------------- */
 .about { background: var(--paper); color: var(--paper-ink); }
+:root:not([data-theme$="-light"]) .about {
+  --paper: var(--hero-bg, var(--ink-alt));
+  --paper-ink: var(--text);
+  --paper-muted: var(--muted);
+  --paper-line: var(--line);
+  --blue-ink: var(--accent-text);
+  background:
+    radial-gradient(ellipse 50% 40% at 22% 62%, color-mix(in srgb, var(--blue) 6%, transparent), transparent 70%),
+    var(--paper);
+}
+:root:not([data-theme$="-light"]) .values { border-top-color: var(--line-2); }
 .about .section-label { border-top-color: var(--paper-line); color: var(--paper-muted); }
 .about__headline {
   max-width: 17ch;
@@ -541,7 +577,9 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   position: relative;
   aspect-ratio: 4 / 5;
   border-radius: 4px;
+  border: 1px solid var(--paper-line);
   background: radial-gradient(ellipse 70% 55% at 50% 60%, color-mix(in srgb, var(--blue) 18%, var(--scene-base, #0D1220)), var(--scene-base, #0D1220) 70%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 40px 80px -40px rgba(0, 0, 0, .7);
   perspective: 1400px;
   overflow: hidden;
 }
@@ -685,7 +723,81 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   transition: opacity .6s var(--ease), transform 1s var(--ease);
 }
 .service-preview__frame img.is-active { opacity: 1; transform: none; }
-.service-preview__caption { display: flex; justify-content: space-between; margin-top: 14px; color: var(--muted); font: 400 13px/1.4 var(--mono); }
+.service-preview__caption { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; color: var(--muted); font: 400 13px/1.4 var(--mono); }
+.service-preview__hint { display: none; }
+.service-preview__canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s var(--ease); }
+/* Com a cena 3D ativa, as ilustrações viram reserva e o palco ganha luz própria. */
+.service-preview__frame.is-3d {
+  cursor: grab;
+  touch-action: pan-y;
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 58%, color-mix(in srgb, var(--blue) 10%, transparent), transparent 72%),
+    linear-gradient(var(--line) 1px, transparent 1px) 0 100% / 100% 20%,
+    var(--ink-alt);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.service-preview__frame.is-3d.is-dragging { cursor: grabbing; }
+.service-preview__frame.is-3d img { display: none; }
+.service-preview__frame.is-3d .service-preview__canvas { opacity: 1; }
+.has-services-3d .service-preview__hint { display: inline; }
+.has-services-3d .service-preview__hint::before { content: "↔ "; color: var(--accent-text); }
+:root[data-theme$="-light"] .service-preview__frame.is-3d { background: radial-gradient(ellipse 60% 50% at 50% 58%, color-mix(in srgb, var(--blue) 14%, transparent), transparent 72%), var(--ink-2); }
+.service { cursor: pointer; }
+
+/* 7c. Processo: trilha que acende com a rolagem ------------------------- */
+.process { background: var(--hero-bg, var(--ink-alt)); border-top: 1px solid var(--line); overflow: hidden; }
+.process__head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px 64px; align-items: end; }
+.process__head .section-title { max-width: 13ch; }
+.process__track { --p: 0; position: relative; margin-top: clamp(64px, 8vw, 120px); }
+.process__rail {
+  position: absolute;
+  left: 7px; right: 20%;
+  top: 7px;
+  height: 1px;
+  background: var(--line-2);
+}
+.process__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--blue);
+  box-shadow: 0 0 18px var(--blue);
+  transform: scaleX(var(--p));
+  transform-origin: left;
+}
+/* O ponto quadrado da marca percorre a trilha */
+.process__spark {
+  position: absolute;
+  top: -6px;
+  left: calc(var(--p) * 100%);
+  width: 13px; height: 13px;
+  margin-left: -6px;
+  background: var(--blue);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--blue) 18%, transparent), 0 0 30px var(--blue);
+}
+.process__steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.step { position: relative; display: grid; align-content: start; gap: 12px; padding: 44px 28px 0 0; }
+.step__node {
+  position: absolute;
+  top: 0; left: 0;
+  width: 15px; height: 15px;
+  border: 1px solid var(--line-2);
+  background: var(--hero-bg, var(--ink-alt));
+  transition: background-color .5s var(--ease), border-color .5s var(--ease), transform .6s var(--ease);
+}
+.step.is-on .step__node { background: var(--blue); border-color: var(--blue); transform: rotate(45deg); }
+.step__num { color: var(--muted); font: 400 13px/1 var(--mono); transition: color .5s var(--ease); }
+.step.is-on .step__num { color: var(--accent-text); }
+.step__title {
+  font-size: clamp(24px, 2.3vw, 34px);
+  font-weight: 740;
+  font-variation-settings: "wdth" 86;
+  letter-spacing: -.03em;
+  color: color-mix(in srgb, var(--text) 55%, transparent);
+  transition: color .6s var(--ease);
+}
+.step.is-on .step__title { color: var(--text); }
+.step__text { max-width: 30ch; color: var(--muted); font-size: 15.5px; line-height: 1.55; opacity: .75; transition: opacity .6s var(--ease); }
+.step.is-on .step__text { opacity: 1; }
 
 /* 7b. Landing pages: anatomia de uma página ------------------------------ */
 .lp { background: var(--ink-2); border-top: 1px solid var(--line); }
@@ -865,6 +977,26 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   overflow: hidden;
 }
 .project__frame img { width: 100%; height: 100%; object-fit: cover; transition: transform 1s var(--ease); }
+.project__frame, .project__stage {
+  transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .8s var(--ease), border-color .4s, box-shadow .6s var(--ease);
+}
+.project__frame.is-tilting, .project__stage.is-tilting { transition: transform .15s linear, border-color .4s, box-shadow .6s var(--ease); }
+.project__card:hover .project__frame, .project__card:hover .project__stage {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+  box-shadow: 0 30px 70px -35px color-mix(in srgb, var(--blue) 45%, transparent);
+}
+/* Reflexo de luz que acompanha o ponteiro */
+.project__frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255, 255, 255, .16), transparent 45%);
+  opacity: 0;
+  transition: opacity .5s var(--ease);
+}
+.project__frame.is-tilting::after { opacity: 1; }
 .project__card:hover .project__frame img { transform: scale(1.035); }
 .project__caption { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
 .project__index { flex: none; width: 2.6em; padding-top: .45em; color: var(--muted); font: 400 13px/1 var(--mono); }
@@ -1136,7 +1268,12 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
 .partner:hover .partner__url .icon { transform: translate(3px, -3px); }
 
 /* 10. Contato (painel escuro) ----------------------------------------- */
-.contact { background: var(--ink-2); border-top: 1px solid var(--line); }
+.contact {
+  background:
+    radial-gradient(ellipse 45% 50% at 85% 30%, color-mix(in srgb, var(--blue) 7%, transparent), transparent 70%),
+    var(--ink-2);
+  border-top: 1px solid var(--line);
+}
 .contact__grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(40px, 6vw, 96px); align-items: start; }
 .contact__title {
   max-width: 11ch;
@@ -1176,7 +1313,8 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   padding: clamp(24px, 3.2vw, 44px);
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: var(--ink);
+  background: color-mix(in srgb, var(--ink) 86%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 40px 90px -50px rgba(0, 0, 0, .8);
   color: var(--text);
 }
 .form :focus-visible { outline-color: var(--blue); }
@@ -1242,7 +1380,8 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   white-space: nowrap;
   user-select: none;
 }
-.footer__wordmark span { color: var(--accent-text); }
+.footer__wordmark { background: linear-gradient(180deg, var(--text) 30%, color-mix(in srgb, var(--text) 35%, transparent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.footer__wordmark span { color: var(--accent-text); -webkit-text-fill-color: var(--accent-text); text-shadow: 0 0 60px color-mix(in srgb, var(--blue) 55%, transparent); }
 .footer__bottom {
   display: flex;
   flex-wrap: wrap;
@@ -1391,6 +1530,25 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   .solutions__body { grid-template-columns: minmax(0, 1fr); }
   .service-preview { display: none; }
   .service__img { display: block; }
+  /* Com 3D: o palco fica preso no topo e a lista passa por baixo dele. */
+  .has-services-3d .service-preview { display: block; top: 0; z-index: 2; order: -1; margin-top: calc(-1 * (var(--nav-h) + 8px)); padding: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 8px) 0 8px; background: var(--ink); }
+  .has-services-3d .service-preview__hint { display: none; }
+  .has-services-3d .service-preview__frame { aspect-ratio: 16 / 10; }
+  .has-services-3d .service-preview__caption { margin-top: 8px; }
+  .has-services-3d .service__img { display: none; }
+  .has-services-3d .solutions__body { gap: 16px; }
+  .has-services-3d .service__name { color: color-mix(in srgb, var(--text) 38%, transparent); }
+  .has-services-3d .service.is-active .service__name { color: var(--text); }
+
+  .process__head { grid-template-columns: minmax(0, 1fr); }
+  .process__rail { display: none; }
+  .process__steps { grid-template-columns: minmax(0, 1fr); }
+  .step { padding: 0 0 36px 44px; }
+  .step::before { content: ""; position: absolute; left: 7px; top: 15px; bottom: 0; width: 1px; background: var(--line-2); }
+  .step::after { content: ""; position: absolute; left: 7px; top: 15px; bottom: 0; width: 1px; background: var(--blue); transform: scaleY(0); transform-origin: top; transition: transform .8s var(--ease); }
+  .step.is-on::after { transform: none; }
+  .step:last-child::before, .step:last-child::after { content: none; }
+  .step__text { max-width: 46ch; }
   .service__name { color: var(--text); }
   .service__name::before { transform: scale(1); }
 
@@ -1459,5 +1617,6 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
     transition-duration: .001ms !important;
     transition-delay: 0s !important;
   }
-  .js [data-intro], .js [data-reveal], .js .hero__visual, .js [data-split] .split-word > span { opacity: 1 !important; transform: none !important; }
+  .js [data-intro], .js [data-reveal], .js .hero__visual, .js .hero__canvas, .js [data-split] .split-word > span { opacity: 1 !important; transform: none !important; }
+  .project__frame, .project__stage { transform: none !important; }
 }
