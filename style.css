@@ -460,8 +460,21 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   max-width: 62vw;
   aspect-ratio: 1;
 }
-.hero__visual { cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
-.hero__visual.is-dragging { cursor: grabbing; }
+.hero__visual { pointer-events: none; -webkit-user-select: none; user-select: none; }
+/* Só o círculo do objeto recebe o toque (posição e tamanho definidos pelo scene3d.js):
+   dentro dele o gesto gira o objeto e a página não rola; fora dele, rola normalmente. */
+.hero__grab {
+  position: absolute;
+  left: 0; top: 0;
+  width: 0; height: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+.hero__visual.is-dragging .hero__grab { cursor: grabbing; }
 .hero__visual:focus-visible { outline: 2px dashed var(--blue); outline-offset: -12%; border-radius: 50%; }
 /* O título passa por cima do objeto: só as palavras recebem clique. */
 .hero__title, .hero__title .line { pointer-events: none; }

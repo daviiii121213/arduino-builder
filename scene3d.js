@@ -251,12 +251,13 @@ function baseStage(canvas, observeEl, opts = {}) {
 }
 
 /* Arrastar para girar, com inércia; teclado opcional. */
-function dragControl(el, s, { keys = false } = {}) {
+/* el recebe o toque/mouse; ui recebe as classes e o teclado (por padrão, o mesmo). */
+function dragControl(el, s, { keys = false, ui = el } = {}) {
   const d = { yaw: 0, pitch: 0, vel: 0, active: false, px: 0, py: 0, moved: false };
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button > 0) return;
     d.active = true; d.px = e.clientX; d.py = e.clientY; d.vel = 0;
-    el.classList.add('is-dragging');
+    ui.classList.add('is-dragging');
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* sem captura */ }
     wake();
   });
@@ -267,20 +268,20 @@ function dragControl(el, s, { keys = false } = {}) {
     d.yaw += dx * 0.01;
     d.pitch = clamp(d.pitch + dy * 0.007, -0.9, 0.9);
     d.vel = lerp(d.vel, dx * 0.01, 0.5);
-    if (!d.moved && Math.abs(dx) + Math.abs(dy) > 2) { d.moved = true; el.classList.add('was-dragged'); }
+    if (!d.moved && Math.abs(dx) + Math.abs(dy) > 2) { d.moved = true; ui.classList.add('was-dragged'); }
     s.dirty = true;
     wake();
   });
-  const end = () => { if (!d.active) return; d.active = false; el.classList.remove('is-dragging'); if (RM.matches) d.vel = 0; wake(); };
+  const end = () => { if (!d.active) return; d.active = false; ui.classList.remove('is-dragging'); if (RM.matches) d.vel = 0; wake(); };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
   el.addEventListener('lostpointercapture', end);
   if (keys) {
-    el.addEventListener('keydown', (e) => {
+    ui.addEventListener('keydown', (e) => {
       const step = { ArrowLeft: [-0.35, 0], ArrowRight: [0.35, 0], ArrowUp: [0, -0.2], ArrowDown: [0, 0.2] }[e.key];
       if (!step) return;
       e.preventDefault();
-      el.classList.add('was-dragged');
+      ui.classList.add('was-dragged');
       d.yaw += step[0];
       d.pitch = clamp(d.pitch + step[1], -0.9, 0.9);
       s.dirty = true;
@@ -432,7 +433,7 @@ async function createHero() {
   document.addEventListener('devgenius:theme', applyTheme);
 
   // Posição: o objeto fica no lugar do elemento .hero__visual (layout em CSS)
-  const place = { x: 0, y: 0, s: 1, visH: 1 };
+  const place = { x: 0, y: 0, s: 1, visH: 1, vx: 0, vy: 0, W: 1, H: 1 };
   s.resize = () => {
     const hr = hero.getBoundingClientRect();
     const vr = visual.getBoundingClientRect();
@@ -447,6 +448,10 @@ async function createHero() {
     place.y = -((vr.top - hr.top + vr.height / 2) / H - 0.5) * visH;
     place.s = ((vr.width / W) * visW * 0.5) / 2.25;
     place.visH = visH;
+    place.vx = vr.left - hr.left;
+    place.vy = vr.top - hr.top;
+    place.W = W;
+    place.H = H;
     s.dirty = true;
     wake();
   };
@@ -462,7 +467,33 @@ async function createHero() {
     glass.needsUpdate = true;
   };
 
-  const drag = dragControl(visual, s, { keys: true });
+  // Área de toque: um círculo do tamanho do objeto na tela. Tocando dentro dele,
+  // o dedo só gira o objeto (a página não rola); fora dele, a rolagem é normal.
+  let grab = visual.querySelector('[data-hero-grab]');
+  if (!grab) {
+    grab = document.createElement('span');
+    grab.className = 'hero__grab';
+    grab.setAttribute('data-hero-grab', '');
+    grab.setAttribute('aria-hidden', 'true');
+    visual.appendChild(grab);
+  }
+  const HIT_R = 1.45; // raio do anel com o halo, em unidades da cena
+  const hit = { x: NaN, y: NaN, r: NaN };
+  const proj = new T.Vector3();
+  const updateHit = (sc) => {
+    proj.copy(rig.position).project(camera);
+    const cx = ((proj.x + 1) / 2) * place.W - place.vx;
+    const cy = ((1 - proj.y) / 2) * place.H - place.vy;
+    const dist = camera.position.distanceTo(rig.position);
+    const r = ((HIT_R * sc) / (2 * dist * Math.tan(T.MathUtils.degToRad(camera.fov / 2)))) * place.H;
+    if (Math.abs(cx - hit.x) < 0.5 && Math.abs(cy - hit.y) < 0.5 && Math.abs(r - hit.r) < 0.5) return;
+    hit.x = cx; hit.y = cy; hit.r = r;
+    grab.style.width = grab.style.height = `${(r * 2).toFixed(1)}px`;
+    grab.style.transform = `translate(${(cx - r).toFixed(1)}px, ${(cy - r).toFixed(1)}px)`;
+  };
+  visual.classList.add('has-grab');
+
+  const drag = dragControl(grab, s, { keys: true, ui: visual });
 
   // Entrada (depois da tela de carregamento) e reabertura
   let introStart = null;
@@ -532,6 +563,7 @@ async function createHero() {
     camera.lookAt(0, 0, 0);
 
     renderer.render(scene, camera);
+    updateHit(sc);
     s.dirty = false;
     const introRunning = introStart !== null && now - introStart < 2.7;
     return animating || inertia || introRunning || (!ready && !reduced);
