@@ -74,6 +74,20 @@ Os temas são definidos no início do `style.css`, pelo atributo `data-theme` da
 
 Tudo fica em `scene3d.js`. O hero está em `createHero()` e as apresentações dos serviços em `createServices()`, uma por bloco (`01 Sites` a `04 Automações`). As cores vêm do tema (`--blue` no CSS), então trocar a paleta muda também os objetos. O Three.js em `vendor/` é um recorte só com o que o site usa; para usar outra classe do Three.js, gere o arquivo de novo incluindo a exportação dela.
 
+### Idioma (português e inglês)
+
+O HTML é escrito em português. O `i18n.js` traduz a página para inglês com o dicionário `EN` (texto em português → inglês), inclusive o que o `script.js` monta depois. O idioma vem de `?lang=en`/`?lang=pt` no endereço, da última escolha salva ou do idioma do navegador (português → pt, outro → en). O botão PT/EN fica no menu, no menu móvel e no rodapé. Ao mudar um texto no HTML, atualize a chave no `i18n.js`.
+
+### Depoimentos
+
+A seção só aparece quando a lista `TESTIMONIALS` (no `script.js`) tem itens. Use apenas relatos reais, com autorização. Campos: nome, cargo, empresa, texto, trecho em destaque, versão em inglês aprovada (opcional), projeto, foto (opcional), onde foi escrito, link do original e data. O modelo de mensagem para pedir depoimentos está em `docs/pedido-de-depoimento.md`.
+
+### Formulário por e-mail e estatísticas
+
+- `CONTACT_CONFIG.formEndpoint`: cole o endereço do formulário do Formspree (grátis) para receber as mensagens por e-mail. Vazio, o formulário abre o WhatsApp como antes.
+- `ANALYTICS_CONFIG`: cole o id do site no Umami Cloud (grátis) ou o domínio no Plausible. Vazio, nada é carregado. Eventos: whatsapp, contato, formulario, projeto, abertura-pulada e idioma. Nenhum dos dois usa cookies.
+- O botão fixo "Conversar no WhatsApp" aparece no celular e no tablet depois do hero e some na área de contato.
+
 ### Abertura em vídeo
 
 Os vídeos ficam em `assets/video/` (`teaser-pc.mp4` 1280×720 e `teaser-mobile.mp4` 720×1280, H.264 + AAC, com `-movflags +faststart`). O formato é escolhido pela proporção da tela. Os tempos ficam em `TEASER_START_MS`, `TEASER_HOLD_MS` (espera extra pela cena 3D no último quadro) e `TEASER_MAX_MS` no `script.js`. O botão "Ver abertura", no rodapé, toca o teaser de novo.

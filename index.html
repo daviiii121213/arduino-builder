@@ -108,6 +108,8 @@
       </feComponentTransfer>
     </filter>
     <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4.5H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19.5 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M10 6C6.5 7.2 4.5 9.8 4.5 13.4V18h5.2v-5.2H7.3c.2-2 1.3-3.4 3.4-4.3L10 6Zm9.5 0C16 7.2 14 9.8 14 13.4V18h5.2v-5.2h-2.4c.2-2 1.3-3.4 3.4-4.3L19.5 6Z" fill="currentColor"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 8v5m0 3.5v.5M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
 
@@ -152,6 +154,8 @@
         <span class="nav__indicator" aria-hidden="true"></span>
       </nav>
 
+      <a class="lang-switch" href="?lang=en" hreflang="en" lang="en" data-lang-switch aria-label="Read this site in English">EN</a>
+
       <a class="nav__cta" href="#contato">Fale com a DevGenius</a>
 
       <button class="burger" type="button" aria-expanded="false" aria-controls="menu-mobile" aria-label="Abrir menu">
@@ -172,6 +176,7 @@
       </ul>
       <div class="mobile-menu__footer">
         <a href="https://www.instagram.com/devgenius_tech/" target="_blank" rel="noopener noreferrer">@devgenius_tech</a>
+        <a class="lang-switch lang-switch--menu" href="?lang=en" hreflang="en" lang="en" data-lang-switch aria-label="Read this site in English">EN</a>
         <span>34 99500781</span>
       </div>
     </nav>
@@ -530,6 +535,19 @@
       </div>
     </section>
 
+    <!-- ============================== DEPOIMENTOS ==============================
+         Só aparece quando há depoimentos reais na lista TESTIMONIALS (script.js). -->
+    <section class="section testimonials" id="depoimentos" aria-labelledby="testimonials-title" data-testimonials hidden>
+      <div class="container">
+        <p class="section-label" data-reveal><span class="mark" aria-hidden="true"></span>Depoimentos</p>
+        <div class="testimonials__head">
+          <h2 class="section-title" id="testimonials-title" data-split>Quem já tirou a ideia do papel com a gente.</h2>
+          <p class="section-intro" data-reveal>Relatos de clientes, publicados com autorização, com nome, empresa e o lugar onde foram escritos.</p>
+        </div>
+        <ul class="testimonial-list" data-testimonial-list></ul>
+      </div>
+    </section>
+
     <!-- ================================ CONTATO ================================ -->
     <section class="section contact" id="contato" aria-labelledby="contact-title">
       <div class="container contact__grid">
@@ -611,6 +629,7 @@
           <a href="#processo">Processo</a>
           <a href="#projetos">Projetos</a>
           <a href="#parceiros">Parceiros</a>
+          <a href="#depoimentos" data-testimonials-link hidden>Depoimentos</a>
           <a href="#contato">Contato</a>
         </nav>
         <div class="footer__contact">
@@ -626,6 +645,7 @@
             <svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg>
             Ver abertura
           </button>
+          <a class="lang-switch lang-switch--footer" href="?lang=en" hreflang="en" lang="en" data-lang-switch aria-label="Read this site in English">EN</a>
           <a href="#inicio" class="footer__totop">Voltar ao topo <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
         </div>
       </div>
@@ -660,6 +680,14 @@
     </div>
   </dialog>
 
+  <!-- Atalho fixo para o WhatsApp (celular e tablet) -->
+  <a class="wa-float" href="https://wa.me/553499500781" target="_blank" rel="noopener noreferrer" data-wa-float aria-hidden="true" tabindex="-1">
+    <svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>
+    <span class="wa-float__label">Conversar no WhatsApp</span>
+    <span class="sr-only"> (abre em nova aba)</span>
+  </a>
+
+  <script src="i18n.js"></script>
   <script src="script.js"></script>
   <script type="module" src="scene3d.js"></script>
 </body>

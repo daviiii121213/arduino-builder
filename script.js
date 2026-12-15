@@ -25,8 +25,53 @@
    * o visitante confirma o envio no próprio aplicativo.
    */
   const CONTACT_CONFIG = {
-    whatsapp: '553499500781'
+    whatsapp: '553499500781',
+    /*
+     * formEndpoint (opcional): endereço de um serviço de formulário, como o
+     * Formspree (https://formspree.io, plano grátis). Ex.: 'https://formspree.io/f/abcdwxyz'.
+     * Preenchido: a mensagem chega no e-mail da DevGenius e o WhatsApp vira opção.
+     * Vazio: o formulário abre o WhatsApp com a mensagem pronta (como antes).
+     */
+    formEndpoint: ''
   };
+
+  /**
+   * Estatísticas de visitas, sem cookies (não precisa de aviso de cookies).
+   * Preencha UM dos dois para ligar; vazio = nada é carregado.
+   *  - umamiWebsiteId: id do site no Umami Cloud (https://umami.is, plano grátis).
+   *  - plausibleDomain: domínio cadastrado no Plausible (https://plausible.io, pago).
+   * Eventos enviados: whatsapp (cliques em links do WhatsApp), contato (botões
+   * que levam ao formulário), formulario (envio), projeto (detalhe aberto),
+   * abertura-pulada, idioma.
+   */
+  const ANALYTICS_CONFIG = {
+    umamiWebsiteId: '',
+    umamiSrc: 'https://cloud.umami.is/script.js',
+    plausibleDomain: ''
+  };
+
+  /**
+   * Depoimentos. A seção só aparece quando esta lista tem pelo menos um item.
+   * Use apenas relatos reais, com autorização de quem escreveu.
+   *  - name, role, company: quem falou (role e company são opcionais)
+   *  - quote:     o texto, nas palavras da pessoa (pode ajustar pontuação, não o sentido)
+   *  - highlight: trecho do quote para destacar (opcional, precisa existir no quote)
+   *  - quoteEn:   versão em inglês, aprovada pela pessoa (opcional; sem ela, o original aparece)
+   *  - project:   o que a DevGenius fez (ex.: 'Site institucional')
+   *  - photo:     foto quadrada em assets/images/depoimentos/ (opcional; sem ela, iniciais)
+   *  - source:    onde foi escrito: 'WhatsApp', 'Google', 'Instagram', 'E-mail'...
+   *  - sourceUrl: link público para o original, se houver (ex.: avaliação no Google)
+   *  - date:      'AAAA-MM'
+   *
+   * Exemplo (apague as barras para usar, trocando pelos dados reais):
+   * {
+   *   name: 'Nome Sobrenome', role: 'Cargo', company: 'Empresa',
+   *   quote: 'Texto do cliente…', highlight: 'trecho em destaque',
+   *   project: 'Site institucional', photo: null,
+   *   source: 'WhatsApp', sourceUrl: null, date: '2026-11'
+   * }
+   */
+  const TESTIMONIALS = [];
 
   /**
    * Portfólio. Para adicionar um projeto, copie um objeto e ajuste os campos.
@@ -158,6 +203,17 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const prefersReduced = () => reducedMotionQuery.matches;
+  // Idioma: definido pelo i18n.js (pt ou en). t() traduz textos montados aqui.
+  const LANG = window.DG_LANG === 'en' ? 'en' : 'pt';
+  const t = (str) => (window.DG_T ? window.DG_T(str) : str);
+
+  // Estatísticas: envia um evento ao serviço configurado (se houver).
+  function track(name, data) {
+    try {
+      if (window.umami && typeof window.umami.track === 'function') window.umami.track(name, data);
+      else if (typeof window.plausible === 'function') window.plausible(name, data ? { props: data } : undefined);
+    } catch (err) { /* estatística nunca quebra o site */ }
+  }
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   const escapeHTML = (str) => String(str).replace(/[&<>"']/g, (c) => ({
@@ -372,7 +428,7 @@
             <span class="project__summary">${escapeHTML(p.summary)}</span>
             <span class="spec">
               <span class="spec__row"><span>Categoria</span><span>${escapeHTML(CATEGORY_LABELS[p.category])}</span></span>
-              <span class="spec__row"><span>Tecnologias</span><span>${p.tech.map(escapeHTML).join(' · ')}</span></span>
+              <span class="spec__row"><span>Tecnologias</span><span>${p.tech.map((x) => escapeHTML(t(x))).join(' · ')}</span></span>
             </span>
             <span class="project__more">Ver detalhes ${icon('i-arrow')}</span>
           </span>
@@ -394,7 +450,7 @@
               <span class="project__title">${escapeHTML(p.title)}</span>
               <span class="project__summary">${escapeHTML(p.summary)}</span>
               <span class="project__meta">${tag}<span>${escapeHTML(CATEGORY_LABELS[p.category])}</span></span>
-              <span class="project__tech">${p.tech.map(escapeHTML).join(' · ')}</span>
+              <span class="project__tech">${p.tech.map((x) => escapeHTML(t(x))).join(' · ')}</span>
             </span>
             <span class="project__go" aria-hidden="true">${icon('i-arrow-up-right')}</span>
           </span>
@@ -671,8 +727,17 @@
       return !msg;
     };
 
+    const viaEmail = /^https:\/\//.test(CONTACT_CONFIG.formEndpoint || '');
+    const submitBtn = $('[data-submit]', form);
+    const submitLabel = $('[data-submit-label]', form);
+    const note = $('.form__config', form);
+    if (viaEmail) {
+      if (submitLabel) submitLabel.textContent = t('Enviar mensagem');
+      if (note) note.textContent = t('Sua mensagem chega direto no e-mail da DevGenius. Se preferir, a conversa também pode seguir pelo WhatsApp.');
+    }
+
     const showStatus = (type, html) => {
-      const icons = { info: 'i-chat', error: 'i-alert' };
+      const icons = { info: 'i-chat', error: 'i-alert', success: 'i-check' };
       status.className = `form__status form__status--${type}`;
       status.innerHTML = `${icon(icons[type])}<span>${html}</span>`;
       status.hidden = false;
@@ -691,19 +756,51 @@
       if (results.includes(false)) {
         const firstInvalid = inputs[results.indexOf(false)];
         firstInvalid.focus();
-        showStatus('error', 'Revise os campos destacados antes de enviar.');
+        showStatus('error', t('Revise os campos destacados antes de enviar.'));
         return;
       }
 
       const data = Object.fromEntries(new FormData(form).entries());
-      const text = [
+      const text = (LANG === 'en' ? [
+        `Hi, DevGenius! My name is ${data.nome.trim()}.`,
+        `Email: ${data.email.trim()}`,
+        `Subject: ${data.assunto.trim()}`
+      ] : [
         `Olá, DevGenius! Meu nome é ${data.nome.trim()}.`,
         `E-mail: ${data.email.trim()}`,
-        `Assunto: ${data.assunto.trim()}`,
-        '',
-        data.mensagem.trim()
-      ].join('\n');
+        `Assunto: ${data.assunto.trim()}`
+      ]).concat(['', data.mensagem.trim()]).join('\n');
       const url = `https://wa.me/${CONTACT_CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
+      const waButton = (label) =>
+        `<a class="btn btn--small btn--primary form__status__link" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">` +
+        `${icon('i-chat')}<span>${escapeHTML(label)}</span></a>`;
+
+      if (viaEmail) {
+        submitBtn.disabled = true;
+        submitBtn.setAttribute('aria-busy', 'true');
+        showStatus('info', t('Enviando sua mensagem…'));
+        const body = new FormData(form);
+        body.append('_subject', `Site DevGenius: ${data.assunto.trim()}`);
+        body.append('idioma', LANG);
+        fetch(CONTACT_CONFIG.formEndpoint, { method: 'POST', body, headers: { Accept: 'application/json' } })
+          .then((res) => {
+            if (!res.ok) throw new Error(String(res.status));
+            track('formulario', { via: 'email' });
+            form.reset();
+            inputs.forEach((input) => input.closest('.field').classList.remove('is-valid', 'is-invalid'));
+            showStatus('success',
+              `<span>${escapeHTML(t('Mensagem enviada! A DevGenius vai responder no e-mail que você informou.'))}</span>` +
+              waButton(t('Prefere o WhatsApp? Abrir conversa')));
+          })
+          .catch(() => {
+            showStatus('error',
+              `<span>${escapeHTML(t('Não foi possível enviar agora. Você pode mandar a mesma mensagem pelo WhatsApp.'))}</span>` +
+              waButton(t('Abrir conversa no WhatsApp')));
+          })
+          .finally(() => { submitBtn.disabled = false; submitBtn.removeAttribute('aria-busy'); });
+        return;
+      }
+      track('formulario', { via: 'whatsapp' });
 
       // Tenta abrir a conversa; o botão abaixo serve de alternativa caso o navegador bloqueie.
       const opener = document.createElement('a');
@@ -714,11 +811,11 @@
       opener.click();
       opener.remove();
 
-      showStatus('info',
-        '<span>Sua mensagem está pronta no WhatsApp. Confira os dados e toque em <strong>enviar</strong> na conversa para concluir. ' +
-        'Se o WhatsApp não abriu, use o botão abaixo.</span>' +
-        `<a class="btn btn--small btn--primary form__status__link" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">` +
-        `${icon('i-chat')}<span>Abrir conversa no WhatsApp</span></a>`);
+      showStatus('info', (LANG === 'en'
+        ? '<span>Your message is ready in WhatsApp. Check the details and tap <strong>send</strong> in the chat to finish. If WhatsApp did not open, use the button below.</span>'
+        : '<span>Sua mensagem está pronta no WhatsApp. Confira os dados e toque em <strong>enviar</strong> na conversa para concluir. ' +
+          'Se o WhatsApp não abriu, use o botão abaixo.</span>') +
+        waButton(t('Abrir conversa no WhatsApp')));
     });
   }
 
@@ -740,6 +837,122 @@
         timer = setTimeout(() => { label.textContent = 'Copiar'; btn.classList.remove('is-done'); }, 2400);
       });
     });
+  }
+
+  /* 11b. Depoimentos ------------------------------------------------------ */
+  const MONTHS = {
+    pt: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  };
+
+  function testimonialCard(d, i) {
+    const quote = (LANG === 'en' && d.quoteEn) ? d.quoteEn : d.quote;
+    const lang = (LANG === 'en' && !d.quoteEn) ? ' lang="pt-BR"' : '';
+    let body = escapeHTML(quote);
+    const hl = LANG === 'en' && d.quoteEn ? d.highlightEn : d.highlight;
+    if (hl && quote.includes(hl)) body = body.replace(escapeHTML(hl), `<mark>${escapeHTML(hl)}</mark>`);
+    const initials = d.name.trim().split(/\s+/).filter(Boolean);
+    const ini = (initials[0][0] + (initials.length > 1 ? initials[initials.length - 1][0] : '')).toUpperCase();
+    const avatar = d.photo
+      ? `<img src="${escapeHTML(d.photo)}" alt="" width="96" height="96" loading="lazy" decoding="async">`
+      : `<span aria-hidden="true">${escapeHTML(ini)}</span>`;
+    const who = [d.role, d.company].filter(Boolean).map(escapeHTML).join(' · ');
+    const m = /^(\d{4})-(\d{2})$/.exec(d.date || '');
+    const when = m ? `${MONTHS[LANG][Number(m[2]) - 1]} ${m[1]}` : '';
+    const src = d.source ? `${escapeHTML(t('via'))} ${escapeHTML(d.source)}` : '';
+    const srcHTML = d.sourceUrl
+      ? `<a href="${escapeHTML(d.sourceUrl)}" target="_blank" rel="noopener noreferrer">${src || escapeHTML(t('ver original'))}${icon('i-arrow-up-right')}<span class="sr-only"> ${escapeHTML(t('(abre em nova aba)'))}</span></a>`
+      : src;
+    const meta = [srcHTML, when].filter(Boolean).join('<span aria-hidden="true"> · </span>');
+    return `
+      <li class="testimonial${i === 0 ? ' testimonial--featured' : ''}" data-reveal>
+        <figure>
+          <svg class="testimonial__mark icon" aria-hidden="true"><use href="#i-quote"/></svg>
+          <blockquote class="testimonial__quote"${lang}><p>${body}</p></blockquote>
+          <figcaption class="testimonial__who">
+            <span class="testimonial__avatar">${avatar}</span>
+            <span class="testimonial__id"><strong>${escapeHTML(d.name)}</strong>${who ? `<span>${who}</span>` : ''}</span>
+          </figcaption>
+          <p class="testimonial__meta">${d.project ? `<span class="tag">${escapeHTML(t(d.project))}</span>` : ''}${meta ? `<span>${meta}</span>` : ''}</p>
+        </figure>
+      </li>`;
+  }
+
+  function initTestimonials() {
+    const section = $('[data-testimonials]');
+    const list = $('[data-testimonial-list]');
+    const valid = TESTIMONIALS.filter((d) => d && d.name && d.quote);
+    if (!section || !list || !valid.length) return;
+    list.innerHTML = valid.map(testimonialCard).join('');
+    list.classList.toggle('is-single', valid.length === 1);
+    section.hidden = false;
+    $$('[data-testimonials-link]').forEach((a) => { a.hidden = false; });
+  }
+
+  /* 11c. Atalho fixo do WhatsApp ------------------------------------------ */
+  // Aparece depois do hero e some quando o formulário de contato está na tela.
+  function initWaFloat() {
+    const btn = $('[data-wa-float]');
+    if (!btn) return;
+    const hello = LANG === 'en'
+      ? 'Hi, DevGenius! I found you through the website and would like to talk about a project.'
+      : 'Olá, DevGenius! Vim pelo site e quero conversar sobre um projeto.';
+    btn.href = `https://wa.me/${CONTACT_CONFIG.whatsapp}?text=${encodeURIComponent(hello)}`;
+    const hero = $('.hero');
+    const contact = $('#contato');
+    const footer = $('.footer');
+    let pastHero = false;
+    let nearContact = false;
+    const update = () => {
+      const show = pastHero && !nearContact && !document.body.classList.contains('is-locked');
+      btn.classList.toggle('is-visible', show);
+      btn.setAttribute('aria-hidden', String(!show));
+      btn.tabIndex = show ? 0 : -1;
+    };
+    if (!('IntersectionObserver' in window)) { pastHero = true; update(); return; }
+    if (hero) new IntersectionObserver(([e]) => { pastHero = !e.isIntersecting; update(); }, { threshold: 0.15 }).observe(hero);
+    const seen = new Set();
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target)));
+      nearContact = seen.size > 0;
+      update();
+    });
+    [contact, footer].filter(Boolean).forEach((el) => io.observe(el));
+    // O menu móvel e o detalhe de projeto travam a página: o atalho sai junto.
+    new MutationObserver(update).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  /* 11d. Estatísticas ------------------------------------------------------ */
+  function initAnalytics() {
+    const c = ANALYTICS_CONFIG;
+    const add = (src, attrs) => {
+      const sc = document.createElement('script');
+      sc.defer = true;
+      sc.src = src;
+      Object.entries(attrs).forEach(([k, v]) => sc.setAttribute(k, v));
+      document.head.appendChild(sc);
+    };
+    if (c.umamiWebsiteId) add(c.umamiSrc, { 'data-website-id': c.umamiWebsiteId });
+    else if (c.plausibleDomain) add('https://plausible.io/js/script.js', { 'data-domain': c.plausibleDomain });
+    else return;
+
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a, button');
+      if (!a) return;
+      const href = a.getAttribute('href') || '';
+      if (/wa\.me\//.test(href)) {
+        const where = a.closest('[data-wa-float]') ? 'atalho' : a.closest('.footer') ? 'rodape' : a.closest('.form') ? 'formulario' : 'pagina';
+        track('whatsapp', { local: where });
+      } else if (href === '#contato') {
+        track('contato', { local: a.closest('.hero') ? 'hero' : a.closest('.nav') ? 'menu' : 'pagina' });
+      } else if (a.matches('[data-lang-switch]')) {
+        track('idioma', { para: LANG === 'en' ? 'pt' : 'en' });
+      } else if (a.closest('[data-project]')) {
+        track('projeto', { id: a.closest('[data-project]').getAttribute('data-project') || '' });
+      } else if (a.matches('[data-teaser-skip]')) {
+        track('abertura-pulada');
+      }
+    }, true);
   }
 
   /* 12. Inicialização ----------------------------------------------------- */
@@ -889,7 +1102,7 @@
       v.muted = !v.muted;
       if (!v.muted && v.paused) v.play().catch(() => {});
       sound.setAttribute('aria-pressed', String(!v.muted));
-      sound.textContent = v.muted ? 'Ativar som' : 'Som ligado';
+      sound.textContent = t(v.muted ? 'Ativar som' : 'Som ligado');
     };
     const onError = () => finish(false);
     const onEnded = () => {
@@ -1018,8 +1231,8 @@
     const year = $('[data-year]');
     if (year) year.textContent = String(new Date().getFullYear());
 
-    const steps = [initTheme, initReplay, initNav, initReveal, initEvolution, initSolutions, initProcess, initLanding, initProjects, initProjectTilt, initNotebook,
-      initContactForm, initCopy];
+    const steps = [initTheme, initReplay, initNav, initTestimonials, initReveal, initEvolution, initSolutions, initProcess, initLanding, initProjects, initProjectTilt, initNotebook,
+      initContactForm, initCopy, initWaFloat, initAnalytics];
     steps.forEach((fn) => {
       try { fn(); } catch (err) { /* Um módulo com falha não interrompe os demais. */ }
     });
