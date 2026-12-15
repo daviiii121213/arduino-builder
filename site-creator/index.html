@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Site Creator · DevGenius</title>
+  <meta name="description" content="Configure sua landing page em cinco passos e gere um prompt completo para criar o site no ChatGPT.">
+  <meta name="theme-color" content="#07090E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307090E'/%3E%3Cpath d='M9 9h8a7 7 0 010 14H9z' fill='none' stroke='%23A6FF00' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="creator.css">
+</head>
+<body>
+  <div class="sc" id="sc">
+    <header class="sc-top">
+      <a class="sc-brand" href="./" aria-label="DevGenius Site Creator — início">
+        <svg class="sc-brand__mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M9 9h8a7 7 0 010 14H9z"/></svg>
+        <span class="sc-brand__name">DevGenius</span>
+        <span class="sc-brand__product">Site Creator</span>
+      </a>
+      <button class="sc-link" type="button" data-reset>Recomeçar</button>
+    </header>
+
+    <nav class="sc-steps" aria-label="Etapas">
+      <ol>
+        <li><button type="button" data-goto="1"><span>1</span>Segmento</button></li>
+        <li><button type="button" data-goto="2"><span>2</span>Estilo e frases</button></li>
+        <li><button type="button" data-goto="3"><span>3</span>Editor</button></li>
+        <li><button type="button" data-goto="4"><span>4</span>Botões</button></li>
+        <li><button type="button" data-goto="5"><span>5</span>Prompt</button></li>
+      </ol>
+    </nav>
+
+    <main class="sc-main">
+      <!-- 1. SEGMENTO -->
+      <section class="sc-panel" data-step="1" aria-labelledby="t1">
+        <header class="sc-head">
+          <p class="sc-kicker">Etapa 1 de 5</p>
+          <h1 id="t1">Qual é o segmento do site?</h1>
+          <p>Escolha o tipo de negócio. Isso define os modelos visuais, as frases sugeridas e as imagens.</p>
+        </header>
+        <div class="sc-grid sc-grid--seg" data-segments></div>
+      </section>
+
+      <!-- 2. ESTILO E FRASES -->
+      <section class="sc-panel" data-step="2" aria-labelledby="t2" hidden>
+        <header class="sc-head">
+          <p class="sc-kicker">Etapa 2 de 5 · <span data-seg-name></span></p>
+          <h1 id="t2">Estilo visual e frases</h1>
+          <p>Escolha a direção de design. Depois, se quiser, use uma frase pronta como ponto de partida: tudo continua editável.</p>
+        </header>
+        <h2 class="sc-sub">Modelo visual</h2>
+        <div class="sc-grid sc-grid--models" data-models></div>
+        <p class="sc-note" data-palette-note hidden>
+          Você já ajustou as cores manualmente, por isso elas foram mantidas.
+          <button type="button" class="sc-link" data-apply-palette>Usar a paleta deste modelo</button>
+        </p>
+        <h2 class="sc-sub">Frases sugeridas</h2>
+        <div class="sc-phrases" data-phrases></div>
+        <div class="sc-actions"><button class="sc-btn" type="button" data-goto="3">Continuar para o editor</button></div>
+      </section>
+
+      <!-- 3. EDITOR -->
+      <section class="sc-panel sc-panel--split" data-step="3" aria-labelledby="t3" hidden>
+        <div class="sc-col">
+          <header class="sc-head">
+            <p class="sc-kicker">Etapa 3 de 5</p>
+            <h1 id="t3">Personalize cada seção</h1>
+          </header>
+          <div class="sc-tabs" role="tablist" aria-label="Seções do site">
+            <button role="tab" type="button" id="tab-hero" aria-controls="tp-hero" data-tab="hero">Hero</button>
+            <button role="tab" type="button" id="tab-sobre" aria-controls="tp-sobre" data-tab="sobre">Sobre</button>
+            <button role="tab" type="button" id="tab-rodape" aria-controls="tp-rodape" data-tab="rodape">Rodapé</button>
+          </div>
+
+          <div class="sc-tabpanel" role="tabpanel" id="tp-hero" aria-labelledby="tab-hero" data-tabpanel="hero">
+            <label class="sc-field"><span>Título</span><input type="text" data-bind="hero.title" maxlength="120" placeholder="Ex.: Tecnologia que impulsiona o seu negócio"></label>
+            <label class="sc-field"><span>Subtítulo</span><textarea rows="2" data-bind="hero.subtitle" maxlength="240" placeholder="Uma frase curta que explica o que você oferece"></textarea></label>
+            <div class="sc-field"><span>Imagem</span><div class="sc-pick" data-pick="hero"></div></div>
+            <div class="sc-field">
+              <span>Botão principal</span>
+              <div class="sc-btnrow" data-btnrow="primary">
+                <input type="text" data-bind="buttons.primary.text" maxlength="40" aria-label="Texto do botão principal">
+                <button type="button" class="sc-chip" data-action-open="primary">Ação…</button>
+              </div>
+              <small class="sc-hint" data-action-summary="primary"></small>
+            </div>
+            <div class="sc-field">
+              <label class="sc-switch"><input type="checkbox" data-bind="buttons.secondary.enabled"><span>Botão secundário (opcional)</span></label>
+              <div class="sc-btnrow" data-btnrow="secondary" data-when="buttons.secondary.enabled">
+                <input type="text" data-bind="buttons.secondary.text" maxlength="40" aria-label="Texto do botão secundário">
+                <button type="button" class="sc-chip" data-action-open="secondary">Ação…</button>
+              </div>
+              <small class="sc-hint" data-action-summary="secondary" data-when="buttons.secondary.enabled"></small>
+            </div>
+            <div class="sc-colors">
+              <label class="sc-color"><span>Cor de fundo</span><input type="color" data-bind="hero.bg" data-color><input type="text" data-hex="hero.bg" maxlength="7" spellcheck="false" aria-label="Cor de fundo do Hero em hexadecimal"></label>
+              <label class="sc-color"><span>Cor dos textos</span><input type="color" data-bind="hero.text" data-color><input type="text" data-hex="hero.text" maxlength="7" spellcheck="false" aria-label="Cor dos textos do Hero em hexadecimal"></label>
+            </div>
+          </div>
+
+          <div class="sc-tabpanel" role="tabpanel" id="tp-sobre" aria-labelledby="tab-sobre" data-tabpanel="sobre" hidden>
+            <label class="sc-field"><span>Título</span><input type="text" data-bind="about.title" maxlength="120" placeholder="Ex.: Quem somos"></label>
+            <label class="sc-field"><span>Descrição</span><textarea rows="5" data-bind="about.desc" maxlength="1200" placeholder="Conte quem é a empresa e como trabalha"></textarea></label>
+            <div class="sc-field"><span>Imagem (opcional)</span><div class="sc-pick" data-pick="about"></div></div>
+            <div class="sc-colors">
+              <label class="sc-color"><span>Cor de fundo</span><input type="color" data-bind="about.bg" data-color><input type="text" data-hex="about.bg" maxlength="7" spellcheck="false" aria-label="Cor de fundo do Sobre em hexadecimal"></label>
+              <label class="sc-color"><span>Cor dos textos</span><input type="color" data-bind="about.text" data-color><input type="text" data-hex="about.text" maxlength="7" spellcheck="false" aria-label="Cor dos textos do Sobre em hexadecimal"></label>
+            </div>
+          </div>
+
+          <div class="sc-tabpanel" role="tabpanel" id="tp-rodape" aria-labelledby="tab-rodape" data-tabpanel="rodape" hidden>
+            <label class="sc-field"><span>Nome da empresa</span><input type="text" data-bind="footer.company" maxlength="80"></label>
+            <div class="sc-two">
+              <label class="sc-field"><span>Telefone</span><input type="tel" data-bind="footer.phone" maxlength="30" placeholder="(34) 3333-3333"></label>
+              <label class="sc-field"><span>WhatsApp</span><input type="tel" data-bind="footer.whatsapp" maxlength="30" placeholder="(34) 99999-9999"></label>
+            </div>
+            <label class="sc-field"><span>E-mail</span><input type="email" data-bind="footer.email" maxlength="120" placeholder="contato@empresa.com.br"></label>
+            <fieldset class="sc-field sc-socials"><legend>Redes sociais <small>(endereço completo do perfil)</small></legend><div data-socials></div></fieldset>
+            <label class="sc-field"><span>Endereço</span><textarea rows="2" data-bind="footer.address" maxlength="240"></textarea></label>
+            <div class="sc-colors">
+              <label class="sc-color"><span>Cor de fundo</span><input type="color" data-bind="footer.bg" data-color><input type="text" data-hex="footer.bg" maxlength="7" spellcheck="false" aria-label="Cor de fundo do Rodapé em hexadecimal"></label>
+              <label class="sc-color"><span>Cor dos textos</span><input type="color" data-bind="footer.text" data-color><input type="text" data-hex="footer.text" maxlength="7" spellcheck="false" aria-label="Cor dos textos do Rodapé em hexadecimal"></label>
+            </div>
+          </div>
+
+          <div class="sc-actions">
+            <button class="sc-btn sc-btn--ghost" type="button" data-goto="2">Voltar</button>
+            <button class="sc-btn" type="button" data-goto="4">Configurar botões</button>
+          </div>
+        </div>
+        <aside class="sc-col sc-col--preview" data-preview-host></aside>
+      </section>
+
+      <!-- 4. BOTÕES -->
+      <section class="sc-panel sc-panel--split" data-step="4" aria-labelledby="t4" hidden>
+        <div class="sc-col">
+          <header class="sc-head">
+            <p class="sc-kicker">Etapa 4 de 5</p>
+            <h1 id="t4">Configure os botões</h1>
+            <p>Ajuste a aparência de cada botão. Para definir o que ele faz, <strong>clique com o botão direito</strong> nele (na prévia ou aqui) ou toque em “Ação…”.</p>
+          </header>
+          <div data-btn-editors></div>
+          <div class="sc-actions">
+            <button class="sc-btn sc-btn--ghost" type="button" data-goto="3">Voltar</button>
+            <button class="sc-btn" type="button" data-goto="5">Gerar prompt</button>
+          </div>
+        </div>
+        <aside class="sc-col sc-col--preview" data-preview-host></aside>
+      </section>
+
+      <!-- 5. PROMPT -->
+      <section class="sc-panel" data-step="5" aria-labelledby="t5" hidden>
+        <header class="sc-head">
+          <p class="sc-kicker">Etapa 5 de 5</p>
+          <h1 id="t5">Seu prompt está pronto</h1>
+          <p>Copie e cole no ChatGPT. Ele descreve exatamente as escolhas que você fez: textos, cores, imagens e o comportamento de cada botão.</p>
+        </header>
+        <ul class="sc-checks" data-checks></ul>
+        <div class="sc-promptbar">
+          <button class="sc-btn" type="button" data-copy>Copiar prompt</button>
+          <button class="sc-btn sc-btn--ghost" type="button" data-download>Baixar .txt</button>
+          <span class="sc-count" data-count></span>
+        </div>
+        <textarea class="sc-prompt" data-prompt readonly spellcheck="false" aria-label="Prompt gerado"></textarea>
+        <div class="sc-files" data-files></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal de ação do botão -->
+  <div class="sc-modal" data-modal hidden>
+    <div class="sc-modal__backdrop" data-modal-close></div>
+    <form class="sc-modal__card" role="dialog" aria-modal="true" aria-labelledby="mtitle" data-modal-form novalidate>
+      <header>
+        <p class="sc-kicker" data-modal-kicker></p>
+        <h2 id="mtitle">O que este botão faz?</h2>
+      </header>
+      <div class="sc-opts">
+        <label class="sc-opt"><input type="radio" name="atype" value="section"><span><b>Ir para outra seção</b><small>Rola a página até a seção escolhida.</small></span></label>
+        <div class="sc-optbody" data-for="section">
+          <label class="sc-field"><span>Seção de destino</span><select name="section" data-sections></select></label>
+        </div>
+        <label class="sc-opt"><input type="radio" name="atype" value="whatsapp"><span><b>Abrir WhatsApp</b><small>Abre uma conversa com o número informado.</small></span></label>
+        <div class="sc-optbody" data-for="whatsapp">
+          <label class="sc-field"><span>Número com DDD</span><input type="tel" name="whatsapp" placeholder="(34) 99999-9999"></label>
+          <label class="sc-field"><span>Mensagem inicial (opcional)</span><input type="text" name="message" maxlength="200"></label>
+        </div>
+        <label class="sc-opt"><input type="radio" name="atype" value="link"><span><b>Abrir link externo</b><small>Leva a outro site ou página.</small></span></label>
+        <div class="sc-optbody" data-for="link">
+          <label class="sc-field"><span>Endereço (URL)</span><input type="url" name="url" placeholder="https://"></label>
+          <label class="sc-switch"><input type="checkbox" name="newTab"><span>Abrir em nova aba</span></label>
+        </div>
+        <label class="sc-opt"><input type="radio" name="atype" value="phone"><span><b>Fazer ligação telefônica</b><small>Inicia uma chamada no celular.</small></span></label>
+        <div class="sc-optbody" data-for="phone">
+          <label class="sc-field"><span>Número com DDD</span><input type="tel" name="phone" placeholder="(34) 3333-3333"></label>
+        </div>
+      </div>
+      <p class="sc-result" data-modal-result aria-live="polite"></p>
+      <footer>
+        <button class="sc-btn sc-btn--ghost" type="button" data-modal-close>Cancelar</button>
+        <button class="sc-btn" type="submit">Salvar ação</button>
+      </footer>
+    </form>
+  </div>
+
+  <div class="sc-toast" data-toast role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="creator.js"></script>
+</body>
+</html>
