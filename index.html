@@ -50,9 +50,34 @@
       var tema = localStorage.getItem('devgenius-tema');
       if (/^(blue|green)-(dark|light)$/.test(tema)) document.documentElement.setAttribute('data-theme', tema);
     } catch (e) {}
+    // Abertura em vídeo: uma vez por sessão, nunca com movimento reduzido ou economia de dados.
+    try {
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches &&
+          !(navigator.connection && navigator.connection.saveData) &&
+          !sessionStorage.getItem('devgenius-teaser')) document.documentElement.classList.add('teaser-on');
+    } catch (e) {}
   </script>
 </head>
 <body>
+  <div class="teaser" data-teaser>
+    <video class="teaser__video" data-teaser-video muted playsinline preload="auto" aria-label="Abertura em vídeo da DevGenius"></video>
+    <div class="teaser__ui">
+      <button class="teaser__btn" type="button" data-teaser-sound aria-pressed="false">Ativar som</button>
+      <button class="teaser__btn" type="button" data-teaser-skip>Pular abertura</button>
+    </div>
+  </div>
+  <script>
+    // Começa a baixar o vídeo certo (16:9 ou 9:16) antes do resto da página.
+    (function () {
+      if (!document.documentElement.classList.contains('teaser-on')) return;
+      var v = document.querySelector('[data-teaser-video]');
+      var kind = innerWidth / innerHeight < 1 ? 'mobile' : 'pc';
+      v.poster = 'assets/video/teaser-' + kind + '-poster.jpg';
+      v.src = 'assets/video/teaser-' + kind + '.mp4';
+      v.autoplay = true;
+    })();
+  </script>
+
   <div class="loader" data-loader role="status" aria-live="polite" aria-label="Carregando o site da DevGenius">
     <div class="loader__inner">
       <img class="loader__logo" src="assets/logos/devgenius-logo.svg" width="112" height="112" alt="DevGenius">

@@ -1461,6 +1461,49 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
 .loader__bar span { position: absolute; inset: 0; background: var(--blue); transform: scaleX(var(--p, 0)); transform-origin: left; }
 .loader__count { color: var(--muted); font: 500 13px/1 var(--mono); font-variant-numeric: tabular-nums; }
 
+/* Abertura em vídeo (teaser de 5 s que emenda no hero) ------------------- */
+.teaser { display: none; }
+.teaser-on .teaser {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  display: block;
+  background: #000;
+  opacity: 1;
+  transition: opacity .7s var(--ease-io), visibility 0s;
+  /* Segurança: se o script falhar, a abertura some sozinha. */
+  animation: loaderFailsafe 0s 12s forwards;
+}
+html.teaser-on .loader { display: none; }
+.teaser.is-done { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .7s var(--ease-io), visibility 0s .7s; }
+.teaser__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.teaser__ui {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  animation: teaserUi .5s ease .8s forwards;
+}
+.teaser__btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .45);
+  color: #fff;
+  font: 600 13px/1 var(--mono);
+  letter-spacing: .02em;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.teaser__btn:hover, .teaser__btn[aria-pressed="true"] { background: #A6FF00; border-color: #A6FF00; color: #001B16; }
+.teaser__btn:focus-visible { outline: 2px solid #A6FF00; outline-offset: 3px; }
+@keyframes teaserUi { to { opacity: 1; } }
+
 /* Seletor de cores (ao lado da logo) ------------------------------------ */
 .themes {
   display: flex;

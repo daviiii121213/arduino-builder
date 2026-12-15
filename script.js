@@ -831,6 +831,122 @@
     setTimeout(finish, LOADER_MAX_MS + 400);
   }
 
+  /* 13b. Abertura em vídeo -------------------------------------------- */
+  // Teaser de 5 s (16:9 no computador, 9:16 no celular) que termina no
+  // mesmo enquadramento do hero e some em fade, sem tela de carregamento.
+  // Se o vídeo não começar a tocar em TEASER_START_MS, cai na tela de carregamento.
+  const TEASER_START_MS = 2500;
+  const TEASER_HOLD_MS = 1800; // espera extra (no último quadro) pela cena 3D
+  const TEASER_MAX_MS = 9000;
+
+  function teaserSource(v) {
+    if (v.getAttribute('src')) return;
+    const kind = window.innerWidth / window.innerHeight < 1 ? 'mobile' : 'pc';
+    v.poster = `assets/video/teaser-${kind}-poster.jpg`;
+    v.src = `assets/video/teaser-${kind}.mp4`;
+  }
+
+  function runTeaser(onEnd, onFail) {
+    const root = document.documentElement;
+    const box = $('[data-teaser]');
+    const v = box && $('[data-teaser-video]', box);
+    if (!root.classList.contains('teaser-on') || !v) return false;
+    const skip = $('[data-teaser-skip]', box);
+    const sound = $('[data-teaser-sound]', box);
+    const loader = $('[data-loader]');
+    loaderBusy = true;
+    document.body.classList.add('is-locked');
+    box.classList.remove('is-done');
+    box.removeAttribute('aria-hidden');
+    teaserSource(v);
+
+    let over = false;
+    const timers = [];
+    const onKey = (e) => { if (e.key === 'Escape') finish(true); };
+    const onSkip = () => finish(true);
+    const onSound = () => {
+      v.muted = !v.muted;
+      if (!v.muted && v.paused) v.play().catch(() => {});
+      sound.setAttribute('aria-pressed', String(!v.muted));
+      sound.textContent = v.muted ? 'Ativar som' : 'Som ligado';
+    };
+    const onError = () => finish(false);
+    const onEnded = () => {
+      const t0 = performance.now();
+      const wait = () => {
+        if (over) return;
+        if (sceneReady || root.dataset.three || performance.now() - t0 > TEASER_HOLD_MS) finish(true);
+        else setTimeout(wait, 100);
+      };
+      wait();
+    };
+    function finish(ok) {
+      if (over) return;
+      over = true;
+      timers.forEach(clearTimeout);
+      v.removeEventListener('ended', onEnded);
+      v.removeEventListener('error', onError);
+      document.removeEventListener('keydown', onKey);
+      if (skip) skip.removeEventListener('click', onSkip);
+      if (sound) sound.removeEventListener('click', onSound);
+      try { sessionStorage.setItem('devgenius-teaser', '1'); } catch (e) { /* modo privado */ }
+      loaderBusy = false;
+      document.body.classList.remove('is-locked');
+      if (!ok) {
+        v.pause();
+        root.classList.remove('teaser-on');
+        onFail();
+        return;
+      }
+      if (loader) { loader.classList.add('is-done'); loader.setAttribute('aria-hidden', 'true'); }
+      box.classList.add('is-done');
+      box.setAttribute('aria-hidden', 'true');
+      onEnd();
+      setTimeout(() => { v.pause(); root.classList.remove('teaser-on'); }, 800);
+    }
+
+    v.addEventListener('ended', onEnded);
+    v.addEventListener('error', onError);
+    document.addEventListener('keydown', onKey);
+    if (skip) skip.addEventListener('click', onSkip);
+    if (sound) sound.addEventListener('click', onSound);
+    if (v.error) { finish(false); return true; }
+    try { v.currentTime = 0; } catch (e) { /* ainda sem metadados */ }
+    const p = v.play();
+    if (p && p.catch) p.catch(() => finish(false));
+    timers.push(setTimeout(() => { if (v.paused || v.currentTime < 0.05) finish(false); }, TEASER_START_MS));
+    timers.push(setTimeout(() => finish(true), TEASER_MAX_MS));
+    return true;
+  }
+
+  // Rodapé: repete o teaser (ou a tela de carregamento, com movimento reduzido).
+  function replayTeaser() {
+    const root = document.documentElement;
+    const btn = $('[data-replay-loader]');
+    if (prefersReduced() || loaderBusy || !$('[data-teaser-video]')) return false;
+    if (btn) btn.setAttribute('aria-disabled', 'true');
+    root.classList.add('teaser-on');
+    const enter = () => {
+      requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('is-ready')));
+      if (btn) btn.removeAttribute('aria-disabled');
+      const title = $('.hero__title');
+      if (title) {
+        title.setAttribute('tabindex', '-1');
+        title.focus({ preventScroll: true });
+      }
+    };
+    const started = runTeaser(enter, () => {
+      if (btn) btn.removeAttribute('aria-disabled');
+      root.classList.add('is-ready');
+      replayLoader();
+    });
+    if (!started) { root.classList.remove('teaser-on'); if (btn) btn.removeAttribute('aria-disabled'); return false; }
+    root.classList.remove('is-ready');
+    document.dispatchEvent(new CustomEvent('devgenius:replay'));
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    return true;
+  }
+
   // Botão do rodapé: mostra a abertura de novo e volta ao hero.
   function replayLoader() {
     const loader = $('[data-loader]');
@@ -871,7 +987,7 @@
 
   function initReplay() {
     const btn = $('[data-replay-loader]');
-    if (btn) btn.addEventListener('click', replayLoader);
+    if (btn) btn.addEventListener('click', () => { if (!replayTeaser()) replayLoader(); });
   }
 
   function init() {
@@ -885,10 +1001,9 @@
       try { fn(); } catch (err) { /* Um módulo com falha não interrompe os demais. */ }
     });
 
-    // Entrada do hero só depois da tela de carregamento.
-    runLoader(() => {
-      requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('is-ready')));
-    });
+    // Entrada do hero só depois da abertura em vídeo (ou da tela de carregamento).
+    const enter = () => requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('is-ready')));
+    if (!runTeaser(enter, () => runLoader(enter))) runLoader(enter);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -11,6 +11,7 @@ Destaques:
 - Desempenho do 3D: um único laço de animação, desenho só quando a cena está na tela e a aba visível, resolução limitada e reduzida sozinha se os quadros ficarem lentos (o vidro vira translúcido simples em aparelhos fracos), cena dos serviços criada só quando a seção se aproxima. Sem WebGL, as versões em CSS/SVG aparecem no lugar.
 - Seção **Processo**: cinco etapas (Conversa, Planejamento, Design, Código, No ar) numa trilha que acende com a rolagem, percorrida pelo ponto quadrado da marca. No celular, a trilha é vertical.
 - Cada seção tem uma composição diferente: "Sobre" em colunas com princípios em lista; quatro serviços numerados, com o que cada um inclui e pré-visualização fixa que acompanha a rolagem; "Landing pages" mostra a anatomia de uma página real de exemplo, com marcadores numerados ligados à explicação de cada bloco; portfólio editorial com projeto em destaque e estudos em pares desencontrados (7 + 5 colunas), cada um com objetivo e tecnologias; parceiros em linha com filetes.
+- Abertura em vídeo (teaser de 5 s, 16:9 no computador e 9:16 no celular) que termina no enquadramento do hero e some em fade, com botões "Ativar som" e "Pular abertura" (ou Esc). Toca uma vez por sessão; com movimento reduzido, economia de dados ou se o vídeo não começar a tocar em 2,5 s, entra a tela de carregamento.
 - Tela de carregamento com a logo, barra de progresso e porcentagem real: termina quando a cena 3D está pronta (mínimo de 1,6 s e máximo de 4,5 s).
 - Quatro combinações de cores, escolhidas nos círculos ao lado da logo, no menu, e lembradas pelo navegador: **Preto e verde** (padrão, paleta da marca: `#A6FF00` sobre `#001B16` e `#020B09`), **Azul e branco**, **Azul e preto** e **Branco e verde**. O fundo muda entre claro e escuro, e a cor de destaque (botões, marcadores, objeto 3D e ilustrações) muda entre azul e verde. A logo não muda com o tema.
 - Interações 3D ligadas ao conteúdo:
@@ -72,6 +73,10 @@ Os temas são definidos no início do `style.css`, pelo atributo `data-theme` da
 ### Objetos 3D
 
 Tudo fica em `scene3d.js`. O hero está em `createHero()` e as apresentações dos serviços em `createServices()`, uma por bloco (`01 Sites` a `04 Automações`). As cores vêm do tema (`--blue` no CSS), então trocar a paleta muda também os objetos. O Three.js em `vendor/` é um recorte só com o que o site usa; para usar outra classe do Three.js, gere o arquivo de novo incluindo a exportação dela.
+
+### Abertura em vídeo
+
+Os vídeos ficam em `assets/video/` (`teaser-pc.mp4` 1280×720 e `teaser-mobile.mp4` 720×1280, H.264 + AAC, com `-movflags +faststart`). O formato é escolhido pela proporção da tela. Os tempos ficam em `TEASER_START_MS`, `TEASER_HOLD_MS` (espera extra pela cena 3D no último quadro) e `TEASER_MAX_MS` no `script.js`. O botão "Ver abertura", no rodapé, toca o teaser de novo.
 
 ### Tela de carregamento
 
