@@ -838,6 +838,7 @@
   const TEASER_START_MS = 2500;
   const TEASER_HOLD_MS = 1800; // espera extra (no último quadro) pela cena 3D
   const TEASER_MAX_MS = 9000;
+  const TEASER_COVER_TOL = 0.08;
 
   function teaserSource(v) {
     if (v.getAttribute('src')) return;
@@ -862,6 +863,26 @@
 
     let over = false;
     const timers = [];
+    // Encaixe: tela cheia só quando a proporção da tela é quase a do vídeo
+    // (até TEASER_COVER_TOL de diferença); senão, vídeo inteiro + fundo desfocado.
+    const fill = $('[data-teaser-fill]', box);
+    const fillCtx = fill && fill.getContext('2d');
+    const fit = () => {
+      const va = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : (/mobile/.test(v.src) ? 9 / 16 : 16 / 9);
+      const ra = window.innerWidth / window.innerHeight;
+      box.classList.toggle('is-cover', Math.abs(ra / va - 1) <= TEASER_COVER_TOL);
+    };
+    const paint = () => {
+      if (over) return;
+      if (fillCtx && v.readyState >= 2 && !box.classList.contains('is-cover')) {
+        try { fillCtx.drawImage(v, 0, 0, fill.width, fill.height); } catch (e) { /* quadro indisponível */ }
+      }
+      requestAnimationFrame(paint);
+    };
+    fit();
+    v.addEventListener('loadedmetadata', fit);
+    window.addEventListener('resize', fit);
+    requestAnimationFrame(paint);
     const onKey = (e) => { if (e.key === 'Escape') finish(true); };
     const onSkip = () => finish(true);
     const onSound = () => {
@@ -887,6 +908,8 @@
       v.removeEventListener('ended', onEnded);
       v.removeEventListener('error', onError);
       document.removeEventListener('keydown', onKey);
+      v.removeEventListener('loadedmetadata', fit);
+      window.removeEventListener('resize', fit);
       if (skip) skip.removeEventListener('click', onSkip);
       if (sound) sound.removeEventListener('click', onSound);
       try { sessionStorage.setItem('devgenius-teaser', '1'); } catch (e) { /* modo privado */ }
