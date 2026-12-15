@@ -306,7 +306,7 @@
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
     });
-    window.matchMedia('(min-width: 901px)').addEventListener('change', (e) => { if (e.matches) openMenu(false); });
+    window.matchMedia('(min-width: 1280px)').addEventListener('change', (e) => { if (e.matches) openMenu(false); });
   }
 
   /* 4. Animações de revelação ------------------------------------------- */
@@ -949,6 +949,8 @@
         track('idioma', { para: LANG === 'en' ? 'pt' : 'en' });
       } else if (a.closest('[data-project]')) {
         track('projeto', { id: a.closest('[data-project]').getAttribute('data-project') || '' });
+      } else if (a.matches('[data-site-creator]')) {
+        track('site-creator', { local: a.closest('.footer') ? 'rodape' : a.closest('.mobile-menu') ? 'menu-movel' : 'menu' });
       } else if (a.matches('[data-teaser-skip]')) {
         track('abertura-pulada');
       }

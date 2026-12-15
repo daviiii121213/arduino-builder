@@ -305,6 +305,7 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
   color: var(--muted);
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
   transition: color .3s;
 }
 .nav__link:hover, .nav__link.is-active { color: var(--text); }
@@ -385,6 +386,12 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
 .mobile-menu.is-open li:nth-child(4) a { transition-delay: .15s; }
 .mobile-menu.is-open li:nth-child(5) a { transition-delay: .2s; }
 .mobile-menu.is-open li:nth-child(6) a { transition-delay: .25s; }
+.mobile-menu.is-open li:nth-child(7) a { transition-delay: .3s; }
+/* Site Creator: link para a ferramenta (abre em nova aba) */
+.mobile-menu__tool { color: var(--accent-text); }
+.mobile-menu__tool::after, .nav__link--tool::after { content: "↗"; display: inline-block; margin-left: .2em; font-size: .7em; vertical-align: .35em; }
+.nav__link--tool { color: var(--accent-text); }
+.nav__link--tool::after { vertical-align: .1em; font-size: .85em; }
 .mobile-menu__footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 24px; color: var(--muted); font-size: 15px; }
 .mobile-menu__footer a { color: var(--text); }
 
@@ -1625,10 +1632,18 @@ html.teaser-on .loader { display: none; }
   .nav__link { padding: 10px 9px; }
 }
 
-@media (max-width: 900px) {
-  :root { --nav-h: 64px; }
+/* Abaixo de 1280px os 7 itens do menu não cabem ao lado do logo, das cores e do CTA: usa o menu do botão. */
+@media (max-width: 1279px) {
   .nav__menu { display: none; }
   .burger { display: block; }
+  .nav .lang-switch { margin-left: auto; }
+}
+@media (min-width: 901px) and (max-width: 1279px) {
+  .burger { margin-left: 16px; }
+}
+
+@media (max-width: 900px) {
+  :root { --nav-h: 64px; }
 
   .hero { --h1: clamp(46px, 13.6vw, 104px); min-height: auto; padding-bottom: 32px; }
   .hero__kicker { margin-bottom: 0; }
