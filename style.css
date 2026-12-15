@@ -450,6 +450,61 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
 .hero__title .line > span { display: inline-block; }
 .hero__accent { color: var(--accent-text); }
 
+/* Título 3D (title3d.js) ------------------------------------------------
+   Cada linha é um bloco 3D: a face é o texto original e, atrás dela, fatias
+   do mesmo texto formam a extrusão. Só liga depois da entrada do título. */
+.hero__title {
+  --t3d-face: var(--text);
+  --t3d-bg: var(--hero-bg, var(--ink));
+  /* Laterais: a cor da face com um toque do destaque, escurecendo em direção ao fundo. */
+  --t3d-side: color-mix(in srgb, var(--t3d-face) 84%, var(--blue));
+  --t3d-rim: color-mix(in srgb, var(--blue) 45%, var(--text));
+  --t3d-shadow: rgba(0, 0, 0, .7);
+}
+:root[data-theme$="-light"] .hero__title { --t3d-shadow: rgba(7, 9, 14, .22); }
+.hero__title .line { position: relative; transform-origin: 0 0; }
+.line__depth {
+  position: absolute;
+  inset: 0;
+  display: block;
+  visibility: hidden;
+  transform-style: preserve-3d;
+  pointer-events: none !important;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.line__depth.is-accent {
+  --t3d-face: var(--accent-text);
+  --t3d-side: var(--accent-text);
+  --t3d-rim: color-mix(in srgb, var(--accent-text) 55%, #fff);
+}
+.line__depth > span {
+  position: absolute;
+  inset: 0;
+  display: block;
+  opacity: 0;
+  transform: translateZ(var(--z));
+  /* Mesmo recorte de antes (o overflow cortava a ponta do g, q e ç). */
+  clip-path: inset(-1em -1em 0 -1em);
+}
+.line__depth > span > span { display: inline-block; }
+.line__depth > span > span::before { content: attr(data-t); }
+.line__layer {
+  color: color-mix(in srgb, var(--t3d-side) var(--mix), var(--t3d-bg));
+  transition: opacity .9s var(--ease) calc(var(--d, 0) * 1ms);
+}
+.line__rim { color: var(--t3d-rim); }
+.line__shadow { color: var(--t3d-shadow); filter: blur(.04em); }
+
+.hero__title.title-3d .line { overflow: visible; transform-style: preserve-3d; will-change: transform; }
+.hero__title.title-3d .line > [data-intro] {
+  transform: translateZ(.05px);
+  transition: none;
+  clip-path: inset(-1em -1em -.04em -1em);
+}
+.hero__title.title-3d .line__depth { visibility: visible; }
+.hero__title.title-3d--lit .line__layer { opacity: 1; }
+
 /* Objeto 3D posicionado na altura da 2ª linha, entrelaçado com o título */
 .hero__visual {
   position: absolute;
