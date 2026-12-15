@@ -1125,7 +1125,6 @@
       window.removeEventListener('resize', fit);
       if (skip) skip.removeEventListener('click', onSkip);
       if (sound) sound.removeEventListener('click', onSound);
-      try { sessionStorage.setItem('devgenius-teaser', '1'); } catch (e) { /* modo privado */ }
       loaderBusy = false;
       document.body.classList.remove('is-locked');
       if (!ok) {

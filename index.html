@@ -50,11 +50,10 @@
       var tema = localStorage.getItem('devgenius-tema');
       if (/^(blue|green)-(dark|light)$/.test(tema)) document.documentElement.setAttribute('data-theme', tema);
     } catch (e) {}
-    // Abertura em vídeo: uma vez por sessão, nunca com movimento reduzido ou economia de dados.
+    // Abertura em vídeo: toda vez que o site carrega, menos com movimento reduzido ou economia de dados.
     try {
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches &&
-          !(navigator.connection && navigator.connection.saveData) &&
-          !sessionStorage.getItem('devgenius-teaser')) document.documentElement.classList.add('teaser-on');
+          !(navigator.connection && navigator.connection.saveData)) document.documentElement.classList.add('teaser-on');
     } catch (e) {}
   </script>
 </head>
