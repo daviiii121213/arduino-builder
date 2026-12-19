@@ -14,6 +14,7 @@
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   color-scheme: dark;
 }
+[hidden] { display: none !important; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); overflow: hidden; }
 #game { position: fixed; inset: 0; }
@@ -45,6 +46,43 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   font-family: var(--display); background: var(--panel); padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; }
 #toast.show { opacity: 1; }
 #err { color: var(--bad); font-family: var(--mono); font-size: 12px; }
+body { touch-action: none; -webkit-user-select: none; user-select: none; }
+#overlay { touch-action: pan-y; }
+.touch-only { display: none; }
+body.touch .touch-only { display: grid; }
+.keys.touch-only { grid-template-columns: 1fr; }
+.keys.touch-only div { display: block; }
+body.touch .desk-only { display: none; }
+/* controles de toque */
+#touch { position: fixed; inset: 0; pointer-events: none; }
+#stick { position: fixed; left: calc(20px + env(safe-area-inset-left, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: 132px; height: 132px; border-radius: 50%; background: rgba(14, 23, 38, 0.35); border: 2px solid rgba(232, 238, 247, 0.25); pointer-events: auto; }
+#knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(232, 238, 247, 0.55); }
+#tbtns { position: fixed; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  display: grid; grid-template-columns: repeat(3, 64px); gap: 10px; pointer-events: auto; }
+#tbtns button, #tsys button { width: 64px; height: 64px; padding: 0; border-radius: 50%; font-size: 11px; letter-spacing: 0.04em; justify-self: auto;
+  background: rgba(14, 23, 38, 0.55); border: 2px solid rgba(232, 238, 247, 0.3); color: var(--ink); touch-action: none; }
+#tbtns button.main { background: var(--accent); border-color: transparent; }
+#tbtns button.on { background: var(--ok); color: #0e1726; }
+#tsys { position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); display: flex; gap: 8px; pointer-events: auto; }
+#tsys button { width: 44px; height: 44px; font-size: 14px; }
+@media (max-width: 640px) {
+  .card { padding: 16px; gap: 10px; }
+  h1 { font-size: 22px; }
+  .sub { font-size: 13px; }
+  .keys { grid-template-columns: 1fr; font-size: 12px; }
+  #stats { font-size: 10px; padding: 6px 8px; min-width: 0; }
+  #tests { font-size: 10px; }
+}
+@media (max-height: 480px) {
+  #overlay { place-items: start center; }
+  .card { padding: 14px 16px; gap: 8px; }
+  .sub { display: none; }
+  .keys { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); font-size: 11px; }
+  #stick { width: 112px; height: 112px; }
+  #tbtns { grid-template-columns: repeat(3, 54px); gap: 8px; }
+  #tbtns button { width: 54px; height: 54px; font-size: 10px; }
+}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500&display=swap">
 
@@ -52,12 +90,35 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 <div id="cross"></div>
 <div id="stats" class="hud">carregando…</div>
 <div id="toast"></div>
+<div id="touch" hidden>
+  <div id="stick"><div id="knob"></div></div>
+  <div id="tsys">
+    <button type="button" data-act="zoom" aria-label="Distância da câmera">⇲</button>
+    <button type="button" data-act="reset" aria-label="Reiniciar posição">R</button>
+    <button type="button" data-act="pause" aria-label="Pausar">II</button>
+  </div>
+  <div id="tbtns">
+    <button type="button" data-key="KeyE">Pegar</button>
+    <button type="button" data-act="alt">Soltar</button>
+    <button type="button" class="main" data-act="fire">Teia</button>
+    <button type="button" data-act="run">Correr</button>
+    <button type="button" data-key="KeyC">Deslizar</button>
+    <button type="button" class="main" data-key="Space">Pular</button>
+  </div>
+</div>
 <div id="overlay">
   <div class="card">
     <h1>PROJECT <span>WEBRUNNER</span></h1>
     <p class="sub">Protótipo jogável no navegador: corrida, salto, balanço por teias com física de corda, escalada de paredes, aderência a tetos e uma cidade procedural gerada em chunks.</p>
     <p class="label">Controles</p>
-    <div class="keys">
+    <div class="keys touch-only">
+      <div>Joystick à esquerda: mover / escalar. Arraste no resto da tela: girar a câmera.</div>
+      <div><kbd>Teia</kbd> dispara na mira</div><div><kbd>Soltar</kbd> solta a teia ou dá impulso aéreo</div>
+      <div><kbd>Pular</kbd> pular / saltar da parede</div><div><kbd>Correr</kbd> liga e desliga a corrida</div>
+      <div><kbd>Deslizar</kbd> deslizar / soltar da parede</div><div><kbd>Pegar</kbd> coletar pacote próximo</div>
+      <div><kbd>⇲</kbd> distância da câmera · <kbd>R</kbd> ponto seguro · <kbd>II</kbd> pausa</div>
+    </div>
+    <div class="keys desk-only">
       <div><kbd>W A S D</kbd> mover / escalar</div>
       <div><kbd>Espaço</kbd> pular / saltar da parede</div>
       <div><kbd>Shift</kbd> correr</div>
@@ -292,7 +353,7 @@ function clampSpeed(v) {
   if (s > MAX_SPEED) { const k = MAX_SPEED / s; v[0] *= k; v[1] *= k; v[2] *= k; }
 }
 
-const input = { keys: new Set(), pressed: new Set(), mouseDx: 0, mouseDy: 0, wheel: 0, fire: false, alt: false };
+const input = { keys: new Set(), pressed: new Set(), mouseDx: 0, mouseDy: 0, wheel: 0, jx: 0, jz: 0, fire: false, alt: false };
 const cam = { yaw: Math.PI * 0.25, pitch: 0.35, dist: 14, target: [0, 0, 0] };
 
 function camBasis() {
@@ -316,8 +377,9 @@ function releaseWeb(boost) {
 function stepPlayer(dt, aimHit) {
   const P = player, k = input.keys, pr = input.pressed;
   const { f, r } = camBasis();
-  const ix = (k.has("KeyD") ? 1 : 0) - (k.has("KeyA") ? 1 : 0);
-  const iz = (k.has("KeyW") ? 1 : 0) - (k.has("KeyS") ? 1 : 0);
+  // teclado + joystick virtual (analógico) no toque
+  const ix = Math.max(-1, Math.min(1, (k.has("KeyD") ? 1 : 0) - (k.has("KeyA") ? 1 : 0) + input.jx));
+  const iz = Math.max(-1, Math.min(1, (k.has("KeyW") ? 1 : 0) - (k.has("KeyS") ? 1 : 0) + input.jz));
   let wish = [f[0] * iz + r[0] * ix, 0, f[2] * iz + r[2] * ix];
   const wl = Math.hypot(wish[0], wish[2]); if (wl > 0) { wish[0] /= wl; wish[2] /= wl; }
   const running = k.has("ShiftLeft") || k.has("ShiftRight");
@@ -616,7 +678,7 @@ function aim() {
 let paused = true, wasLocked = false, lockMode = "lock", acc = 0, last = 0, fps = 60;
 const overlay = document.getElementById("overlay");
 
-function setPaused(v) { paused = v; overlay.hidden = !v; document.getElementById("cross").hidden = v; }
+function setPaused(v) { paused = v; overlay.hidden = !v; document.getElementById("cross").hidden = v; touchUI.hidden = v || !isTouch; }
 
 function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t;
@@ -674,7 +736,7 @@ function init() {
   window.__selfTests = testRes;
 
   renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  renderer.setPixelRatio(Math.min(isTouch ? 1.5 : 2, window.devicePixelRatio));
   document.getElementById("game").appendChild(renderer.domElement);
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9cc3e6);
@@ -703,9 +765,64 @@ function init() {
 }
 
 // --- entrada ---
+var isTouch = matchMedia("(pointer: coarse)").matches, lastTouch = 0;
+addEventListener("touchstart", () => { lastTouch = performance.now(); }, { passive: true, capture: true });
+const touchUI = document.getElementById("touch");
+if (isTouch) { document.body.classList.add("touch"); lockMode = "free"; }
+(function setupTouch() {
+  const stick = document.getElementById("stick"), knob = document.getElementById("knob");
+  let stickId = null, camId = null, camLast = null;
+  const setStick = t => {
+    const r = stick.getBoundingClientRect(), R = r.width / 2;
+    let dx = t.clientX - (r.left + R), dy = t.clientY - (r.top + R);
+    const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    const dz = 0.15, ax = dx / R, ay = -dy / R;
+    input.jx = Math.abs(ax) > dz ? ax : 0; input.jz = Math.abs(ay) > dz ? ay : 0;
+  };
+  const clearStick = () => { stickId = null; input.jx = input.jz = 0; knob.style.transform = ""; };
+  stick.addEventListener("touchstart", e => { e.preventDefault(); const t = e.changedTouches[0]; stickId = t.identifier; setStick(t); }, { passive: false });
+  // arrastar fora dos controles gira a câmera
+  addEventListener("touchstart", e => {
+    if (paused || !isTouch) return;
+    for (const t of e.changedTouches) {
+      if (camId === null && !t.target.closest("#stick, #tbtns, #tsys, #overlay")) { camId = t.identifier; camLast = [t.clientX, t.clientY]; }
+    }
+  }, { passive: true });
+  addEventListener("touchmove", e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === stickId) setStick(t);
+      else if (t.identifier === camId && !paused) {
+        input.mouseDx += (t.clientX - camLast[0]) * 1.6; input.mouseDy += (t.clientY - camLast[1]) * 1.6;
+        camLast = [t.clientX, t.clientY];
+      }
+    }
+    if (!e.target.closest("#overlay")) e.preventDefault();
+  }, { passive: false });
+  const end = e => { for (const t of e.changedTouches) { if (t.identifier === stickId) clearStick(); if (t.identifier === camId) camId = null; } };
+  addEventListener("touchend", end); addEventListener("touchcancel", end);
+
+  const zooms = [8, 14, 22, 30];
+  document.querySelectorAll("#touch button").forEach(b => {
+    const key = b.dataset.key, act = b.dataset.act;
+    b.addEventListener("touchstart", e => {
+      e.preventDefault(); if (paused) return;
+      if (key) { if (!input.keys.has(key)) input.pressed.add(key); input.keys.add(key); }
+      if (act === "fire") input.fire = true;
+      if (act === "alt") input.alt = true;
+      if (act === "run") { const on = !input.keys.has("ShiftLeft"); on ? input.keys.add("ShiftLeft") : input.keys.delete("ShiftLeft"); b.classList.toggle("on", on); }
+      if (act === "reset") { resetPlayer(); toast("Posição reiniciada"); }
+      if (act === "pause") setPaused(true);
+      if (act === "zoom") { const i = zooms.findIndex(z => z > cam.dist + 0.5); cam.dist = zooms[i < 0 ? 0 : i]; }
+    }, { passive: false });
+    const up = e => { e.preventDefault(); if (key) input.keys.delete(key); };
+    b.addEventListener("touchend", up); b.addEventListener("touchcancel", up);
+  });
+})();
 const canvasEl = () => renderer.domElement;
 function start() {
   setPaused(false);
+  if (isTouch) return;
   try {
     const p = canvasEl().requestPointerLock && canvasEl().requestPointerLock();
     if (p && p.catch) p.catch(() => { lockMode = "free"; });
@@ -732,7 +849,7 @@ addEventListener("mousemove", e => {
   input.mouseDx += e.movementX || 0; input.mouseDy += e.movementY || 0;
 });
 addEventListener("mousedown", e => {
-  if (paused || e.target.closest("#overlay")) return;
+  if (paused || e.target.closest("#overlay") || performance.now() - lastTouch < 800) return;
   if (lockMode === "lock" && !document.pointerLockElement) { start(); return; }
   if (e.button === 0) input.fire = true;
   if (e.button === 2) input.alt = true;
