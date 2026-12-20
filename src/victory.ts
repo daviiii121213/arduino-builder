@@ -1,4 +1,6 @@
 import { drawText } from './font';
+import { clamp } from './math';
+import { ellipsize, fitScale, uiFor, type Ui } from './layout';
 import { rng } from './pixel';
 import { awardForPlace, getAward, getDriver, type Award } from './drivers';
 import { t } from './i18n';
@@ -98,11 +100,18 @@ export class Celebration {
     }
   }
 
-  draw(g: CanvasRenderingContext2D, w: number, h: number): void {
+  draw(g: CanvasRenderingContext2D, w: number, h: number, ui: Ui = uiFor(w, h)): void {
     const rect = (x: number, y: number, rw: number, rh: number, color: string): void => {
       g.fillStyle = color;
       g.fillRect(Math.round(x), Math.round(y), Math.round(rw), Math.round(rh));
     };
+
+    // The scene animates in from off-stage, so it draws inside a clip: nothing
+    // can spill past the edges of the buffer whatever size it is.
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, w, h);
+    g.clip();
 
     // Night-sky backdrop with a few stars, so the podium reads as a stage.
     rect(0, 0, w, h, '#131a2a');
@@ -113,20 +122,26 @@ export class Celebration {
       rect(sx, sy, 1, 1, stars() < 0.3 ? '#8fa4d0' : '#3d4b6b');
     }
 
-    const groundY = Math.round(h * 0.68);
+    // The banner at the top sets the floor for everything on the stage.
+    const banner = this.titleBox(w, ui);
+    // The stage sits low enough that a tall screen does not end in a slab of
+    // empty ground, and high enough to leave room for the podium above it.
+    const groundY = Math.round(clamp(h * (h > w ? 0.8 : 0.72), banner.bottom + 44, h - 24));
 
     // Grandstand behind the podium: a dark bank of heads behind a rail, with
     // the odd camera flash going off in it.
-    const standH = 34;
+    const standH = Math.round(clamp(h * 0.13, 14, 70));
     const standTop = groundY - standH;
+    const headH = Math.max(2, Math.floor((standH - 6) / 4));
     rect(0, standTop, w, standH, '#161d2c');
     const crowd = rng(4242);
     for (let row = 0; row < 4; row++) {
-      const hy = standTop + 4 + row * 7;
+      const hy = standTop + 3 + row * headH;
+      if (hy + headH > groundY - 4) break;
       for (let hx = 2 + (row % 2) * 3; hx < w; hx += 6) {
         if (crowd() < 0.15) continue;
         rect(hx, hy, 3, 3, crowd() < 0.5 ? '#28334c' : '#1f2739');
-        rect(hx, hy + 3, 3, 3, '#141a28');
+        rect(hx, hy + 3, 3, Math.max(1, headH - 3), '#141a28');
         if (crowd() < 0.02 && Math.floor(this.time * 7 + hx) % 5 === 0) {
           rect(hx, hy - 2, 2, 2, '#fff3c4');
         }
@@ -138,21 +153,30 @@ export class Celebration {
     rect(0, groundY, w, h - groundY, '#232936');
     rect(0, groundY, w, 2, '#39445a');
     // Chequered apron along the front of the stage.
+    const apron = Math.max(4, Math.min(8, h - groundY - 2));
     for (let i = 0; i * 8 < w; i++) {
-      rect(i * 8, h - 8, 8, 8, i % 2 === 0 ? BONE : INK);
+      rect(i * 8, h - apron, Math.min(8, w - i * 8), apron, i % 2 === 0 ? BONE : INK);
     }
 
     const cx = Math.round(w / 2);
-    const podiumW = 96;
-    const podiumH = this.place === 1 ? 46 : this.place === 2 ? 34 : 26;
+    const podiumW = Math.round(clamp(w * 0.26, 48, 150));
+    const tallest = groundY - banner.bottom - 10;
+    const podiumH = Math.round(
+      clamp(
+        tallest * (this.place === 1 ? 0.3 : this.place === 2 ? 0.22 : 0.17),
+        14,
+        Math.max(50, h * 0.12),
+      ),
+    );
     const podiumX = cx - podiumW / 2;
     const podiumY = groundY - podiumH;
     rect(podiumX - 2, podiumY - 2, podiumW + 4, podiumH + 4, INK);
     rect(podiumX, podiumY, podiumW, podiumH, '#3a4560');
     rect(podiumX, podiumY, podiumW, 3, '#5c6c92');
     rect(podiumX, podiumY + podiumH - 3, podiumW, 3, '#222a3c');
-    drawText(g, String(this.place), cx, podiumY + Math.round(podiumH / 2) - 10, {
-      scale: 3,
+    const placeScale = Math.max(1, Math.min(3, Math.floor((podiumH - 8) / 7)));
+    drawText(g, String(this.place), cx, podiumY + Math.round((podiumH - placeScale * 7) / 2), {
+      scale: placeScale,
       color: BONE,
       shadow: INK,
       align: 'center',
@@ -160,8 +184,11 @@ export class Celebration {
 
     // The car rolls in from the left and parks beside the podium.
     const carSprite = this.spec.sprite;
-    const carScale = 3;
-    const carTargetX = cx + podiumW / 2 + 42;
+    const carScale = Math.max(1, Math.min(4, Math.floor(podiumW / 26)));
+    const carTargetX = Math.min(
+      cx + podiumW / 2 + Math.round(carSprite.height * carScale * 0.8),
+      w - Math.round(carSprite.height * carScale * 0.5) - 4,
+    );
     const carX = this.time < DRIVE_IN ? -40 + (carTargetX + 40) * (this.time / DRIVE_IN) : carTargetX;
     const carY = groundY - carSprite.height * carScale * 0.5;
     g.imageSmoothingEnabled = false;
@@ -178,12 +205,23 @@ export class Celebration {
     );
     g.restore();
 
-    if (this.time < CLIMB_OUT) return this.drawTitleLater(g, w, h);
+    if (this.time < CLIMB_OUT) {
+      if (this.time > 0.35) this.drawTitle(g, w, ui);
+      g.restore();
+      return;
+    }
 
     const driver = getDriver(this.spec.id);
     const raising = this.time >= RAISE;
     const sprite = raising ? driver.cheer : driver.idle;
-    const scale = 4;
+    // The driver and the silverware have to fit between the podium and the
+    // banner, so they are sized from that gap rather than a fixed number.
+    const headroom = podiumY - banner.bottom - 6;
+    // Capped against the width too, so the driver never outgrows the podium.
+    const scale = Math.max(
+      1,
+      Math.min(6, Math.floor(headroom / (sprite.height * 1.5)), Math.floor(podiumW / sprite.width)),
+    );
     const dw = sprite.width * scale;
     const dh = sprite.height * scale;
     // Climbing out: the driver rises from behind the car onto the podium.
@@ -196,7 +234,7 @@ export class Celebration {
 
     if (raising) {
       const award = getAward(this.award);
-      const awardScale = 3;
+      const awardScale = Math.max(1, Math.min(4, scale - 1));
       const aw = award.width * awardScale;
       const ah = award.height * awardScale;
       const lift = Math.round(Math.sin(this.time * 4) * 3);
@@ -224,38 +262,67 @@ export class Celebration {
     }
 
     for (const c of this.confetti) rect(c.x, c.y, c.size, c.size, c.color);
-    this.drawTitle(g, w);
+    this.drawTitle(g, w, ui);
 
-    // Final table beside the podium, so the season reads at a glance.
-    if (this.season && this.season.rows.length > 0) {
-      const tableW = Math.min(168, Math.round(w * 0.3));
-      drawTable(g, 12, 74, tableW, this.season.rows, {
-        showRacePoints: false,
-        showPoints: this.season.showPoints ?? true,
-        rowHeight: 12,
-        specs: this.season.specs,
-      });
+    // Final table beside the podium, so the season reads at a glance. It only
+    // appears where there is width to spare; the banner always carries the
+    // result on its own.
+    if (this.season && this.season.rows.length > 0 && w >= 360) {
+      const tableW = Math.round(clamp(w * 0.28, 110, 180));
+      const tableY = banner.bottom + 6;
+      const room = podiumY - tableY - 6;
+      const rowHeight = Math.max(8, Math.min(12, Math.floor((room - 16) / this.season.rows.length)));
+      if (room > 30) {
+        drawTable(g, ui.pad, tableY, tableW, this.season.rows, {
+          showRacePoints: false,
+          showPoints: this.season.showPoints ?? true,
+          rowHeight,
+          specs: this.season.specs,
+        });
+      }
     }
+
+    g.restore();
   }
 
-  private drawTitleLater(g: CanvasRenderingContext2D, w: number, h: number): void {
-    // Before the driver is out, keep the banner but leave the stage clear.
-    if (this.time > 0.35) this.drawTitle(g, w);
-    void h;
+  /** Where the banner sits and how far down the stage it reaches. */
+  private titleBox(w: number, ui: Ui): { scale: number; sub: number; bottom: number } {
+    const room = w - ui.pad * 2;
+    const scale = fitScale(this.title, room, ui.bodyScale + (this.season ? 1 : 2));
+    const sub = fitScale(
+      this.season ? this.season.subtitle : `${this.spec.name}   ${this.awardName}`,
+      room,
+      ui.bodyScale,
+    );
+    const top = ui.ruleH + Math.round(ui.pad * 0.6);
+    return { scale, sub, bottom: top + scale * 7 + 4 + sub * 7 + 4 + ui.bodyScale * 7 };
   }
 
-  private drawTitle(g: CanvasRenderingContext2D, w: number): void {
+  private drawTitle(g: CanvasRenderingContext2D, w: number, ui: Ui): void {
     const cx = Math.round(w / 2);
-    const scale = this.season ? 2 : 3;
-    drawText(g, this.title, cx, 22, { scale, color: '#f2c14e', shadow: INK, align: 'center' });
-    drawText(g, this.season ? this.season.subtitle : `${this.spec.name}   ${this.awardName}`, cx, 52, {
-      scale: 1,
+    const room = w - ui.pad * 2;
+    const box = this.titleBox(w, ui);
+    const top = ui.ruleH + Math.round(ui.pad * 0.6);
+    drawText(g, ellipsize(this.title, room, box.scale), cx, top, {
+      scale: box.scale,
+      color: '#f2c14e',
+      shadow: INK,
+      align: 'center',
+    });
+    const subtitle = this.season ? this.season.subtitle : `${this.spec.name}   ${this.awardName}`;
+    drawText(g, ellipsize(subtitle, room, box.sub), cx, top + box.scale * 7 + 4, {
+      scale: box.sub,
       color: BONE,
       shadow: INK,
       align: 'center',
     });
     if (this.time > 1.6 && Math.floor(this.time * 2) % 2 === 0) {
-      drawText(g, t('skipHint'), cx, 66, { scale: 1, color: '#98a0ad', shadow: INK, align: 'center' });
+      drawText(g, t('skipHint'), cx, top + box.scale * 7 + 4 + box.sub * 7 + 4, {
+        scale: ui.bodyScale,
+        color: '#98a0ad',
+        shadow: INK,
+        align: 'center',
+      });
     }
   }
 }

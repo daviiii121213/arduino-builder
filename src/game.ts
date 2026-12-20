@@ -22,10 +22,11 @@ import {
 import { weatherById } from './weather';
 import { Race, STEP } from './race';
 import { Celebration } from './victory';
-import { t } from './i18n';
+import { LANGUAGES, t } from './i18n';
 import { Input } from './input';
 import { TouchControls } from './touch';
 import { pickZoom } from './viewport';
+import { ellipsize, fitScale, uiFor, type Ui } from './layout';
 import { MenuModel, type MenuAction, type MenuEvent } from './menu';
 import { MenuRenderer, segmentBar } from './menuRender';
 import { Audio } from './audio';
@@ -683,6 +684,16 @@ export class Game {
     const driving = this.mode === 'race' && this.race !== null && !this.race.over;
     if (this.touch.enabled && !driving) this.touch.clear();
     this.touch.enabled = driving;
+    // A screen with nothing behind it would paint an empty buffer, so any mode
+    // whose data has gone falls back to the menu rather than a dead frame.
+    if (
+      (this.mode === 'standings' && !this.season) ||
+      (this.mode === 'bracket' && !this.tournament?.lastResult) ||
+      (this.mode === 'victory' && !this.celebration) ||
+      (this.mode === 'race' && !this.race)
+    ) {
+      this.exitToMenu();
+    }
     if (this.mode === 'menu' || this.mode === 'paused') this.updateMenu(dt);
     else if (this.mode === 'victory') this.updateVictory(dt);
     else if (this.mode === 'standings') this.updateStandings(dt);
@@ -698,23 +709,37 @@ export class Game {
     const h = this.canvas.height;
     g.imageSmoothingEnabled = false;
 
-    if (this.mode === 'victory') {
-      this.celebration?.draw(g, w, h);
-      return;
+    // The podium scene owns the whole screen; everything else sits over the
+    // track, live or attract.
+    if (this.mode !== 'victory') {
+      const backdrop = this.mode === 'menu' ? this.attract : this.race;
+      if (backdrop) backdrop.render(g, w, h);
+      else {
+        g.fillStyle = INK;
+        g.fillRect(0, 0, w, h);
+      }
     }
 
-    if (this.mode === 'bracket') {
-      const race = this.race;
-      if (race) race.render(g, w, h);
-      this.drawBracket(g, w, h);
-      return;
-    }
+    this.drawUiLayer(g, w, h);
+  }
 
-    if (this.mode === 'standings') {
-      const season = this.season;
-      const race = this.race;
-      if (race) race.render(g, w, h);
-      if (season) {
+  /**
+   * Everything drawn on top of the track: menus, HUD, tables and the podium.
+   * Kept apart from the backdrop so the layout audit can measure the interface
+   * on its own, at any buffer size, without the camera moving under it.
+   */
+  drawUiLayer(g: CanvasRenderingContext2D, w: number, h: number): void {
+    const ui = uiFor(w, h, this.zoom);
+    switch (this.mode) {
+      case 'victory':
+        this.celebration?.draw(g, w, h, ui);
+        return;
+      case 'bracket':
+        this.drawBracket(g, w, h, ui);
+        return;
+      case 'standings': {
+        const season = this.season;
+        if (!season) return;
         const rows = season.standings();
         const player = rows.find((row) => row.isPlayer);
         const next = season.rounds[season.round + 1];
@@ -728,32 +753,26 @@ export class Game {
           nextRound: next && nextTrack ? `${nextTrack.def.name}  ${next.laps} ${t('laps')}` : '',
           specs: this.specs,
           time: this.standingsTimer,
-        });
+        }, ui);
+        return;
       }
-      return;
-    }
-
-    const backdrop = this.mode === 'menu' ? this.attract : this.race;
-    if (backdrop) backdrop.render(g, w, h);
-    else {
-      g.fillStyle = INK;
-      g.fillRect(0, 0, w, h);
-    }
-
-    if (this.mode === 'menu' || this.mode === 'paused') {
-      this.menuUi.draw(g, w, h, this.menu, {
-        specs: this.specs,
-        tracks: this.tracks,
-        weathers: WEATHERS,
-        touch: this.touch.active,
-      });
-    } else {
-      this.drawHud(g, w, h);
+      case 'menu':
+      case 'paused':
+        this.menuUi.draw(g, w, h, this.menu, {
+          specs: this.specs,
+          tracks: this.tracks,
+          weathers: WEATHERS,
+          touch: this.touch.active,
+          zoom: this.zoom,
+        });
+        return;
+      default:
+        this.drawHud(g, w, h, ui);
     }
   }
 
   /** The elimination screen for the round just run. */
-  private drawBracket(g: CanvasRenderingContext2D, w: number, h: number): void {
+  private drawBracket(g: CanvasRenderingContext2D, w: number, h: number, ui: Ui): void {
     const tournament = this.tournament;
     const result = tournament?.lastResult;
     if (!tournament || !result) return;
@@ -806,76 +825,104 @@ export class Game {
       outMessage: `${t('youAreOut')}   ${t('outBlurb')}`,
       hint: tournament.playerOut ? t('footOut') : t('continueRace'),
       time: this.bracketTimer,
-    });
+    }, ui);
   }
 
   /** Race HUD: laps, position, speed and the nitro gauge. */
-  private drawHud(g: CanvasRenderingContext2D, w: number, h: number): void {
+  private drawHud(g: CanvasRenderingContext2D, w: number, h: number, ui: Ui): void {
     const race = this.race;
     const player = race?.player;
     if (!race || !player) return;
     const spec = race.specs[player.carIndex];
 
+    const pad = ui.pad;
+    const body = ui.bodyScale;
+    const head = Math.min(body + 1, 3);
+    const pads = this.touch.active;
+
+    // Top left: what lap, and where in the field. In practice there is no
+    // field, so the same corner carries the lap times instead.
+    let y = pad;
     if (this.practice) {
-      // No flag to run to and nobody to be ahead of: laps and times instead.
-      drawText(g, `${t('lap')} ${Math.max(1, player.lap + 1)}`, 8, 8, {
-        scale: 2,
+      drawText(g, `${t('lap')} ${Math.max(1, player.lap + 1)}`, pad, y, {
+        scale: head,
         color: BONE,
         shadow: INK,
       });
-      drawText(g, `${t('lastLap')} ${this.lapTime(player.lastLap)}`, 8, 26, {
-        scale: 1,
+      y += head * 7 + 3;
+      drawText(g, `${t('lastLap')} ${this.lapTime(player.lastLap)}`, pad, y, {
+        scale: body,
         color: BONE,
         shadow: INK,
       });
-      drawText(g, `${t('bestLap')} ${this.lapTime(player.bestLap)}`, 8, 36, {
-        scale: 1,
+      y += body * 7 + 2;
+      drawText(g, `${t('bestLap')} ${this.lapTime(player.bestLap)}`, pad, y, {
+        scale: body,
         color: '#f2c14e',
         shadow: INK,
       });
+      y += body * 7;
     } else {
-      drawText(g, `${t('lap')} ${player.displayLap(race.laps)}/${race.laps}`, 8, 8, {
-        scale: 2,
+      drawText(g, `${t('lap')} ${player.displayLap(race.laps)}/${race.laps}`, pad, y, {
+        scale: head,
         color: BONE,
         shadow: INK,
       });
-      drawText(g, `${t('pos')} ${player.position}/${race.cars.length}`, 8, 24, {
-        scale: 2,
+      y += head * 7 + 2;
+      drawText(g, `${t('pos')} ${player.position}/${race.cars.length}`, pad, y, {
+        scale: head,
         color: BONE,
         shadow: INK,
       });
+      y += head * 7;
     }
 
-    // With the pads up the top right corner belongs to the pause button, and
-    // the gauges move off the bottom so nothing hides under a thumb.
-    const pads = this.touch.active;
-    const rightPad = pads ? 28 : 8;
-    drawText(g, race.track.def.name, w - rightPad, 8, {
-      scale: 1,
+    // With the pads up the top right corner belongs to the pause button.
+    const icon = getWeatherIcons()[race.weather.id];
+    const rightPad = pad + (pads ? 20 : 0);
+    const nameW = Math.max(40, Math.round(w * 0.4) - rightPad);
+    drawText(g, ellipsize(race.track.def.name, nameW, body), w - rightPad, pad, {
+      scale: body,
       color: BONE,
       shadow: INK,
       align: 'right',
     });
-    const icon = getWeatherIcons()[race.weather.id];
-    g.drawImage(icon, w - rightPad - icon.width, 18);
+    g.drawImage(icon, w - rightPad - icon.width, pad + body * 7 + 3);
 
-    if (this.season) this.drawSeasonStrip(g, w, player);
-    else if (this.tournament) this.drawTournamentStrip(g, w);
-    else if (this.practice) this.drawLabelStrip(g, w, t('practice'));
+    if (this.season) this.drawSeasonStrip(g, w, player, ui);
+    else if (this.tournament) this.drawTournamentStrip(g, w, ui);
+    else if (this.practice) this.drawLabelStrip(g, w, t('practice'), ui);
 
-    // Gauges stack in the bottom-left corner; the dial sits opposite them.
-    const barW = 104;
-    // The bars start clear of the longest label, which is not the same word in
-    // both languages.
-    const barX =
-      8 + Math.max(textWidth(t('nitro'), { scale: 1 }), textWidth(t('brakes'), { scale: 1 })) + 6;
-    const nitroY = pads ? 48 : h - 34;
-    const brakeY = pads ? 62 : h - 20;
+    // The dial sits in one bottom corner, or under the clock when the pads
+    // have taken the bottom of the screen.
+    const radius = Math.round(clamp(Math.min(w, h) * 0.13, 18, 52));
+    const dialX = w - radius - pad - 4;
+    const dialY = pads ? pad + radius + body * 14 + 8 : h - radius - pad - 18;
+    drawSpeedometer(g, dialX, dialY, radius, {
+      kmh: Math.abs(player.forwardSpeed) * 0.75,
+      gear: player.gear,
+      gearCount: player.gearCount,
+      rpm: player.rpm,
+      tint: spec.tint,
+    });
+
+    // Gauges stack under the lap counter when the pads are up, and along the
+    // bottom otherwise — always clear of the dial.
+    const gaugeH = Math.max(8, Math.min(12, body * 6));
+    const labelW =
+      Math.max(textWidth(t('nitro'), { scale: body }), textWidth(t('brakes'), { scale: body })) + 5;
+    const valueW = textWidth('100%', { scale: body }) + 4;
+    const barX = pad + labelW;
+    const rightLimit = pads ? w - pad : dialX - radius - pad;
+    const barW = Math.round(clamp(rightLimit - barX - valueW, 40, 180));
+    const brakeY = pads ? y + ui.gap + gaugeH + 4 : h - pad - gaugeH;
+    const nitroY = brakeY - gaugeH - 4;
 
     const flashing = player.nitroActive && Math.floor(race.time * 14) % 2 === 0;
     const empty = player.nitroLocked;
-    drawText(g, t('nitro'), 8, nitroY + 2, {
-      scale: 1,
+    const textOffset = Math.max(0, Math.round((gaugeH - body * 7) / 2));
+    drawText(g, t('nitro'), pad, nitroY + textOffset, {
+      scale: body,
       color: empty ? '#8a3b3b' : player.nitroActive ? BONE : '#59d8f0',
       shadow: INK,
     });
@@ -884,16 +931,16 @@ export class Game {
       barX,
       nitroY,
       barW,
-      10,
+      gaugeH,
       player.nitroRatio,
       flashing ? '#bff6ff' : empty ? '#5c2b2b' : '#59d8f0',
       10,
     );
-    if (player.nitroActive) {
+    if (player.nitroActive && barX + barW + 8 <= w) {
       // Little exhaust ticks either side of the gauge while it burns.
       g.fillStyle = flashing ? '#ffd75e' : '#ff9a3c';
-      g.fillRect(barX + barW + 3, nitroY + 2, 2, 6);
-      g.fillRect(barX + barW + 6, nitroY + 4, 2, 2);
+      g.fillRect(barX + barW + 3, nitroY + 2, 2, Math.max(2, gaugeH - 4));
+      g.fillRect(barX + barW + 6, nitroY + Math.round(gaugeH / 2) - 1, 2, 2);
     }
 
     // Brake condition, in the same shape as the nitro gauge, colour-coded by
@@ -901,28 +948,20 @@ export class Game {
     const condition = player.brake;
     const brakeColor =
       condition >= 76 ? '#5fd06a' : condition >= 51 ? '#c8d84a' : condition >= 26 ? '#f2b33d' : condition >= 1 ? '#e0813f' : '#c8332b';
-    drawText(g, t('brakes'), 8, brakeY + 2, { scale: 1, color: brakeColor, shadow: INK });
-    segmentBar(g, barX, brakeY, barW, 10, condition / 100, brakeColor, 10);
-    drawText(g, `${condition}%`, barX + barW + 6, brakeY + 2, {
-      scale: 1,
-      color: brakeColor,
-      shadow: INK,
-    });
-
-    // The dial: speed, revs and the gear the box has chosen.
-    const radius = Math.min(46, Math.round(Math.min(w, h) * 0.13));
-    drawSpeedometer(g, w - radius - 12, pads ? radius + 36 : h - radius - 26, radius, {
-      kmh: Math.abs(player.forwardSpeed) * 0.75,
-      gear: player.gear,
-      gearCount: player.gearCount,
-      rpm: player.rpm,
-      tint: spec.tint,
-    });
+    drawText(g, t('brakes'), pad, brakeY + textOffset, { scale: body, color: brakeColor, shadow: INK });
+    segmentBar(g, barX, brakeY, barW, gaugeH, condition / 100, brakeColor, 10);
+    if (barX + barW + valueW <= w - 2) {
+      drawText(g, `${condition}%`, barX + barW + 4, brakeY + textOffset, {
+        scale: body,
+        color: brakeColor,
+        shadow: INK,
+      });
+    }
 
     if (player.blinking) {
       // Tell the player why the car is flickering and being moved.
-      drawText(g, t('recovering'), w / 2, h - 46, {
-        scale: 1,
+      drawText(g, t('recovering'), w / 2, Math.round(h * 0.72), {
+        scale: body,
         color: Math.floor(race.time * 6) % 2 === 0 ? '#f2c14e' : BONE,
         shadow: INK,
         align: 'center',
@@ -931,7 +970,7 @@ export class Game {
 
     this.touch.draw(g, player.nitroRatio, player.nitroLocked);
     this.drawStartSequence(g, w, h, race);
-    if (race.over) this.drawResults(g, w, h, race);
+    if (race.over) this.drawResults(g, w, h, race, ui);
   }
 
   /** The gantry lights, centred over the track. */
@@ -946,8 +985,10 @@ export class Game {
 
     if (signal.kind === 'go') {
       const flash = Math.floor(race.startTime * 12) % 2 === 0;
-      drawText(g, t('go'), cx, Math.round(h * 0.3), {
-        scale: 8,
+      // As big as the screen can take, and never wider than it.
+      const scale = Math.round(clamp(Math.min(w / 26, h / 14), 3, 10));
+      drawText(g, t('go'), cx, Math.round(h * 0.3 - scale * 3.5), {
+        scale,
         color: flash ? '#5fd06a' : BONE,
         shadow: INK,
         align: 'center',
@@ -956,7 +997,7 @@ export class Game {
     }
 
     const light = getTrafficLight(signal.state);
-    const scale = 3;
+    const scale = Math.max(1, Math.round(clamp(h * 0.3 / light.height, 1, 4)));
     const lw = light.width * scale;
     const lh = light.height * scale;
     const lx = Math.round(cx - lw / 2);
@@ -968,10 +1009,11 @@ export class Game {
     // Fractions of the sprite height where each lamp actually sits.
     const lampY = signal.state === 'green' ? 0.62 : signal.state === 'redYellow' ? 0.41 : 0.19;
     const glow = signal.state === 'green' ? '#57e05a' : signal.state === 'redYellow' ? '#ffd53d' : '#ff4438';
+    const band = Math.max(6, Math.round(lh * 0.14));
     g.globalAlpha = 0.25;
     g.fillStyle = glow;
-    g.fillRect(lx - 5, Math.round(ly + lh * lampY), lw + 10, 12);
-    g.fillRect(lx - 9, Math.round(ly + lh * lampY) + 3, lw + 18, 6);
+    g.fillRect(Math.max(0, lx - 5), Math.round(ly + lh * lampY), Math.min(w, lw + 10), band);
+    g.fillRect(Math.max(0, lx - 9), Math.round(ly + lh * lampY) + 3, Math.min(w, lw + 18), Math.round(band / 2));
     g.globalAlpha = 1;
   }
 
@@ -979,7 +1021,7 @@ export class Game {
    * A slim championship strip across the top: the round, the player's points
    * and where those points put them. It sits above the racing surface.
    */
-  private drawSeasonStrip(g: CanvasRenderingContext2D, w: number, player: RaceCar): void {
+  private drawSeasonStrip(g: CanvasRenderingContext2D, w: number, player: RaceCar, ui: Ui): void {
     const season = this.season;
     if (!season) return;
     const rows = season.standings();
@@ -989,34 +1031,26 @@ export class Game {
     const mine = `${t('pts')} ${me ? me.points : 0}`;
     const place = me && me.place ? `P${me.place}` : `P${player.position}`;
     const top = leader ? `${leader.name} ${leader.points}` : '';
-
-    const text = `${strip}   ${mine}   ${place}${top ? `   ${top}` : ''}`;
-    const width = textWidth(text, { scale: 1 }) + 12;
-    const x = Math.round(w / 2 - width / 2);
-    g.fillStyle = 'rgba(8,10,16,0.62)';
-    g.fillRect(x, 4, width, 12);
-    g.fillStyle = '#c8332b';
-    g.fillRect(x, 4, 2, 12);
-    g.fillStyle = '#f2f0e8';
-    g.fillRect(x + width - 2, 4, 2, 12);
-    drawText(g, text, w / 2, 7, { scale: 1, color: BONE, shadow: INK, align: 'center' });
+    this.drawLabelStrip(g, w, `${strip}   ${mine}   ${place}${top ? `   ${top}` : ''}`, ui);
   }
-
-  /** The slim top strip the modes share. */
-  private drawLabelStrip(g: CanvasRenderingContext2D, w: number, text: string): void {
-    const width = textWidth(text, { scale: 1 }) + 12;
+  /** The banner across the top of the HUD, sized to its text and the screen. */
+  private drawLabelStrip(g: CanvasRenderingContext2D, w: number, text: string, ui: Ui): void {
+    const room = Math.round(w * 0.74);
+    const scale = fitScale(text, room - 12, ui.bodyScale);
+    const label = ellipsize(text, room - 12, scale);
+    const width = textWidth(label, { scale }) + 12;
+    const height = scale * 7 + 6;
     const x = Math.round(w / 2 - width / 2);
+    const y = Math.round(ui.pad * 0.5);
     g.fillStyle = 'rgba(8,10,16,0.62)';
-    g.fillRect(x, 4, width, 12);
+    g.fillRect(x, y, width, height);
     g.fillStyle = '#c8332b';
-    g.fillRect(x, 4, 2, 12);
+    g.fillRect(x, y, 2, height);
     g.fillStyle = '#f2f0e8';
-    g.fillRect(x + width - 2, 4, 2, 12);
-    drawText(g, text, w / 2, 7, { scale: 1, color: BONE, shadow: INK, align: 'center' });
+    g.fillRect(x + width - 2, y, 2, height);
+    drawText(g, label, w / 2, y + 3, { scale, color: BONE, shadow: INK, align: 'center' });
   }
-
-  /** A slim strip naming the round and what it takes to get through. */
-  private drawTournamentStrip(g: CanvasRenderingContext2D, w: number): void {
+  private drawTournamentStrip(g: CanvasRenderingContext2D, w: number, ui: Ui): void {
     const tournament = this.tournament;
     if (!tournament) return;
     const phase = tournament.phase;
@@ -1030,23 +1064,29 @@ export class Game {
             : t('phaseFinal');
     const cut =
       phase.id === 'final' ? t('winnerTakesAll') : t('advancesN').replace('%', String(phase.advance));
-    const text = `${name}   ${cut}`;
-    const width = textWidth(text, { scale: 1 }) + 12;
-    const x = Math.round(w / 2 - width / 2);
-    g.fillStyle = 'rgba(8,10,16,0.62)';
-    g.fillRect(x, 4, width, 12);
-    g.fillStyle = '#c8332b';
-    g.fillRect(x, 4, 2, 12);
-    g.fillStyle = '#f2f0e8';
-    g.fillRect(x + width - 2, 4, 2, 12);
-    drawText(g, text, w / 2, 7, { scale: 1, color: BONE, shadow: INK, align: 'center' });
+    this.drawLabelStrip(g, w, `${name}   ${cut}`, ui);
   }
 
-  private drawResults(g: CanvasRenderingContext2D, w: number, h: number, race: Race): void {
+  private drawResults(
+    g: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    race: Race,
+    ui: Ui,
+  ): void {
     const standings = race.standings();
-    const pw = 200;
-    const rows = standings.length;
-    const ph = rows * 12 + 54;
+    const player = race.player;
+    const heading = player ? `${t('finished')}  P${player.position}` : t('results');
+
+    const pw = Math.round(clamp(w * 0.62, Math.min(150, w - ui.pad * 2), 280));
+    const headScale = fitScale(heading, pw - 16, ui.bodyScale + 1);
+    const rowScale = ui.bodyScale;
+    const headH = headScale * 7 + 14;
+    const maxH = h - ui.pad * 2;
+    const rowH = Math.round(
+      clamp((maxH - headH - 22) / Math.max(1, standings.length), rowScale * 7 + 2, rowScale * 7 + 6),
+    );
+    const ph = Math.min(maxH, headH + standings.length * rowH + rowScale * 7 + 14);
     const px = Math.round((w - pw) / 2);
     const py = Math.round((h - ph) / 2);
 
@@ -1057,37 +1097,45 @@ export class Game {
     g.fillStyle = '#232936';
     g.fillRect(px, py, pw, ph);
 
-    const player = race.player;
-    drawText(g, player ? `${t('finished')}  P${player.position}` : t('results'), px + pw / 2, py + 8, {
-      scale: 2,
+    drawText(g, heading, px + pw / 2, py + 6, {
+      scale: headScale,
       color: BONE,
       shadow: INK,
       align: 'center',
     });
     // Chequered rule under the heading, echoing the start/finish line.
+    const ruleY = py + headScale * 7 + 10;
     for (let i = 0; i * 4 < pw - 16; i++) {
+      const tile = Math.min(4, pw - 16 - i * 4);
       g.fillStyle = i % 2 === 0 ? BONE : INK;
-      g.fillRect(px + 8 + i * 4, py + 23, 4, 2);
+      g.fillRect(px + 8 + i * 4, ruleY, tile, 2);
       g.fillStyle = i % 2 === 0 ? INK : BONE;
-      g.fillRect(px + 8 + i * 4, py + 25, 4, 2);
+      g.fillRect(px + 8 + i * 4, ruleY + 2, tile, 2);
     }
 
+    const posW = textWidth('8', { scale: rowScale }) + 6;
+    const timeW = textWidth('000.0S', { scale: rowScale }) + 6;
+    const nameW = Math.max(12, pw - 16 - posW - timeW);
     standings.forEach((car, i) => {
-      const y = py + 32 + i * 12;
+      const y = py + headH + i * rowH;
+      if (y + rowScale * 7 > py + ph - 4) return;
       const mine = car.isPlayer;
       const spec = race.specs[car.carIndex];
-      drawText(g, `${car.position}`, px + 10, y, { scale: 1, color: mine ? BONE : DIM });
-      drawText(g, car.name, px + 24, y, { scale: 1, color: mine ? spec.tint : DIM });
-      drawText(g, car.finished ? `${car.finishTime.toFixed(1)}S` : '-', px + pw - 10, y, {
-        scale: 1,
+      drawText(g, `${car.position}`, px + 8, y, { scale: rowScale, color: mine ? BONE : DIM });
+      drawText(g, ellipsize(car.name, nameW, rowScale), px + 8 + posW, y, {
+        scale: rowScale,
+        color: mine ? spec.tint : DIM,
+      });
+      drawText(g, car.finished ? `${car.finishTime.toFixed(1)}S` : '-', px + pw - 8, y, {
+        scale: rowScale,
         color: mine ? BONE : DIM,
         align: 'right',
       });
     });
 
     if (this.resultsTimer > 0.8 && Math.floor(this.resultsTimer * 2) % 2 === 0) {
-      drawText(g, t('resultsHint'), px + pw / 2, py + ph - 12, {
-        scale: 1,
+      drawText(g, ellipsize(t('resultsHint'), pw - 12, rowScale), px + pw / 2, py + ph - rowScale * 7 - 5, {
+        scale: rowScale,
         color: BONE,
         align: 'center',
       });
@@ -1139,6 +1187,12 @@ export class Game {
       bufferW: this.canvas.width,
       bufferH: this.canvas.height,
     };
+  }
+
+  /** Switches language without walking the menus; used by the layout audit. */
+  useLanguage(id: 'en' | 'pt'): void {
+    this.menu.select(LANGUAGES.findIndex((l) => l.id === id));
+    this.menu.pickLanguage(id);
   }
 
   /** Brings the on-screen pads up without a real finger; used by the test. */

@@ -160,6 +160,12 @@ export class MenuModel {
     return [{ type: 'move' }];
   }
 
+  /** Sets the language straight out, for the layout audit. */
+  pickLanguage(language: Language): void {
+    this.applyLanguage(language);
+    this.save();
+  }
+
   private applyLanguage(language: Language): void {
     this.language = language;
     setLanguage(language);

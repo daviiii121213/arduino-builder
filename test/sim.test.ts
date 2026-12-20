@@ -12,6 +12,18 @@ import { ICON_MAPS } from '../src/icons';
 import { supports, textWidth } from '../src/font';
 import { TouchControls } from '../src/touch';
 import { MIN_BUFFER_H, MIN_BUFFER_W, pickZoom } from '../src/viewport';
+import {
+  centreBox,
+  clampWidth,
+  ellipsize,
+  fitParagraph,
+  fitScale,
+  rows,
+  split,
+  stack,
+  uiFor,
+  wrapToWidth,
+} from '../src/layout';
 import { WEATHERS, weatherById, DEFAULT_WEATHER } from '../src/weather';
 import { MAIN_ROWS, MenuModel, PAUSE_ROWS, SETTINGS_ROWS, SETUP_ROWS } from '../src/menu';
 import { Championship, POINTS, ROUNDS, pointsFor } from '../src/championship';
@@ -1182,6 +1194,79 @@ section('elimination tournament');
   console.log(`  [final] impossible AI on Serpentine: dry ${dry.toFixed(1)}s, storm ${stormy.toFixed(1)}s`);
   check('the storm really does slow the final down', stormy > dry, `${stormy.toFixed(1)} vs ${dry.toFixed(1)}`);
   check('and the impossible AI still gets round it', stormy < 120, stormy.toFixed(1));
+}
+
+section('responsive layout system');
+{
+  // Every screen the game is tested at, as the buffer the canvas would get.
+  const screens: Array<[string, number, number]> = [
+    ['320x568', 320, 568],
+    ['375x667', 375, 667],
+    ['390x844', 390, 844],
+    ['768x1024', 768, 1024],
+    ['844x390', 844, 390],
+    ['1366x768', 1366, 768],
+    ['1920x1080', 1920, 1080],
+    ['3440x1440', 3440, 1440],
+  ];
+  for (const [label, cssW, cssH] of screens) {
+    const zoom = pickZoom(cssW, cssH);
+    const w = Math.ceil(cssW / zoom);
+    const h = Math.ceil(cssH / zoom);
+    const ui = uiFor(w, h, zoom);
+    check(`${label}: content sits inside the buffer`,
+      ui.content.x >= 0 &&
+        ui.content.y >= 0 &&
+        ui.content.x + ui.content.w <= w &&
+        ui.content.y + ui.content.h <= h,
+      JSON.stringify(ui.content));
+    check(`${label}: header and footer leave room for content`, ui.content.h >= 20, String(ui.content.h));
+    check(`${label}: body type is legible on screen`, ui.bodyScale * 7 * zoom >= 12, `${ui.bodyScale} at zoom ${zoom}`);
+    check(`${label}: touch targets are a finger wide`,
+      ui.target * zoom >= 28 || ui.target >= h * 0.13,
+      `${ui.target} at zoom ${zoom}`);
+    check(`${label}: titles are no smaller than the body`, ui.titleScale >= ui.bodyScale, `${ui.titleScale}/${ui.bodyScale}`);
+    check(`${label}: portrait is read from the buffer`, ui.portrait === (h > w), `${ui.portrait} for ${w}x${h}`);
+  }
+
+  // Text fitting: nothing may claim more width than it was given.
+  const long = 'CAMPEONATO DE PIXEL RACER CONTRA SEIS RIVAIS';
+  for (const room of [60, 120, 240, 480]) {
+    const scale = fitScale(long, room, 3);
+    check(`fitScale(${room}) never over-runs or returns nothing`,
+      scale >= 1 && (scale === 1 || textWidth(long, { scale }) <= room),
+      String(scale));
+    const cut = ellipsize(long, room, 1);
+    check(`ellipsize(${room}) fits`, textWidth(cut, { scale: 1 }) <= room, cut);
+    const lines = wrapToWidth(long, room, 1);
+    check(`wrapToWidth(${room}) keeps every line inside`,
+      lines.every((line) => textWidth(line, { scale: 1 }) <= room || !line.includes(' ')),
+      lines.join(' | '));
+    const para = fitParagraph(long, room, 40, 2);
+    check(`fitParagraph(${room}) respects its height`, para.lines.length * para.line <= 40, `${para.lines.length}x${para.line}`);
+  }
+
+  // Stacks: they shrink to fit, and grow into a tall screen without spilling.
+  const tight = stack(5, 90, { rowH: 30, gap: 6, minRow: 12, minGap: 2 });
+  check('a stack shrinks into a short space', tight.height <= 90, String(tight.height));
+  const grown = stack(5, 400, { rowH: 20, gap: 4, maxRow: 50, maxGap: 16 });
+  check('a stack grows into a tall space', grown.height <= 400 && grown.rowH > 20, `${grown.rowH}/${grown.height}`);
+  const exact = stack(3, 60, { rowH: 20, gap: 0, minRow: 10, minGap: 0 });
+  check('a stack that already fits is left alone', exact.height === 60, String(exact.height));
+
+  // Boxes: splits and centring stay within their parent.
+  const box = { x: 10, y: 20, w: 300, h: 200 };
+  const parts = split(box, 8, 0.3, 60, 140);
+  check('a split stays inside its box',
+    parts.left.x >= box.x && parts.right.x + parts.right.w <= box.x + box.w,
+    JSON.stringify(parts));
+  const centred = centreBox(box, 400, 50);
+  check('centreBox never exceeds its parent', centred.w <= box.w && centred.h <= box.h, JSON.stringify(centred));
+  check('clampWidth stays within the box', clampWidth(box, 0.9, 400, 900) <= box.w, String(clampWidth(box, 0.9, 400, 900)));
+  const laid = rows(box, 4, 40, 6);
+  check('rows fill the box without overflowing',
+    laid.length === 4 && laid[3].y + laid[3].h <= box.y + box.h,
+    JSON.stringify(laid[3]));
 }
 
 section('viewport and on-screen pads');

@@ -13,7 +13,8 @@ npm run dev      # http://localhost:5173
 
 Other scripts: `npm run build` (typecheck + bundle), `npm run build:standalone`
 (one self-contained `dist/pixel-racer.html`), `npm run preview`, `npm test`
-(headless simulation checks), `npm run typecheck`.
+(headless simulation checks), `npm run test:layout` (the layout audit, needs the
+dev server), `npm run typecheck`.
 
 ## Controls
 
@@ -249,6 +250,11 @@ nitro on the straights.
 - `src/touch.ts` — the on-screen pads: pointer tracking, the analogue axes, and
   the pads' own pixel art.
 - `src/viewport.ts` — the window → buffer rule (canvas-free, so it is tested).
+- `src/layout.ts` — the responsive system every screen is laid out with: the
+  `Ui` measurements for a given buffer (padding, gaps, line height, type sizes,
+  touch targets, content box) plus the fitting helpers — `fitScale`,
+  `wrapToWidth`, `fitParagraph`, `ellipsize`, `stack`, `split`, `centreBox`,
+  `clampWidth`, `rows`.
 - `src/game.ts` — app shell: menu, attract race, HUD, results.
 
 Physics runs at a fixed 120 Hz step, independent of frame rate. Rendering targets
@@ -257,9 +263,28 @@ nearest-neighbour, so everything stays chunky. On a screen too short for that,
 the zoom steps down instead of cropping, and the touch pads are sized in CSS
 pixels so a thumb always gets the same amount of glass.
 
+### Responsiveness
+
+The page is a single canvas, so there is no CSS grid to lay out: the equivalent
+work lives in `src/layout.ts`. Every screen asks it for a `Ui` built from the
+buffer it actually has — no fixed widths, heights or font sizes anywhere — and
+then measures its own content:
+
+- type and touch targets are sized in **screen** pixels, so dropping the zoom on
+  a phone makes the menus bigger, not smaller;
+- panels that would be a sliver beside a column of text stack instead, which is
+  what an upright phone gets: the car stage, the circuit map, the weather tiles
+  and the group tables all switch;
+- lists, rows and tables grow into a tall screen rather than leaving a hole in
+  the middle of it, and the group sits a little above the optical centre;
+- long strings shrink before they cut, cut before they overlap, and the hints
+  along the bottom drop whole tips rather than half a word;
+- both orientations are first-class, and every screen is checked at ten sizes in
+  both languages (see below).
+
 ## Tests
 
-`npm test` runs 499 headless checks (no canvas needed): pixel maps and font
+`npm test` runs 570 headless checks (no canvas needed): pixel maps and font
 coverage (including every accented character the translations use), track
 geometry and grid placement, physics (acceleration, braking, reverse, steering,
 surfaces, grip), nitro (boost, drain, lockout, refill), weather modifiers,
@@ -274,7 +299,9 @@ racecraft gain over a normal race on every round, the slipstream, the
 tournament (bracket shape, twelve entries in two groups, every cut, elimination
 ending a run, and the hidden level and condition staying off the pickers), free
 practice (its menu path, skipping the setup screen and its one-car grid), the
-viewport rule (desktop framing unchanged, and phones in both orientations still
+responsive layout system (the content box staying inside every tested buffer,
+legible type and finger-sized targets at each one, text fitting, stacks that
+shrink and grow, and boxes that stay inside their parent), the viewport rule (desktop framing unchanged, and phones in both orientations still
 getting a buffer the menus fit in) and the on-screen pads (layout, spacing,
 deadzone, full lock, both thumbs at once, the buttons, the pause tap, and the
 pads standing down for a keyboard), plus full six-car AI races on all three
@@ -290,4 +317,18 @@ pause:
 npm i -D playwright && npx playwright install chromium
 npm run dev                 # in another shell
 npm run test:browser
+```
+
+And a layout audit, which drives the real interface at ten screen sizes — 320x568,
+375x667, 390x844, 768x1024, 844x390, 1024x600, 1366x768, 1920x1080, 2560x1080 and
+3440x1440 — across all eighteen screens (menus, race HUD, pause, results, podium,
+standings and bracket) in either language. It wraps the canvas context in a
+recorder, draws the interface on its own, and fails on anything that lands
+outside the buffer, on a screen that paints nothing, or on a step that never
+reaches the screen it was meant to:
+
+```bash
+npm run dev                 # in another shell
+npm run test:layout         # LANG_ID=pt for the longer language
+SHOTS=1 npm run test:layout # also writes a PNG of every screen at every size
 ```

@@ -10,7 +10,10 @@
 import { chromium } from 'playwright';
 
 const URL = process.env.GAME_URL ?? 'http://localhost:5173/';
-const launchOptions = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
+const launchOptions = {
+  executablePath: process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium',
+  args: ['--no-sandbox'],
+};
 
 let failures = 0;
 const check = (name, cond, detail = '') => {
