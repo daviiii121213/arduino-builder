@@ -913,7 +913,9 @@ export class Game {
       Math.max(textWidth(t('nitro'), { scale: body }), textWidth(t('brakes'), { scale: body })) + 5;
     const valueW = textWidth('100%', { scale: body }) + 4;
     const barX = pad + labelW;
-    const rightLimit = pads ? w - pad : dialX - radius - pad;
+    // Wherever the dial has gone, the gauges stop short of it: with the pads up
+    // both live at the top of the screen, so the bars have to clear it there too.
+    const rightLimit = dialX - radius - pad;
     const barW = Math.round(clamp(rightLimit - barX - valueW, 40, 180));
     const brakeY = pads ? y + ui.gap + gaugeH + 4 : h - pad - gaugeH;
     const nitroY = brakeY - gaugeH - 4;

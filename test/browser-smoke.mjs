@@ -489,17 +489,34 @@ console.log('\nphone: layout and on-screen pads');
   const box = await mob.evaluate(() => window.__game.touchLayout());
   const scale = 844 / m.bufferW;                 // buffer pixels -> css pixels
   const css = (v) => v * scale;
-  check('the pads are laid out on screen', box !== null && box.leftX > 0 && box.rightX < m.bufferW);
-  check('both pads sit in the lower half', box.leftY > m.bufferH / 2 && box.rightY > m.bufferH / 2);
+  check(
+    'the controls are laid out on screen',
+    box !== null && box.leftX > 0 && box.gasLeft + box.gasW <= m.bufferW,
+    JSON.stringify(box),
+  );
+  check(
+    'stick and pedals sit in the lower half',
+    box.leftY > m.bufferH / 2 && box.gasY > m.bufferH / 2 && box.brakeY > m.bufferH / 2,
+  );
+  check('the gas pedal is outboard of the brake', box.gasX > box.brakeX, `${box.gasX} vs ${box.brakeX}`);
 
-  // Right pad up: the car pulls away.
+  // The gas pedal: the car pulls away.
   const before = await mplayer();
-  await mob.mouse.move(css(box.rightX), css(box.rightY));
+  await mob.mouse.move(css(box.gasX), css(box.gasY));
   await mob.mouse.down();
-  await mob.mouse.move(css(box.rightX), css(box.rightY - box.padR));
   await mob.waitForTimeout(900);
   const rolling = await mplayer();
-  check('the right pad accelerates the car', rolling.forward > before.forward + 20, `${before.forward} -> ${rolling.forward}`);
+  check('the gas pedal accelerates the car', rolling.forward > before.forward + 20, `${before.forward} -> ${rolling.forward}`);
+
+  // The brake pedal, with the car rolling: it slows down.
+  await mob.mouse.move(css(box.brakeX), css(box.brakeY));
+  await mob.waitForTimeout(700);
+  const slowed = await mplayer();
+  check('the brake pedal slows the car', slowed.speed < rolling.speed - 5, `${rolling.speed} -> ${slowed.speed}`);
+  await mob.mouse.up();
+  await mob.mouse.move(css(box.gasX), css(box.gasY));
+  await mob.mouse.down();
+  await mob.waitForTimeout(500);
 
   // Left pad across: the car changes direction.
   const headingA = rolling.heading;
@@ -545,9 +562,17 @@ console.log('\nphone: layout and on-screen pads');
   await mob.evaluate(() => window.__game.forceTouch());
   const tall = await mob.evaluate(() => window.__game.touchLayout());
   check(
-    'portrait keeps the pads inside the screen',
-    tall.leftX - tall.padR >= 0 && tall.rightX + tall.padR <= m.bufferW && tall.leftY + tall.padR <= m.bufferH,
+    'portrait keeps the controls inside the screen',
+    tall.leftX - tall.padR >= 0 &&
+      tall.gasLeft + tall.gasW <= m.bufferW &&
+      tall.gasTop + tall.gasH <= m.bufferH &&
+      tall.leftY + tall.padR <= m.bufferH,
     JSON.stringify(tall),
+  );
+  check(
+    'portrait keeps the stick clear of the pedals',
+    tall.leftX + tall.padR < tall.brakeLeft,
+    `${tall.leftX + tall.padR} vs ${tall.brakeLeft}`,
   );
 
   // Back at the menu, a finger alone has to be able to work the thing.

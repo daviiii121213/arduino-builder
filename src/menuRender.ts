@@ -1175,7 +1175,8 @@ export class MenuRenderer {
     const entries: Array<[string[], string]> = touch
       ? [
           [[t('padLeft')], t('touchSteer')],
-          [[t('padRight')], t('touchThrottle')],
+          [[t('padGas')], t('touchThrottle')],
+          [[t('padBrake')], t('touchBrake')],
           [[t('padBoost')], t('touchNitro')],
           [[t('padDrift')], t('touchDrift')],
           [[t('padPause')], t('touchPause')],
@@ -1209,7 +1210,18 @@ export class MenuRenderer {
       maxRow: Math.round(clamp(room0 / entries.length, 17, 34)),
       maxGap: 2,
     });
-    const rowScale = clamp(Math.floor((st.rowH - 6) / 7), 1, 2);
+    // The type is as big as the row AND the width allow: a label cut in half
+    // would be worse than a smaller line that reads.
+    const keysW = (scale: number): number =>
+      Math.max(
+        ...entries.map(([keys]) =>
+          keys.reduce((sum, key) => sum + textWidth(key, { scale }) + 14, 0),
+        ),
+      );
+    const actionsW = (scale: number): number =>
+      Math.max(...entries.map(([, action]) => textWidth(action, { scale })));
+    let rowScale = clamp(Math.floor((st.rowH - 6) / 7), 1, 2);
+    while (rowScale > 1 && keysW(rowScale) + actionsW(rowScale) + pad * 2 + 8 > pw) rowScale--;
     const capH = rowScale * 7 + 6;
     const ph = st.height + pad * 2;
     // Centred in what is left, a touch above the middle.

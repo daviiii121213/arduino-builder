@@ -1,6 +1,7 @@
 /**
- * On-screen controls for phones and tablets: two analog sticks (left steers,
- * right is throttle and brake) plus a nitro button and a handbrake button.
+ * On-screen controls for phones and tablets: an analog stick on the left for
+ * steering, a pair of pedals on the right for throttle and brake, plus a nitro
+ * button and a handbrake button.
  *
  * The pads are drawn into the same low-resolution buffer as the rest of the
  * game, but they are sized in CSS pixels so a thumb always has the same amount
@@ -15,10 +16,15 @@ const RIM = '#4a566e';
 const BONE = '#f2f0e8';
 const CYAN = '#59d8f0';
 const AMBER = '#f2b33d';
+const GO = '#5fd06a';
+const KERB = '#e0553f';
 
 /** Radius a thumb pad wants, in CSS pixels. */
 const PAD_CSS = 46;
 const BUTTON_CSS = 30;
+/** A pedal face, in CSS pixels: wide enough for a thumb, tall enough to aim at. */
+const PEDAL_W_CSS = 54;
+const PEDAL_H_CSS = 86;
 
 /** Hand-drawn bolt for the nitro button. */
 const BOLT = [
@@ -33,6 +39,31 @@ const BOLT = [
   '.XXX...',
   '.XX....',
   '.X.....',
+];
+
+/** Chevrons stamped into the pedal faces: up goes, down stops. */
+const PEDAL_UP = [
+  '...XX...',
+  '..XXXX..',
+  '.XX..XX.',
+  'XX....XX',
+  '........',
+  '...XX...',
+  '..XXXX..',
+  '.XX..XX.',
+  'XX....XX',
+];
+
+const PEDAL_DOWN = [
+  'XX....XX',
+  '.XX..XX.',
+  '..XXXX..',
+  '...XX...',
+  '........',
+  'XX....XX',
+  '.XX..XX.',
+  '..XXXX..',
+  '...XX...',
 ];
 
 /** Two skid streaks for the handbrake button. */
@@ -59,21 +90,31 @@ interface Pad {
   r: number;
 }
 
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 interface Layout {
   left: Pad;
-  right: Pad;
+  gas: Rect;
+  brake: Rect;
   boost: Pad;
   drift: Pad;
-  pause: { x: number; y: number; w: number; h: number };
+  pause: Rect;
 }
 
 interface Touching {
-  zone: 'left' | 'right' | 'boost' | 'drift' | 'pause';
+  zone: 'left' | 'gas' | 'brake' | 'boost' | 'drift' | 'pause';
   /** Where the stick was grabbed — the pad floats to the thumb. */
   ox: number;
   oy: number;
   x: number;
   y: number;
+  /** False while a finger that grabbed a pedal has slid off it. */
+  armed: boolean;
 }
 
 function pixelCircle(
@@ -173,15 +214,37 @@ export class TouchControls {
     const r = Math.round(clamp(PAD_CSS / cssScale, 16, Math.min(w, h) * 0.22));
     const br = Math.round(clamp(BUTTON_CSS / cssScale, 11, Math.min(w, h) * 0.14));
     const m = 8 + r;
+
+    // The pedal box: accelerator outermost, brake beside it, the way they sit
+    // in a car. Both are measured in CSS pixels so a foot — thumb — always gets
+    // the same amount of glass, then trimmed to whatever buffer there is.
+    const pw = Math.round(clamp(PEDAL_W_CSS / cssScale, 16, w * 0.17));
+    const ph = Math.round(clamp(PEDAL_H_CSS / cssScale, 24, h * 0.42));
+    const gas: Rect = { x: w - 8 - pw, y: h - 6 - ph, w: pw, h: ph };
+    const brakeH = Math.max(20, Math.round(ph * 0.86));
+    const brake: Rect = { x: gas.x - 6 - pw, y: h - 6 - brakeH, w: pw, h: brakeH };
+
     const boostCx = w - 10 - br;
-    const boostCy = h - 2 * r - 20 - br;
+    const boostCy = Math.min(gas.y, brake.y) - 10 - br;
     this.layout = {
       left: { cx: m, cy: h - m - 4, r },
-      right: { cx: w - m, cy: h - m - 4, r },
+      gas,
+      brake,
       boost: { cx: boostCx, cy: boostCy, r: br },
       drift: { cx: boostCx - br * 2 - 10, cy: boostCy, r: Math.round(br * 0.86) },
       pause: { x: w - 8 - 16, y: 5, w: 16, h: 16 },
     };
+  }
+
+  /** Which pedal, if any, a point is on — with slack, so near enough counts. */
+  private pedalAt(x: number, y: number, slack = 8): 'gas' | 'brake' | null {
+    const l = this.layout;
+    if (!l) return null;
+    const on = (p: Rect): boolean =>
+      x >= p.x - slack && x <= p.x + p.w + slack && y >= p.y - slack && y <= p.y + p.h + slack;
+    if (on(l.gas)) return 'gas';
+    if (on(l.brake)) return 'brake';
+    return null;
   }
 
   /** True when the game should keep its HUD clear of the pads. */
@@ -218,14 +281,20 @@ export class TouchControls {
       this.pauseTap = true;
     } else if (hit(l.boost, 10)) zone = 'boost';
     else if (hit(l.drift, 10)) zone = 'drift';
-    else if (p.x < this.canvas.width / 2) zone = 'left';
-    else zone = 'right';
+    else {
+      const pedal = this.pedalAt(p.x, p.y);
+      if (pedal) zone = pedal;
+      else if (p.x < this.canvas.width / 2) zone = 'left';
+      // The right of the screen that is not a pedal does nothing: a palm
+      // resting there must not drive the car.
+      else return;
+    }
 
     // The stick springs to wherever the thumb landed, inside its own corner.
-    const home = zone === 'left' ? l.left : l.right;
-    const ox = zone === 'left' || zone === 'right' ? clamp(p.x, home.r + 2, this.canvas.width - home.r - 2) : p.x;
-    const oy = zone === 'left' || zone === 'right' ? clamp(p.y, home.r + 2, this.canvas.height - home.r - 2) : p.y;
-    this.pointers.set(e.pointerId, { zone, ox, oy, x: p.x, y: p.y });
+    const steering = zone === 'left';
+    const ox = steering ? clamp(p.x, l.left.r + 2, this.canvas.width - l.left.r - 2) : p.x;
+    const oy = steering ? clamp(p.y, l.left.r + 2, this.canvas.height - l.left.r - 2) : p.y;
+    this.pointers.set(e.pointerId, { zone, ox, oy, x: p.x, y: p.y, armed: true });
     if (this.canvas.setPointerCapture) {
       try {
         this.canvas.setPointerCapture(e.pointerId);
@@ -243,6 +312,13 @@ export class TouchControls {
     if (!p) return;
     held.x = p.x;
     held.y = p.y;
+    if (held.zone === 'gas' || held.zone === 'brake') {
+      // A thumb can roll straight from one pedal to the other, and letting it
+      // slide off lifts the foot without losing the finger.
+      const pedal = this.pedalAt(p.x, p.y);
+      held.armed = pedal !== null;
+      if (pedal) held.zone = pedal;
+    }
   }
 
   private onUp(e: PointerEvent): void {
@@ -256,9 +332,19 @@ export class TouchControls {
     return {
       leftX: l.left.cx,
       leftY: l.left.cy,
-      rightX: l.right.cx,
-      rightY: l.right.cy,
       padR: l.left.r,
+      gasX: l.gas.x + l.gas.w / 2,
+      gasY: l.gas.y + l.gas.h / 2,
+      gasW: l.gas.w,
+      gasH: l.gas.h,
+      gasLeft: l.gas.x,
+      gasTop: l.gas.y,
+      brakeX: l.brake.x + l.brake.w / 2,
+      brakeY: l.brake.y + l.brake.h / 2,
+      brakeW: l.brake.w,
+      brakeH: l.brake.h,
+      brakeLeft: l.brake.x,
+      brakeTop: l.brake.y,
       boostX: l.boost.cx,
       boostY: l.boost.cy,
       boostR: l.boost.r,
@@ -285,15 +371,25 @@ export class TouchControls {
   get state(): TouchState {
     const out: TouchState = { steer: 0, throttle: 0, nitro: false, handbrake: false };
     if (!this.active || !this.enabled || !this.layout) return out;
+    let gas = false;
+    let brake = false;
     for (const held of this.pointers.values()) {
       if (held.zone === 'left') {
         out.steer = axis(held.x - held.ox, this.layout.left.r);
-      } else if (held.zone === 'right') {
-        out.throttle = -axis(held.y - held.oy, this.layout.right.r);
-      } else if (held.zone === 'boost') out.nitro = true;
+      } else if (held.zone === 'gas') gas = gas || held.armed;
+      else if (held.zone === 'brake') brake = brake || held.armed;
+      else if (held.zone === 'boost') out.nitro = true;
       else if (held.zone === 'drift') out.handbrake = true;
     }
+    // Both pedals at once cancel out, exactly as they would in a car.
+    out.throttle = (gas ? 1 : 0) - (brake ? 1 : 0);
     return out;
+  }
+
+  /** True while that pedal is actually pressed; used by the drawing below. */
+  private pressed(zone: 'gas' | 'brake'): boolean {
+    for (const p of this.pointers.values()) if (p.zone === zone && p.armed) return true;
+    return false;
   }
 
   private held(zone: Touching['zone']): Touching | null {
@@ -308,7 +404,8 @@ export class TouchControls {
     g.globalAlpha = 0.78;
 
     this.drawStick(g, l.left, 'left', true);
-    this.drawStick(g, l.right, 'right', false);
+    this.drawPedal(g, l.brake, 'brake');
+    this.drawPedal(g, l.gas, 'gas');
 
     // Nitro: lit while there is anything in the tank, dark once it is locked.
     const boostHeld = this.held('boost') !== null;
@@ -372,7 +469,7 @@ export class TouchControls {
   private drawStick(
     g: CanvasRenderingContext2D,
     pad: Pad,
-    zone: 'left' | 'right',
+    zone: 'left',
     steering: boolean,
   ): void {
     const held = this.held(zone);
@@ -416,5 +513,77 @@ export class TouchControls {
     g.fillStyle = held ? BONE : '#5d6a82';
     g.fillRect(knobX - 1, knobY - 1, 3, 1);
     g.fillRect(knobX - 1, knobY + 1, 3, 1);
+  }
+
+  /**
+   * One foot pedal: a hinge arm at the top and a ribbed rubber face that drops
+   * a couple of pixels and lights up under a thumb.
+   */
+  private drawPedal(g: CanvasRenderingContext2D, box: Rect, kind: 'gas' | 'brake'): void {
+    const down = this.pressed(kind);
+    const tint = kind === 'gas' ? GO : KERB;
+    const armH = Math.max(3, Math.round(box.h * 0.13));
+    const travel = down ? 2 : 0;
+    const faceY = box.y + armH + travel;
+    const faceH = Math.max(8, box.h - armH - travel);
+    const x = box.x;
+    const w = box.w;
+
+    // Rounded pixel plate: the top and bottom rows pull in, nothing else does.
+    const plate = (px: number, py: number, pw: number, ph: number, color: string): void => {
+      g.fillStyle = color;
+      for (let dy = 0; dy < ph; dy++) {
+        const inset = dy < 2 || dy >= ph - 2 ? (dy === 0 || dy === ph - 1 ? 2 : 1) : 0;
+        if (pw - inset * 2 > 0) g.fillRect(px + inset, py + dy, pw - inset * 2, 1);
+      }
+    };
+
+    // Hinge: the arm the pedal swings on, anchored to the top of its slot.
+    const armW = Math.max(4, Math.round(w * 0.22));
+    const armX = Math.round(x + w / 2 - armW / 2);
+    g.fillStyle = INK;
+    g.fillRect(armX - 1, box.y, armW + 2, armH + travel + 2);
+    g.fillStyle = '#39445a';
+    g.fillRect(armX, box.y + 1, armW, armH + travel);
+    g.fillStyle = RIM;
+    g.fillRect(armX, box.y + 1, armW, 1);
+
+    // The face, with its own shadow so it reads as standing off the glass.
+    plate(x - 1, faceY - 1, w + 2, faceH + 2, INK);
+    plate(x, faceY, w, faceH, down ? '#222c3c' : PLATE);
+    g.fillStyle = down ? BONE : tint;
+    for (let dy = 0; dy < faceH; dy++) {
+      const inset = dy < 2 || dy >= faceH - 2 ? (dy === 0 || dy === faceH - 1 ? 2 : 1) : 0;
+      g.fillRect(x + inset, faceY + dy, 1, 1);
+      g.fillRect(x + w - 1 - inset, faceY + dy, 1, 1);
+    }
+    g.fillRect(x + 2, faceY, w - 4, 1);
+    g.fillRect(x + 2, faceY + faceH - 1, w - 4, 1);
+
+    // Rubber tread: staggered studs, the way a pedal pad is moulded.
+    const ribTop = faceY + Math.round(faceH * 0.42);
+    const treadBottom = faceY + faceH - 6;
+    let row = 0;
+    for (let ry = ribTop; ry <= treadBottom - 2; ry += 5, row++) {
+      for (let rx = x + 4 + (row % 2) * 3; rx <= x + w - 7; rx += 6) {
+        g.fillStyle = '#121824';
+        g.fillRect(rx, ry, 3, 2);
+        g.fillStyle = down ? '#44536c' : '#2b3446';
+        g.fillRect(rx, ry + 2, 3, 1);
+      }
+    }
+
+    // A band of its own colour along the foot of the face, so a glance at the
+    // bottom of the screen is enough to tell the two apart.
+    g.fillStyle = down ? BONE : tint;
+    g.fillRect(x + 3, faceY + faceH - 4, w - 6, 2);
+
+    // Which way the pedal sends you.
+    const map = kind === 'gas' ? PEDAL_UP : PEDAL_DOWN;
+    const scale = w >= 34 ? 2 : 1;
+    const iconW = map[0].length * scale;
+    const iconH = map.length * scale;
+    const iconY = faceY + Math.max(2, Math.round((ribTop - faceY - iconH) / 2));
+    stamp(g, map, Math.round(x + w / 2 - iconW / 2), iconY, down ? BONE : tint, scale);
   }
 }

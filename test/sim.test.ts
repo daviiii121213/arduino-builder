@@ -1319,13 +1319,23 @@ section('viewport and on-screen pads');
   check('layout is reported', box !== null);
   if (box) {
     check('left pad is in the left half', box.leftX < 844 / 2 && box.leftX - box.padR >= 0);
-    check('right pad is in the right half', box.rightX > 844 / 2 && box.rightX + box.padR <= 844);
+    check('the pedals are in the right half', box.brakeLeft > 844 / 2 && box.gasLeft + box.gasW <= 844);
+    check('the gas pedal is the outer one', box.gasX > box.brakeX, `${box.gasX} vs ${box.brakeX}`);
+    check(
+      'the pedals do not overlap',
+      box.brakeLeft + box.brakeW <= box.gasLeft,
+      `${box.brakeLeft + box.brakeW} vs ${box.gasLeft}`,
+    );
+    check('the pedals reach the bottom', box.gasTop + box.gasH <= 390 && box.gasTop + box.gasH > 390 * 0.9);
     check('pads sit at the bottom', box.leftY > 390 * 0.6 && box.leftY + box.padR <= 390);
     check('a thumb gets about 46 css pixels', box.padR >= 40 && box.padR <= 52, String(box.padR));
+    check('a pedal is wide enough to aim at', box.gasW >= 30 && box.gasH >= 40, `${box.gasW}x${box.gasH}`);
     check(
-      'boost clears the right pad',
-      Math.hypot(box.boostX - box.rightX, box.boostY - box.rightY) > box.padR + box.boostR,
+      'boost clears the pedals',
+      box.boostY + box.boostR < Math.min(box.gasTop, box.brakeTop),
+      `${box.boostY + box.boostR} vs ${Math.min(box.gasTop, box.brakeTop)}`,
     );
+    check('the stick clears the pedals', box.leftX + box.padR < box.brakeLeft);
     check(
       'handbrake clears boost',
       Math.hypot(box.driftX - box.boostX, box.driftY - box.boostY) > box.driftR + box.boostR,
@@ -1344,16 +1354,32 @@ section('viewport and on-screen pads');
   fire('pointermove', { pointerId: 1, clientX: 62, clientY: 330 });
   check('a small wobble is inside the deadzone', pads.state.steer === 0, String(pads.state.steer));
 
-  // The right pad is throttle up, brake down — and both pads work at once.
-  fire('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: 780, clientY: 330 });
-  fire('pointermove', { pointerId: 2, clientX: 780, clientY: 330 - 40 });
-  fire('pointermove', { pointerId: 1, clientX: 60 + 40, clientY: 330 });
-  check('pushing up accelerates', pads.state.throttle > 0.5, String(pads.state.throttle));
-  check('both thumbs are read together', pads.state.steer > 0.5 && pads.state.throttle > 0.5);
-  fire('pointermove', { pointerId: 2, clientX: 780, clientY: 330 + 40 });
-  check('pulling down brakes', pads.state.throttle < -0.5, String(pads.state.throttle));
-  fire('pointerup', { pointerId: 2 });
-  check('letting go stops the throttle', pads.state.throttle === 0);
+  // The pedals: gas outermost, brake beside it, and both read with the stick.
+  if (box) {
+    fire('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: box.gasX, clientY: box.gasY });
+    fire('pointermove', { pointerId: 1, clientX: 60 + 40, clientY: 330 });
+    check('the gas pedal accelerates', pads.state.throttle === 1, String(pads.state.throttle));
+    check('steering and a pedal are read together', pads.state.steer > 0.5 && pads.state.throttle === 1);
+    // A thumb rolling across onto the brake takes the brake with it.
+    fire('pointermove', { pointerId: 2, clientX: box.brakeX, clientY: box.brakeY });
+    check('rolling onto the brake brakes', pads.state.throttle === -1, String(pads.state.throttle));
+    // Sliding off the pedals lifts the foot without losing the finger.
+    fire('pointermove', { pointerId: 2, clientX: box.brakeLeft - 60, clientY: box.brakeY });
+    check('sliding off a pedal lifts it', pads.state.throttle === 0, String(pads.state.throttle));
+    fire('pointermove', { pointerId: 2, clientX: box.gasX, clientY: box.gasY });
+    check('and coming back presses it again', pads.state.throttle === 1, String(pads.state.throttle));
+    // Both at once cancel, as they would in a car.
+    fire('pointerdown', { pointerId: 8, pointerType: 'touch', clientX: box.brakeX, clientY: box.brakeY });
+    check('both pedals together cancel out', pads.state.throttle === 0, String(pads.state.throttle));
+    fire('pointerup', { pointerId: 8 });
+    check('letting the brake go leaves the gas on', pads.state.throttle === 1);
+    fire('pointerup', { pointerId: 2 });
+    check('letting go stops the throttle', pads.state.throttle === 0);
+    // Empty glass on the right of the screen must not drive anything.
+    fire('pointerdown', { pointerId: 9, pointerType: 'touch', clientX: 560, clientY: 120 });
+    check('a palm on empty glass drives nothing', pads.state.throttle === 0, String(pads.state.throttle));
+    fire('pointerup', { pointerId: 9 });
+  }
 
   // Buttons.
   if (box) {
@@ -1393,11 +1419,17 @@ section('viewport and on-screen pads');
   pads.measure(Math.ceil(390 / zoom), Math.ceil(844 / zoom), zoom);
   const tall = pads.debugLayout();
   check(
-    'portrait keeps the pads on screen',
+    'portrait keeps the controls on screen',
     tall !== null &&
       tall.leftX - tall.padR >= 0 &&
-      tall.rightX + tall.padR <= Math.ceil(390 / zoom) &&
+      tall.gasLeft + tall.gasW <= Math.ceil(390 / zoom) &&
+      tall.gasTop + tall.gasH <= Math.ceil(844 / zoom) &&
       tall.leftY + tall.padR <= Math.ceil(844 / zoom),
+  );
+  check(
+    'portrait keeps the stick clear of the pedals',
+    tall !== null && tall.leftX + tall.padR < tall.brakeLeft,
+    tall ? `${tall.leftX + tall.padR} vs ${tall.brakeLeft}` : '',
   );
 }
 
