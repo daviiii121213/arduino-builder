@@ -82,6 +82,7 @@ interface Drop {
   y: number;
   len: number;
   speed: number;
+  near: boolean;
 }
 
 export interface LightSource {
@@ -89,6 +90,26 @@ export interface LightSource {
   heading: number;
   /** Player headlights reach further than the AI's. */
   strength: number;
+}
+
+/**
+ * A radial gradient in hard steps rather than a smooth ramp: light in a 16-bit
+ * game falls off in bands, and a smooth one is the single most artificial
+ * thing that can happen on a pixel screen.
+ */
+function banded(
+  g: CanvasRenderingContext2D,
+  r0: number,
+  r1: number,
+  colours: string[],
+): CanvasGradient {
+  const grad = g.createRadialGradient(0, 0, r0, 0, 0, r1);
+  const n = colours.length;
+  colours.forEach((colour, i) => {
+    grad.addColorStop(i / n, colour);
+    grad.addColorStop(Math.min(1, (i + 1) / n - 0.0001), colour);
+  });
+  return grad;
 }
 
 /**
@@ -124,11 +145,15 @@ export class WeatherFx {
     this.drops = [];
     const count = Math.round((w * h) / 620);
     for (let i = 0; i < count; i++) {
+      // A third of the rain is "near": longer, brighter and faster, which is
+      // what stops a downpour reading as one flat sheet of identical marks.
+      const near = this.rand() < 0.34;
       this.drops.push({
         x: this.rand() * w,
         y: this.rand() * h,
-        len: 4 + Math.floor(this.rand() * 4),
-        speed: 420 + this.rand() * 260,
+        len: near ? 6 + Math.floor(this.rand() * 4) : 2 + Math.floor(this.rand() * 3),
+        speed: near ? 520 + this.rand() * 280 : 360 + this.rand() * 160,
+        near,
       });
     }
   }
@@ -153,7 +178,7 @@ export class WeatherFx {
     }
     if (this.splashes.length < 40) {
       for (let i = 0; i < 3; i++) {
-        this.splashes.push({ x: this.rand() * w, y: this.rand() * h, life: 0.12 + this.rand() * 0.1 });
+        this.splashes.push({ x: this.rand() * w, y: this.rand() * h, life: 0.18 + this.rand() * 0.12 });
       }
     }
   }
@@ -174,26 +199,38 @@ export class WeatherFx {
     g.fillStyle = 'rgba(24,42,72,0.34)';
     g.fillRect(0, 0, this.w, this.h);
 
-    g.fillStyle = 'rgba(196,220,246,0.6)';
-    for (const d of this.drops) {
-      const x = Math.round(d.x);
-      const y = Math.round(d.y);
+    for (const pass of [false, true]) {
+      g.fillStyle = pass ? 'rgba(214,234,255,0.72)' : 'rgba(150,178,212,0.45)';
+      for (const d of this.drops) {
+        if (d.near !== pass) continue;
+        const x = Math.round(d.x);
+        const y = Math.round(d.y);
       // One-pixel-wide slanted streak: pure pixel art, no line antialiasing.
       // The slant steps left exactly once, at the fourth pixel, so the streak
       // is two rects rather than up to seven — the same pixels, a third of the
       // calls, and there are hundreds of drops on screen.
-      const first = Math.min(d.len, 4);
-      g.fillRect(x, y, 1, first);
-      if (d.len > 4) g.fillRect(x - 1, y + 4, 1, d.len - 4);
+        const first = Math.min(d.len, 4);
+        g.fillRect(x, y, 1, first);
+        if (d.len > 4) g.fillRect(x - 1, y + 4, 1, d.len - 4);
+      }
     }
 
-    g.fillStyle = 'rgba(206,228,248,0.5)';
+    // Splashes open out as they die: a crown of four pixels, then a flat ring.
     for (const s of this.splashes) {
       const x = Math.round(s.x);
       const y = Math.round(s.y);
-      g.fillRect(x - 1, y, 1, 1);
-      g.fillRect(x + 1, y, 1, 1);
-      g.fillRect(x, y - 1, 1, 1);
+      const young = s.life > 0.1;
+      g.fillStyle = young ? 'rgba(226,240,255,0.65)' : 'rgba(186,210,238,0.45)';
+      if (young) {
+        g.fillRect(x, y, 1, 1);
+        g.fillRect(x - 1, y - 1, 1, 1);
+        g.fillRect(x + 1, y - 1, 1, 1);
+      } else {
+        g.fillRect(x - 2, y, 1, 1);
+        g.fillRect(x + 2, y, 1, 1);
+        g.fillRect(x - 1, y + 1, 1, 1);
+        g.fillRect(x + 1, y + 1, 1, 1);
+      }
     }
   }
 
@@ -201,13 +238,20 @@ export class WeatherFx {
   private maskBeamsFor(mg: CanvasRenderingContext2D, strength: number) {
     let entry = this.maskBeams.get(strength);
     if (!entry) {
-      const glow = mg.createRadialGradient(0, 0, 0, 0, 0, 42 * strength);
-      glow.addColorStop(0, 'rgba(0,0,0,0.95)');
-      glow.addColorStop(1, 'rgba(0,0,0,0)');
-      const beam = mg.createRadialGradient(0, 0, 10, 0, 0, 150 * strength);
-      beam.addColorStop(0, 'rgba(0,0,0,0.95)');
-      beam.addColorStop(0.55, 'rgba(0,0,0,0.72)');
-      beam.addColorStop(1, 'rgba(0,0,0,0)');
+      const glow = banded(mg, 0, 40 * strength, [
+        'rgba(0,0,0,0.92)',
+        'rgba(0,0,0,0.6)',
+        'rgba(0,0,0,0.26)',
+        'rgba(0,0,0,0)',
+      ]);
+      const beam = banded(mg, 10, 150 * strength, [
+        'rgba(0,0,0,0.95)',
+        'rgba(0,0,0,0.84)',
+        'rgba(0,0,0,0.68)',
+        'rgba(0,0,0,0.46)',
+        'rgba(0,0,0,0.22)',
+        'rgba(0,0,0,0)',
+      ]);
       entry = { glow, beam };
       this.maskBeams.set(strength, entry);
     }
@@ -218,9 +262,12 @@ export class WeatherFx {
   private washFor(g: CanvasRenderingContext2D, strength: number): CanvasGradient {
     let beam = this.washBeams.get(strength);
     if (!beam) {
-      beam = g.createRadialGradient(0, 0, 6, 0, 0, 140 * strength);
-      beam.addColorStop(0, 'rgba(255,236,170,0.30)');
-      beam.addColorStop(1, 'rgba(255,214,120,0)');
+      beam = banded(g, 6, 140 * strength, [
+        'rgba(255,236,170,0.30)',
+        'rgba(255,230,150,0.2)',
+        'rgba(255,222,132,0.1)',
+        'rgba(255,214,120,0)',
+      ]);
       this.washBeams.set(strength, beam);
     }
     return beam;

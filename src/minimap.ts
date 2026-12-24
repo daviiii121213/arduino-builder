@@ -62,13 +62,31 @@ export function trackMap(track: Track, w: number, h: number, opts: MapOptions = 
     rect(0, 0, w, h, INK);
     rect(1, 1, w - 2, h - 2, theme.grass.dark);
 
-    // Stipple the grass so the map is pixel art, not a flat swatch. Seeded,
-    // so a given circuit always draws the same map.
+    // The same treatment the real grass gets, in miniature: broad tonal
+    // blotches first, then a light stipple, so the map is a little picture of
+    // the place rather than a flat swatch. Seeded, so a circuit always draws
+    // the same map.
     const rand = rng(track.def.decorSeed);
-    for (let i = 0; i < (w * h) / 26; i++) {
+    for (let i = 0; i < Math.max(4, Math.round((w * h) / 900)); i++) {
+      const cx = rand() * w;
+      const cy = rand() * h;
+      const r = 3 + rand() * Math.max(4, Math.min(w, h) * 0.12);
+      const tone = rand() < 0.5 ? theme.grass.base : theme.grass.deep;
+      for (let y = -r; y <= r; y++) {
+        for (let x = -r; x <= r; x++) {
+          const d = Math.hypot(x, y);
+          if (d > r || rand() < d / r) continue;
+          const px = Math.round(cx + x);
+          const py = Math.round(cy + y);
+          if (px < 1 || py < 1 || px > w - 2 || py > h - 2) continue;
+          rect(px, py, 1, 1, tone);
+        }
+      }
+    }
+    for (let i = 0; i < (w * h) / 44; i++) {
       const px = 1 + Math.floor(rand() * (w - 2));
       const py = 1 + Math.floor(rand() * (h - 2));
-      rect(px, py, 1, 1, rand() < 0.5 ? theme.grass.base : theme.grass.deep);
+      rect(px, py, 1, 1, rand() < 0.5 ? theme.grass.light : theme.grass.deep);
     }
   } else {
     g.clearRect(0, 0, w, h);
@@ -96,8 +114,12 @@ export function trackMap(track: Track, w: number, h: number, opts: MapOptions = 
     g.closePath();
     g.stroke();
   };
-  trace(road + 3, theme.shoulder);
+  trace(road + 4, INK);
+  trace(road + 2, theme.shoulder);
   trace(road, theme.surface.base);
+  // The painted edge, where the circuit has one, catches the eye the way it
+  // does on the track itself.
+  if (theme.edgeLine && road >= 5) trace(road - 2, theme.surface.light);
 
   // Start/finish marker on the line itself.
   const start = at(0);

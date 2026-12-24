@@ -494,7 +494,7 @@ export class MenuRenderer {
     // on an upright phone the map goes on top, where it can be big.
     const wide = inner.w >= 250 && inner.w >= inner.h * 0.9;
     const mapSide = wide
-      ? Math.round(Math.min(inner.w * 0.42, inner.h))
+      ? Math.round(Math.min(inner.w * 0.46, inner.h))
       : Math.round(Math.min(inner.w, inner.h * 0.44));
     const mapBox: Box = { x: inner.x, y: inner.y, w: mapSide, h: Math.min(mapSide, inner.h) };
     const text: Box = wide
@@ -516,40 +516,65 @@ export class MenuRenderer {
       g.drawImage(map, mapBox.x, mapBox.y);
     }
 
-    let y = text.y;
     const nameScale = fitScale(track.def.name, text.w, ui.bodyScale + 1);
-    drawText(g, track.def.name, text.x, y, { scale: nameScale, color: BONE, shadow: INK });
-    y += nameScale * 7 + 3;
+    const nameH = nameScale * 7 + 3;
 
     const factRowH = Math.max(
       8,
       Math.min(
         Math.max(ui.bodyScale * 7 + 4, 26),
-        Math.floor((text.y + text.h - y) / (facts.length + 1)),
+        Math.floor((text.y + text.h - nameH) / (facts.length + 1)),
       ),
     );
-    const factScale = clamp(Math.floor((factRowH - 2) / 7), 1, 2);
+    // One size for the whole table: a row that shrinks on its own reads as a
+    // mistake. The size is the largest at which every pair fits its row.
+    let factScale = clamp(Math.floor((factRowH - 2) / 7), 1, 2);
+    while (
+      factScale > 1 &&
+      facts.some(
+        ([label, value]) =>
+          textWidth(label, { scale: factScale }) + textWidth(value, { scale: factScale }) + 6 >
+          text.w,
+      )
+    ) {
+      factScale -= 1;
+    }
     const factsH = facts.length * factRowH;
-    const blurbRoom = text.y + text.h - y - factsH - 2;
-    if (blurbRoom >= 9) {
-      const para = fitParagraph(
-        pick(track.def.tagline, track.def.taglinePt),
-        text.w,
-        blurbRoom,
-        ui.bodyScale,
-      );
+    const para =
+      text.y + text.h - nameH - factsH - 2 >= 9
+        ? fitParagraph(
+            pick(track.def.tagline, track.def.taglinePt),
+            text.w,
+            text.y + text.h - nameH - factsH - 2,
+            ui.bodyScale,
+          )
+        : null;
+    const paraH = para ? para.lines.length * para.line + 2 : 0;
+
+    // The block is centred in the column, so the panel does not end up with
+    // its text bunched at the top and a hole underneath.
+    let y = text.y + Math.max(0, Math.floor((text.h - (nameH + paraH + factsH)) / 2));
+    drawText(g, track.def.name, text.x, y, { scale: nameScale, color: BONE, shadow: INK });
+    y += nameH;
+    if (para) {
       para.lines.forEach((line, i) => {
         drawText(g, line, text.x, y + i * para.line, { scale: para.scale, color: DIM });
       });
-      y += para.lines.length * para.line + 2;
+      y += paraH;
     }
 
     facts.forEach(([label, value], i) => {
       const ry = y + i * factRowH;
       if (ry + 7 > text.y + text.h) return;
-      drawText(g, label, text.x, ry, { scale: factScale, color: DIM });
+      const room = text.w - textWidth(value, { scale: factScale }) - 6;
       const tint =
         label === t('difficulty') ? KERB : label === t('record') && best ? GO : BONE;
+      if (room >= 6) {
+        drawText(g, ellipsize(label, room, factScale), text.x, ry, {
+          scale: factScale,
+          color: DIM,
+        });
+      }
       drawText(g, value, text.x + text.w, ry, {
         scale: factScale,
         color: tint,
