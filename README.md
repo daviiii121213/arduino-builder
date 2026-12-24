@@ -377,7 +377,7 @@ then measures its own content:
 
 ## Tests
 
-`npm test` runs 669 headless checks (no canvas needed): pixel maps and font
+`npm test` runs 712 headless checks (no canvas needed): pixel maps and font
 coverage (including every accented character the translations use), track
 geometry and grid placement, physics (acceleration, braking, reverse, steering,
 surfaces, grip), nitro (boost, drain, lockout, refill), weather modifiers,
@@ -464,3 +464,17 @@ are built once per beam strength and moved into place instead of being rebuilt
 for every car every frame. Together that took about a quarter off the frame:
 night at 1366x768 went from 1.23ms to 0.87ms, and the tournament final's storm
 on a phone from 2.91ms to 2.00ms.
+
+Two small harnesses sit beside the tests, for looking at the art rather than
+asserting on it. Both want `npm run dev` running:
+
+```bash
+node test/preview-art.mjs draft.json out.png   # character maps, drawn big
+node test/screenshot.mjs 900 600 out.png "Enter,Enter,release,wait900"
+```
+
+`preview-art.mjs` builds sprites from a draft file through the game's own
+sprite builder, so a car or a tree can be drawn, looked at and corrected before
+it is baked into the source. `screenshot.mjs` drives the real game through a
+few key presses and grabs the screen, which is how every art change here was
+checked.
