@@ -891,6 +891,11 @@
 
   /* 11c. Atalho fixo do WhatsApp ------------------------------------------ */
   // Aparece depois do hero e some quando o formulário de contato está na tela.
+  // Botão Jogar: a página de jogos (e o jogo) abre no idioma em que o site está.
+  function initGamesLink() {
+    $$('[data-games-link]').forEach((a) => { a.href = `jogos/?lang=${LANG}`; });
+  }
+
   function initWaFloat() {
     const btn = $('[data-wa-float]');
     if (!btn) return;
@@ -949,6 +954,8 @@
         track('idioma', { para: LANG === 'en' ? 'pt' : 'en' });
       } else if (a.closest('[data-project]')) {
         track('projeto', { id: a.closest('[data-project]').getAttribute('data-project') || '' });
+      } else if (a.matches('[data-games-link]')) {
+        track('jogos');
       } else if (a.matches('[data-site-creator]')) {
         track('site-creator', { local: a.closest('.footer') ? 'rodape' : a.closest('.mobile-menu') ? 'menu-movel' : 'menu' });
       } else if (a.matches('[data-teaser-skip]')) {
@@ -1233,7 +1240,7 @@
     if (year) year.textContent = String(new Date().getFullYear());
 
     const steps = [initTheme, initReplay, initNav, initTestimonials, initReveal, initEvolution, initSolutions, initProcess, initLanding, initProjects, initProjectTilt, initNotebook,
-      initContactForm, initCopy, initWaFloat, initAnalytics];
+      initContactForm, initCopy, initWaFloat, initGamesLink, initAnalytics];
     steps.forEach((fn) => {
       try { fn(); } catch (err) { /* Um módulo com falha não interrompe os demais. */ }
     });

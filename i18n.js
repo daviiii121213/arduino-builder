@@ -355,6 +355,7 @@
     'Rodapé': 'Footer',
     'DevGenius. Todos os direitos reservados.': 'DevGenius. All rights reserved.',
     'Ver abertura': 'Watch intro',
+    'Jogar': 'Play',
     'Voltar ao topo': 'Back to top'
   };
 

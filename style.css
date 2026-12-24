@@ -1445,6 +1445,26 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 1px); }
 .footer__nav a, .footer__contact a, .footer__contact span { color: var(--muted); font-size: 15px; transition: color .3s; }
 .footer__nav a:hover, .footer__contact a:hover { color: var(--text); }
 .footer__contact { display: grid; gap: 10px; align-content: start; }
+/* Botão Jogar: abre a página de jogos em outra aba */
+.footer__contact .footer__play {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 10px;
+  padding: 0 20px 0 16px;
+  border-radius: 3px;
+  background: var(--blue);
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 700;
+  transition: background-color .3s var(--ease), color .3s var(--ease), transform .3s var(--ease);
+}
+.footer__contact .footer__play span { color: inherit; font-size: inherit; }
+.footer__contact .footer__play .icon { width: 22px; height: 22px; transition: transform .45s var(--ease); }
+.footer__contact .footer__play:hover { background: var(--text); color: var(--ink); }
+.footer__contact .footer__play:hover .icon { transform: rotate(-12deg) scale(1.08); }
 .footer__wordmark {
   margin-top: clamp(56px, 8vw, 112px);
   font-size: min(12.2vw, 196px);

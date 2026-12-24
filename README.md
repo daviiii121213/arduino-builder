@@ -112,3 +112,17 @@ As redes sociais exigem URL absoluta em `og:image`. Quando o site tiver domínio
 
 - Telefone: 34 99500781
 - Instagram: [@devgenius_tech](https://www.instagram.com/devgenius_tech/)
+
+## Jogos
+
+O botão **Jogar** do rodapé abre `jogos/` em outra aba, no idioma em que o site está (`?lang=pt` ou `?lang=en`).
+
+- `jogos/index.html`: página com os cards dos jogos. Para um jogo novo, copie o `<article class="game">` e troque título, texto, capa e link.
+- `jogos/pixel-racer/index.html`: o Pixel Racer em arquivo único. É o `dist/pixel-racer.html` do projeto do jogo (`npm run build:standalone`), preparado com:
+
+  ```bash
+  python3 tools/patch-game.py caminho/para/pixel-racer.html jogos/pixel-racer/index.html
+  ```
+
+  O script não altera o código do jogo: só acrescenta o cabeçalho HTML, o link "← Jogos", o idioma inicial (o mesmo do site, apenas na primeira visita) e o texto do cartão de abertura em português.
+- `jogos/pixel-racer/capa.jpg`: captura de uma corrida, usada no card.
