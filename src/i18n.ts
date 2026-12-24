@@ -240,6 +240,35 @@ const STRINGS = {
   ],
   // On-screen pads, shown on the controls page once a finger has been used.
   touchTitle: ['ON-SCREEN PADS', 'CONTROLES NA TELA'],
+
+  // Steering settings: which on-screen control drives the car, and how sharp.
+  steering: ['STEERING', 'DIREÇÃO'],
+  steerControl: ['CONTROL', 'CONTROLE'],
+  steerStick: ['ANALOG STICK', 'ANALÓGICO'],
+  steerWheel: ['STEERING WHEEL', 'VOLANTE'],
+  steerArrows: ['ARROWS', 'SETAS'],
+  steerSensitivity: ['SENSITIVITY', 'SENSIBILIDADE'],
+  steerStickNote: [
+    'A PAD THAT SPRINGS TO YOUR THUMB. SLIDE SIDEWAYS FOR LOCK.',
+    'UM PAD QUE NASCE SOB O POLEGAR. DESLIZE PARA OS LADOS PARA ESTERÇAR.',
+  ],
+  steerWheelNote: [
+    'TURN THE RIM LIKE A REAL WHEEL. LET GO AND IT CENTRES ITSELF.',
+    'GIRE O ARO COMO UM VOLANTE DE VERDADE. AO SOLTAR, ELE VOLTA SOZINHO AO CENTRO.',
+  ],
+  steerArrowsNote: [
+    'TWO KEYS. HOLD ONE AND THE LOCK WINDS ON; LET GO AND IT UNWINDS.',
+    'DUAS TECLAS. SEGURE UMA E O ESTERÇO AUMENTA; AO SOLTAR, ELE VOLTA.',
+  ],
+  steerSensNote: [
+    'HOW MUCH LOCK THE CONTROL ASKS FOR. LOWER IS STEADIER, HIGHER IS SHARPER.',
+    'QUANTO ESTERÇO O CONTROLE PEDE. MENOR É MAIS ESTÁVEL, MAIOR É MAIS DIRETO.',
+  ],
+  steerPreview: ['TRY IT HERE', 'EXPERIMENTE AQUI'],
+  padWheel: ['WHEEL', 'VOLANTE'],
+  padArrows: ['ARROWS', 'SETAS'],
+  touchWheel: ['TURN, AND IT CENTRES ITSELF', 'GIRE, E ELE VOLTA AO CENTRO'],
+  touchArrows: ['HOLD TO WIND THE LOCK ON', 'SEGURE PARA AUMENTAR O ESTERÇO'],
   padLeft: ['LEFT PAD', 'ANALÓGICO ESQ'],
   padGas: ['GAS PEDAL', 'ACELERADOR'],
   padBrake: ['BRAKE PEDAL', 'FREIO'],

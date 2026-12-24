@@ -216,6 +216,8 @@ const EXPECT = {
   'race-pads': ['race'],
   'race-season': ['race'],
   'race-worn': ['race'],
+  'steering-wheel': ['menu'],
+  'steering-arrows': ['menu'],
   practice: ['race'],
   pause: ['paused'],
   results: ['race', 'victory'],
@@ -234,10 +236,26 @@ const SCREENS = [
   ['competition', async () => { await moveTo(MAIN.competition); await press('Enter', 2); }],
   ['tournament', async () => { await moveTo(MAIN.tournament); await press('Enter', 2); }],
   ['settings', async () => { await moveTo(MAIN.settings); await press('Enter'); }],
-  ['sound', async () => { await moveTo(MAIN.settings); await press('Enter'); await moveTo(1); await press('Enter'); }],
+  ['sound', async () => { await moveTo(MAIN.settings); await press('Enter'); await moveTo(2); await press('Enter'); }],
   ['controls', async () => { await moveTo(MAIN.settings); await press('Enter'); await moveTo(0); await press('Enter'); }],
-  ['language', async () => { await moveTo(MAIN.settings); await press('Enter'); await moveTo(2); await press('Enter'); }],
-  ['howto', async () => { await moveTo(MAIN.settings); await press('Enter'); await moveTo(3); await press('Enter'); }],
+  ['steering', async () => { await moveTo(MAIN.settings); await press('Enter'); await moveTo(1); await press('Enter'); }],
+  // The same page with each control, so all three previews are measured.
+  ['steering-wheel', async () => {
+    await moveTo(MAIN.settings);
+    await press('Enter');
+    await moveTo(1);
+    await press('Enter');
+    for (let guard = 0; guard < 4 && (await state()).steerMode !== 'wheel'; guard++) await press('Enter');
+  }],
+  ['steering-arrows', async () => {
+    await moveTo(MAIN.settings);
+    await press('Enter');
+    await moveTo(1);
+    await press('Enter');
+    for (let guard = 0; guard < 4 && (await state()).steerMode !== 'arrows'; guard++) await press('Enter');
+  }],
+  ['language', async () => { await moveTo(MAIN.settings); await press('Enter'); await moveTo(3); await press('Enter'); }],
+  ['howto', async () => { await moveTo(MAIN.settings); await press('Enter'); await moveTo(4); await press('Enter'); }],
   ['race', async () => {
     await moveTo(MAIN.play);
     await press('Enter', 5);
@@ -329,6 +347,9 @@ const quitToMenu = async () => {
   await page.evaluate(() => {
     window.__game.forceTouch(false);
     window.__game.clearCampaign();
+    // The chosen control is remembered, so put it back: every screen starts
+    // from the same state, whatever the screen before it changed.
+    window.__game.setSteering('stick', 2);
   });
   for (let guard = 0; guard < 14; guard++) {
     const s = await state();

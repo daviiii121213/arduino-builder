@@ -61,15 +61,24 @@ they go away again.
 
 | Control | Action |
 | --- | --- |
-| left stick | steer, analogue — the further across, the more lock |
+| steering, left half | analogue stick, wheel or arrows — pick one in SETTINGS |
 | gas pedal, bottom right | hold to accelerate |
 | brake pedal, beside it | brake, then reverse |
 | bolt button | nitro boost (its ring doubles as the tank gauge) |
 | skid button | handbrake drift |
 | `II`, top right | pause menu |
 
-The stick springs to wherever the thumb lands in its half of the screen, and the
-pedals sit as they would in a car — accelerator outermost, brake inboard of it,
+There are three ways to steer, chosen under SETTINGS -> STEERING, each with its
+own sensitivity (0.6x to 1.5x):
+
+- **analogue stick** — springs to wherever the thumb lands in its half of the
+  screen; the further across, the more lock.
+- **wheel** — a rim in the bottom corner that turns with the finger as it travels
+  round the hub, and unwinds itself to straight when let go, like a real one.
+- **arrows** — two buttons that wind the lock on while held and let it fall back
+  when released, for anyone who wants the old d-pad feel.
+
+The pedals sit as they would in a car — accelerator outermost, brake inboard of it,
 both sized in CSS pixels so a thumb always gets the same amount of glass. A thumb
 can roll straight from one pedal to the other, sliding off one lifts the foot,
 and holding both cancels out. Steering and pedals are read at the same time, and
@@ -306,8 +315,9 @@ nitro on the straights.
 - `src/menuPanels.ts` — panels a screen hands a box to: the championship
   calendar and the note under the weather picker.
 - `src/audio.ts` — WebAudio synthesis: engine note, nitro roar, impacts, menu blips.
-- `src/touch.ts` — the on-screen controls: pointer tracking, the analogue
-  steering axis, the two pedals, and their own pixel art.
+- `src/touch.ts` — the on-screen controls: pointer tracking, the three steering
+  modes (stick, self-centring wheel, arrows) with their sensitivity, the two
+  pedals, and their own pixel art.
 - `src/viewport.ts` — the window → buffer rule (canvas-free, so it is tested).
 - `src/layout.ts` — the responsive system every screen is laid out with: the
   `Ui` measurements for a given buffer (padding, gaps, line height, type sizes,

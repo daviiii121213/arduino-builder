@@ -1,6 +1,8 @@
+import { clamp } from './math';
 import { DEFAULT_SOUND, type SoundSettings } from './audio';
 import { LANGUAGES, setLanguage, type Language } from './i18n';
 import { readCampaign, type CampaignKind, type CampaignSave } from './save';
+import { DEFAULT_SENS, STEER_MODES, STEER_SENS, type SteerMode } from './touch';
 import {
   DEFAULT_DIFFICULTY,
   DEFAULT_OPPONENTS,
@@ -15,6 +17,7 @@ export type Screen =
   | 'track'
   | 'weather'
   | 'setup'
+  | 'steering'
   | 'competition'
   | 'tournament'
   | 'settings'
@@ -55,7 +58,9 @@ export type MenuEvent =
   | { type: 'resumeTournament' };
 
 /** Rows on the settings screen, in order. */
-export const SETTINGS_ROWS = ['controls', 'sound', 'language', 'howto', 'back'] as const;
+export const SETTINGS_ROWS = ['controls', 'steering', 'sound', 'language', 'howto', 'back'] as const;
+/** Rows on the steering screen: which control, and how sharp it is. */
+export const STEER_ROWS = ['mode', 'sensitivity', 'back'] as const;
 /** Rows on the pause menu, in the order the player asked for. */
 export const PAUSE_ROWS = ['settings', 'quit', 'resume'] as const;
 /** Rows on the last screen before the lights. */
@@ -86,6 +91,10 @@ export class MenuModel {
   difficulty = DEFAULT_DIFFICULTY;
   /** The circuit map in the race HUD; M folds it away. */
   showMap = true;
+  /** Which on-screen control steers: the stick, a wheel, or two arrows. */
+  steerMode: SteerMode = 'stick';
+  /** Index into STEER_SENS: how much lock the control asks for. */
+  steerSens = DEFAULT_SENS;
   /** The run waiting to be picked up, read back from storage. */
   resume: CampaignSave | null = null;
   /** Where BACK goes from the settings screens: the main menu, or the pause menu. */
@@ -122,6 +131,8 @@ export class MenuModel {
         return SETTINGS_ROWS.length;
       case 'sound':
         return 5;
+      case 'steering':
+        return STEER_ROWS.length;
       case 'language':
         return LANGUAGES.length;
       case 'pause':
@@ -210,6 +221,7 @@ export class MenuModel {
     if (this.horizontal) return this.step(delta);
     if (this.screen === 'sound') return this.adjustSound(delta);
     if (this.screen === 'setup') return this.adjustSetup(delta);
+    if (this.screen === 'steering') return this.adjustSteering(delta);
     return [];
   }
 
@@ -266,6 +278,39 @@ export class MenuModel {
     } else if (row === 'difficulty') {
       // Only the levels on the picker: the hidden ones stay hidden.
       this.difficulty = (this.difficulty + 1) % DIFFICULTIES.length;
+    } else {
+      return [];
+    }
+    this.save();
+    return [{ type: 'move' }];
+  }
+
+  /** Left and right on the steering screen, stopping at both ends. */
+  private adjustSteering(delta: number): MenuEvent[] {
+    const row = STEER_ROWS[this.index];
+    if (row === 'mode') {
+      const next = clamp(STEER_MODES.indexOf(this.steerMode) + delta, 0, STEER_MODES.length - 1);
+      if (STEER_MODES[next] === this.steerMode) return [];
+      this.steerMode = STEER_MODES[next];
+    } else if (row === 'sensitivity') {
+      const next = clamp(this.steerSens + delta, 0, STEER_SENS.length - 1);
+      if (next === this.steerSens) return [];
+      this.steerSens = next;
+    } else {
+      return [];
+    }
+    this.save();
+    return [{ type: 'move' }];
+  }
+
+  /** Enter, or a tap, steps the row's value up and starts again past the top. */
+  private cycleSteering(): MenuEvent[] {
+    const row = STEER_ROWS[this.index];
+    if (row === 'mode') {
+      const at = STEER_MODES.indexOf(this.steerMode);
+      this.steerMode = STEER_MODES[(at + 1) % STEER_MODES.length];
+    } else if (row === 'sensitivity') {
+      this.steerSens = (this.steerSens + 1) % STEER_SENS.length;
     } else {
       return [];
     }
@@ -380,6 +425,9 @@ export class MenuModel {
         if (this.index === 3) return this.adjustSound(1);
         if (this.index === 4) return this.back();
         return [];
+      case 'steering':
+        if (STEER_ROWS[this.index] === 'back') return this.back();
+        return this.cycleSteering();
       default:
         return this.back();
     }
@@ -423,6 +471,9 @@ export class MenuModel {
         break;
       case 'sound':
         this.goto('settings', SETTINGS_ROWS.indexOf('sound'));
+        break;
+      case 'steering':
+        this.goto('settings', SETTINGS_ROWS.indexOf('steering'));
         break;
       case 'language':
         this.goto('settings', SETTINGS_ROWS.indexOf('language'));
@@ -468,6 +519,8 @@ export class MenuModel {
           opponents: this.opponents,
           difficulty: this.difficulty,
           showMap: this.showMap,
+          steerMode: this.steerMode,
+          steerSens: this.steerSens,
         }),
       );
     } catch {
@@ -488,6 +541,8 @@ export class MenuModel {
         opponents?: number;
         difficulty?: number;
         showMap?: boolean;
+        steerMode?: SteerMode;
+        steerSens?: number;
       };
       if (data.sound) this.sound = { ...DEFAULT_SOUND, ...data.sound };
       if (LANGUAGES.some((l) => l.id === data.language)) this.language = data.language as Language;
@@ -504,6 +559,14 @@ export class MenuModel {
         this.opponents = Math.floor(data.opponents);
       }
       if (typeof data.showMap === 'boolean') this.showMap = data.showMap;
+      if (data.steerMode && STEER_MODES.includes(data.steerMode)) this.steerMode = data.steerMode;
+      if (
+        typeof data.steerSens === 'number' &&
+        data.steerSens >= 0 &&
+        data.steerSens < STEER_SENS.length
+      ) {
+        this.steerSens = Math.floor(data.steerSens);
+      }
       if (
         typeof data.difficulty === 'number' &&
         data.difficulty >= 0 &&

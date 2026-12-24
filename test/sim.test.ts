@@ -10,7 +10,7 @@ import { wrapAngle } from '../src/math';
 import { DECOR_MAPS as DECOR } from '../src/decor';
 import { ICON_MAPS } from '../src/icons';
 import { supports, textWidth } from '../src/font';
-import { TouchControls } from '../src/touch';
+import { STEER_MODES, STEER_SENS, TouchControls } from '../src/touch';
 import { MIN_BUFFER_H, MIN_BUFFER_W, pickZoom } from '../src/viewport';
 import {
   centreBox,
@@ -25,7 +25,7 @@ import {
   wrapToWidth,
 } from '../src/layout';
 import { WEATHERS, weatherById, DEFAULT_WEATHER } from '../src/weather';
-import { MAIN_ROWS, MenuModel, PAUSE_ROWS, SETTINGS_ROWS, SETUP_ROWS } from '../src/menu';
+import { MAIN_ROWS, MenuModel, PAUSE_ROWS, SETTINGS_ROWS, SETUP_ROWS, STEER_ROWS } from '../src/menu';
 import { Championship, POINTS, ROUNDS, pointsFor } from '../src/championship';
 import { ALL_DIFFICULTIES, RACECRAFT_CHAMPIONSHIP, difficultyById } from '../src/difficulty';
 import { PHASES, TOURNAMENT_LAPS, Tournament, buildEntrants } from '../src/tournament';
@@ -508,6 +508,12 @@ section('menu navigation');
   check('controls page opens', screen() === 'controls');
   menu.input('back');
   check('back returns to settings', screen() === 'settings' && menu.index === 0);
+  menu.input('down');
+  menu.input('confirm');
+  check('the steering page opens', screen() === 'steering');
+  check('it opens on the control row', STEER_ROWS[menu.index] === 'mode');
+  menu.input('back');
+  check('back returns to the steering row', screen() === 'settings' && SETTINGS_ROWS[menu.index] === 'steering');
   menu.input('down');
   menu.input('confirm');
   check('sound page opens', screen() === 'sound');
@@ -1646,6 +1652,144 @@ section('a tournament can be put down and picked up');
     return moved === true && back!.phaseIndex === 1 && back!.recorded === false;
   })());
   clearCampaign();
+}
+
+section('the steering settings');
+{
+  const menu = new MenuModel(6, 3, 3);
+  menu.index = MAIN_ROWS.indexOf('settings');
+  menu.input('confirm');
+  menu.index = SETTINGS_ROWS.indexOf('steering');
+  menu.input('confirm');
+  check('the steering page is reachable from settings', menu.screen === 'steering');
+  check('it opens on the control row', STEER_ROWS[menu.index] === 'mode');
+  check('the stick is what you get to start with', menu.steerMode === 'stick');
+  check('sensitivity starts in the middle', STEER_SENS[menu.steerSens] === 1, String(STEER_SENS[menu.steerSens]));
+  menu.input('right');
+  check('right picks the wheel', menu.steerMode === 'wheel', menu.steerMode);
+  menu.input('right');
+  check('right again picks the arrows', menu.steerMode === 'arrows', menu.steerMode);
+  menu.input('right');
+  check('the arrows are the end of the list', menu.steerMode === 'arrows', menu.steerMode);
+  menu.input('confirm');
+  check('a tap past the end starts again at the stick', menu.steerMode === 'stick', menu.steerMode);
+  const seen = new Set<string>();
+  for (let i = 0; i < STEER_MODES.length; i++) {
+    seen.add(menu.steerMode);
+    menu.input('confirm');
+  }
+  check('tapping round reaches every control', seen.size === STEER_MODES.length, [...seen].join(','));
+
+  menu.index = STEER_ROWS.indexOf('sensitivity');
+  for (let i = 0; i < 9; i++) menu.input('left');
+  check('sensitivity bottoms out', menu.steerSens === 0, String(menu.steerSens));
+  check('the lowest setting is still some lock', STEER_SENS[0] > 0.4, String(STEER_SENS[0]));
+  for (let i = 0; i < 9; i++) menu.input('right');
+  check('sensitivity tops out', menu.steerSens === STEER_SENS.length - 1, String(menu.steerSens));
+  menu.input('confirm');
+  check('a tap past the top starts again at the bottom', menu.steerSens === 0, String(menu.steerSens));
+  menu.index = STEER_ROWS.indexOf('back');
+  check('BACK does nothing to the values', (() => {
+    const before = menu.steerMode;
+    menu.input('confirm');
+    return menu.steerMode === before && menu.screen === 'settings';
+  })());
+}
+
+section('the on-screen steering controls');
+{
+  // The same stand-in canvas the pads are tested with above: enough of one to
+  // attach to and to poke with pointer events.
+  const listeners = new Map<string, Array<(e: unknown) => void>>();
+  const canvas = {
+    width: 390,
+    height: 844,
+    addEventListener(type: string, fn: (e: unknown) => void) {
+      const list = listeners.get(type) ?? [];
+      list.push(fn);
+      listeners.set(type, list);
+    },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 844 }),
+  } as unknown as HTMLCanvasElement;
+  const fire = (type: string, id: number, x: number, y: number): void => {
+    for (const fn of listeners.get(type) ?? []) {
+      fn({ preventDefault() {}, pointerId: id, pointerType: 'touch', clientX: x, clientY: y });
+    }
+  };
+
+  const touch = new TouchControls(canvas);
+  touch.enableTouchUi();
+  touch.enabled = true;
+  touch.measure(390, 844, 1);
+  const layout = touch.debugLayout()!;
+
+  // The stick: a thumb sliding sideways asks for lock.
+  touch.steerMode = 'stick';
+  fire('pointerdown', 1, 60, 700);
+  fire('pointermove', 1, 60 + layout.padR, 700);
+  touch.update(1 / 60);
+  check('the stick steers right', touch.state.steer > 0.8, String(touch.state.steer));
+  fire('pointerup', 1, 0, 0);
+  touch.update(1 / 60);
+  check('letting the stick go straightens up', touch.state.steer === 0);
+
+  // The wheel: turned round its hub, and it comes back on its own.
+  touch.steerMode = 'wheel';
+  touch.clear();
+  const wheelX = layout.wheelX;
+  const wheelY = layout.wheelY;
+  const wheelR = layout.wheelR;
+  fire('pointerdown', 2, wheelX, wheelY - wheelR);   // grab the top of the rim
+  touch.update(1 / 60);
+  check('grabbing the rim does not turn it', Math.abs(touch.wheelTurn) < 0.01, String(touch.wheelTurn));
+  fire('pointermove', 2, wheelX + wheelR, wheelY);   // drag it a quarter turn
+  touch.update(1 / 60);
+  check('turning the rim asks for lock', touch.state.steer > 0.5, String(touch.state.steer));
+  check('the wheel stands where it was turned to', touch.wheelTurn > 0.5, String(touch.wheelTurn));
+  fire('pointerup', 2, 0, 0);
+  touch.update(0.05);
+  check('a released wheel starts coming back', touch.wheelTurn > 0 && touch.wheelTurn < 1);
+  for (let i = 0; i < 30; i++) touch.update(1 / 60);
+  check('and gets all the way to centre by itself', touch.wheelTurn === 0, String(touch.wheelTurn));
+  check('so the car is asked for nothing', touch.state.steer === 0);
+
+  // The arrows: holding one winds the lock on rather than slamming it over.
+  touch.steerMode = 'arrows';
+  touch.clear();
+  fire('pointerdown', 3, layout.arrowRX, layout.arrowY);
+  touch.update(1 / 60);
+  const first = touch.state.steer;
+  check('an arrow starts to wind lock on', first > 0 && first < 0.4, String(first));
+  for (let i = 0; i < 30; i++) touch.update(1 / 60);
+  check('and holding it reaches full lock', touch.state.steer === 1, String(touch.state.steer));
+  fire('pointerup', 3, 0, 0);
+  touch.update(0.02);
+  check('letting go unwinds it', touch.state.steer < 1 && touch.state.steer > 0, String(touch.state.steer));
+  for (let i = 0; i < 20; i++) touch.update(1 / 60);
+  check('and it comes back to straight', touch.state.steer === 0, String(touch.state.steer));
+  fire('pointerdown', 4, layout.arrowLX, layout.arrowY);
+  for (let i = 0; i < 30; i++) touch.update(1 / 60);
+  check('the other arrow turns the other way', touch.state.steer === -1, String(touch.state.steer));
+  fire('pointerup', 4, 0, 0);
+  for (let i = 0; i < 30; i++) touch.update(1 / 60);
+
+  // Sensitivity is the last word, whichever control is in use.
+  touch.steerMode = 'arrows';
+  touch.sensitivity = STEER_SENS[0];
+  fire('pointerdown', 5, layout.arrowRX, layout.arrowY);
+  for (let i = 0; i < 40; i++) touch.update(1 / 60);
+  check('a low sensitivity asks for less lock', Math.abs(touch.state.steer - STEER_SENS[0]) < 0.001, String(touch.state.steer));
+  touch.sensitivity = STEER_SENS[STEER_SENS.length - 1];
+  check('a high one still cannot ask for more than full lock', touch.state.steer === 1, String(touch.state.steer));
+  fire('pointerup', 5, 0, 0);
+
+  // A palm on the sky above the wheel must not drive the car.
+  touch.steerMode = 'wheel';
+  touch.clear();
+  fire('pointerdown', 6, 20, 80);
+  touch.update(1 / 60);
+  check('a touch away from the wheel is ignored', touch.state.steer === 0, String(touch.state.steer));
+  fire('pointerup', 6, 0, 0);
 }
 
 section('the gamepad');

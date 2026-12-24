@@ -8,6 +8,7 @@ import { formatLapTime } from './hud';
 import {
   BONE,
   DIM,
+  EDGE,
   GO,
   INK,
   KERB,
@@ -25,6 +26,7 @@ import type { CarSpec } from './cars';
 import type { Track } from './tracks';
 import type { WeatherDef } from './weather';
 import { MAIN_ROWS, PAUSE_ROWS, SETTINGS_ROWS, SETUP_ROWS, type MenuModel, type Screen } from './menu';
+import { STEER_SENS, drawArrowKey, drawStickArt, drawWheel } from './touch';
 import { POINTS, ROUNDS, type RoundLabel } from './championship';
 import { PHASES, TOURNAMENT_LAPS } from './tournament';
 import { getTournamentSpecs } from './cars';
@@ -94,6 +96,8 @@ function screenTitle(screen: Screen): string {
       return t('controls');
     case 'sound':
       return t('sound');
+    case 'steering':
+      return t('steering');
     case 'language':
       return t('language');
     case 'howto':
@@ -121,6 +125,7 @@ function footer(screen: Screen): string {
     case 'language':
       return t('footSelect');
     case 'sound':
+    case 'steering':
       return t('footSound');
     case 'pause':
       return t('footPause');
@@ -199,7 +204,9 @@ export class MenuRenderer {
           SETTINGS_ROWS.map((row) =>
             row === 'controls'
               ? t('controls')
-              : row === 'sound'
+              : row === 'steering'
+                ? t('steering')
+                : row === 'sound'
                 ? t('sound')
                 : row === 'language'
                   ? t('language')
@@ -215,11 +222,14 @@ export class MenuRenderer {
       case 'pause':
         this.drawPause(g, ui, model);
         break;
+      case 'steering':
+        this.drawSteering(g, ui, model);
+        break;
       case 'sound':
         this.drawSound(g, ui, model);
         break;
       case 'controls':
-        drawControls(g, ui, ctx.touch === true, ctx.gamepad === true);
+        drawControls(g, ui, ctx.touch === true, ctx.gamepad === true, model.steerMode);
         break;
       case 'howto':
         drawHowTo(g, ui);
@@ -1004,6 +1014,142 @@ export class MenuRenderer {
       shadow: INK,
       align: 'center',
     });
+  }
+
+  /**
+   * Steering: which on-screen control drives the car, and how much lock it
+   * asks for. The control itself is drawn underneath at the size it will
+   * actually be, so the choice is made by looking at the thing, not the word.
+   */
+  private drawSteering(g: CanvasRenderingContext2D, ui: Ui, model: MenuModel): void {
+    const c = ui.content;
+    const modeLabel =
+      model.steerMode === 'wheel'
+        ? t('steerWheel')
+        : model.steerMode === 'arrows'
+          ? t('steerArrows')
+          : t('steerStick');
+    const entries: Array<[string, string]> = [
+      [t('steerControl'), modeLabel],
+      [t('steerSensitivity'), `${Math.round(STEER_SENS[model.steerSens] * 100)}%`],
+      [t('back'), ''],
+    ];
+
+    const pw = clampWidth(c, 1, 170, 340);
+    const px = Math.round(c.x + (c.w - pw) / 2);
+    const pad = inset(ui);
+    const st = stack(entries.length, Math.round(c.h * 0.42), {
+      rowH: Math.max(Math.min(ui.target, 26), 16),
+      gap: 2,
+      minRow: 14,
+      minGap: 1,
+    });
+    const ph = st.height + pad * 2;
+    const py = c.y;
+    plate(g, px, py, pw, ph);
+
+    const labelW =
+      Math.max(...entries.map(([label]) => textWidth(`>${label}`, { scale: ui.bodyScale }))) + 10;
+    entries.forEach(([label, value], i) => {
+      const y = py + pad + i * (st.rowH + st.gap);
+      const selected = model.index === i;
+      const textY = y + Math.round((st.rowH - ui.bodyScale * 7) / 2);
+      if (selected) rect(g, px + 3, y, pw - 6, st.rowH, PLATE_LIT);
+      drawText(g, selected ? `>${label}` : ` ${label}`, px + 6, textY, {
+        scale: ui.bodyScale,
+        color: selected ? BONE : DIM,
+      });
+      this.hits.push({ x: px + 3, y, w: pw - 6, h: st.rowH, index: i });
+      if (!value) return;
+      // Arrows either side of the value: the row can be stepped, and a tap
+      // takes it round.
+      const vw = textWidth(value, { scale: ui.bodyScale });
+      const aw = textWidth('>', { scale: ui.bodyScale });
+      const vx = px + pw - 6;
+      // The arrows bracket the value with a gap either side, so the row never
+      // reads as one run of characters.
+      const showArrows = selected && vx - aw - 3 - vw - 3 - aw - 4 > px + 6 + labelW;
+      const valueRight = showArrows ? vx - aw - 3 : vx;
+      if (showArrows) {
+        drawText(g, '>', vx, textY, { scale: ui.bodyScale, color: KERB, align: 'right' });
+        drawText(g, '<', valueRight - vw - 3, textY, {
+          scale: ui.bodyScale,
+          color: KERB,
+          align: 'right',
+        });
+      }
+      drawText(g, value, valueRight, textY, {
+        scale: ui.bodyScale,
+        color: selected ? BONE : DIM,
+        align: 'right',
+      });
+      if (i === 1) {
+        // The sensitivity also reads as a bar, for the same reason the sound
+        // sliders do: a number alone is hard to compare at a glance.
+        const barW = Math.min(70, Math.max(16, pw - 16 - labelW - vw - 28));
+        const barX = px + 6 + labelW;
+        if (barX + barW < valueRight - vw - aw - 7) {
+          segmentBar(
+            g,
+            barX,
+            y + Math.round((st.rowH - 8) / 2),
+            barW,
+            8,
+            (model.steerSens + 1) / STEER_SENS.length,
+            '#59d8f0',
+            STEER_SENS.length,
+          );
+        }
+      }
+    });
+
+    // The note for whatever the cursor is on, then the control itself.
+    const noteY = py + ph + Math.round(ui.gap * 0.8);
+    const note =
+      model.index === 1
+        ? t('steerSensNote')
+        : model.steerMode === 'wheel'
+          ? t('steerWheelNote')
+          : model.steerMode === 'arrows'
+            ? t('steerArrowsNote')
+            : t('steerStickNote');
+    const room = c.y + c.h - noteY;
+    if (room < 12) return;
+    const para = fitParagraph(note, pw, Math.round(room * 0.4), ui.bodyScale);
+    para.lines.forEach((line, i) => {
+      drawText(g, line, px + pw / 2, noteY + i * para.line, {
+        scale: para.scale,
+        color: DIM,
+        align: 'center',
+      });
+    });
+
+    const stageTop = noteY + para.lines.length * para.line + Math.round(ui.gap * 0.6);
+    const stageH = c.y + c.h - stageTop;
+    if (stageH < 34) return;
+    drawText(g, t('steerPreview'), px + pw / 2, stageTop, {
+      scale: 1,
+      color: EDGE,
+      align: 'center',
+    });
+    const artTop = stageTop + 12;
+    const artH = c.y + c.h - artTop;
+    if (artH < 24) return;
+    // A live preview: the sensitivity moves it, so the setting is visible.
+    const amount = STEER_SENS[model.steerSens] - 1;
+    if (model.steerMode === 'wheel') {
+      const r = Math.max(12, Math.min(Math.round((artH - 2) / 2), Math.round(pw * 0.2)));
+      drawWheel(g, { cx: px + pw / 2, cy: artTop + r, r }, amount, false);
+    } else if (model.steerMode === 'arrows') {
+      const bw = Math.max(14, Math.min(Math.round(pw * 0.22), 46));
+      const bh = Math.max(16, Math.min(artH - 2, Math.round(bw * 1.2)));
+      const gap = 6;
+      drawArrowKey(g, { x: px + pw / 2 - bw - gap / 2, y: artTop, w: bw, h: bh }, -1, false, Math.max(0, -amount));
+      drawArrowKey(g, { x: px + pw / 2 + gap / 2, y: artTop, w: bw, h: bh }, 1, false, Math.max(0, amount));
+    } else {
+      const r = Math.max(10, Math.min(Math.round((artH - 2) / 2), Math.round(pw * 0.17)));
+      drawStickArt(g, { cx: px + pw / 2, cy: artTop + r, r }, amount, false);
+    }
   }
 
   private drawSound(g: CanvasRenderingContext2D, ui: Ui, model: MenuModel): void {

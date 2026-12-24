@@ -102,12 +102,17 @@ check('settings opens', (await state()).screen === 'settings');
 await press('Enter');
 check('controls page opens', (await state()).screen === 'controls');
 await press('Escape');
+// Settings rows: controls, steering, sound, language, how to play, back.
 await moveTo(1);
+await press('Enter');
+check('the steering page opens', (await state()).screen === 'steering');
+await press('Escape');
+await moveTo(2);
 await press('Enter');
 check('sound page opens', (await state()).screen === 'sound');
 await press('ArrowLeft', 3);
 await press('Escape');
-await moveTo(3);
+await moveTo(4);
 await press('Enter');
 check('how to play opens', (await state()).screen === 'howto');
 await press('Escape');
@@ -117,7 +122,7 @@ check('back reaches the main menu', (await state()).screen === 'main');
 console.log('\nlanguage');
 await moveTo(MAIN.settings);
 await press('Enter');                       // settings
-await moveTo(2);
+await moveTo(3);
 await press('Enter');                       // language
 check('language screen opens', (await state()).screen === 'language');
 await moveTo(1);
@@ -128,7 +133,7 @@ await moveTo(0);
 await press('Enter');                       // controls, now translated
 check('a translated page opens', (await state()).screen === 'controls');
 await press('Escape');
-await moveTo(2);                            // settings rows: controls, sound, language
+await moveTo(3);                            // the language row, now in Portuguese
 await press('Enter');
 await moveTo(0);
 await press('Enter');                       // back to english
@@ -685,6 +690,138 @@ check('the points carried over', resumed.playerPoints > 0, String(resumed.player
 await quitToMenu();
 await page.evaluate(() => window.__game.clearCampaign());
 check('the save can be thrown away', !(await state()).savedKind, JSON.stringify((await state()).savedKind));
+
+console.log('\nthe three steering controls, upright and sideways');
+{
+  const steerPhone = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+  const sp = await steerPhone.newPage();
+  const spErrors = [];
+  sp.on('pageerror', (e) => spErrors.push(String(e.message)));
+  await sp.goto(URL, { waitUntil: 'networkidle' });
+  await sp.waitForTimeout(400);
+  const sstate = () => sp.evaluate(() => window.__game.menuState());
+  const slayout = () => sp.evaluate(() => window.__game.touchLayout());
+  const setMode = (mode) => sp.evaluate((m) => window.__game.setSteering(m, 2), mode);
+
+  for (const [name, vw, vh] of [['upright', 390, 844], ['sideways', 844, 390]]) {
+    await sp.setViewportSize({ width: vw, height: vh });
+    await sp.waitForTimeout(350);
+    await sp.evaluate(() => {
+      window.__game.forceTouch(true);
+      window.__game.clearCampaign();
+    });
+    const m = await sstate();
+    for (const mode of ['stick', 'wheel', 'arrows']) {
+      await setMode(mode);
+      await sp.waitForTimeout(120);
+      const l = await slayout();
+      if (mode === 'wheel') {
+        check(
+          `${name}: the wheel is on screen`,
+          l.wheelX - l.wheelR >= 0 && l.wheelY + l.wheelR <= m.bufferH && l.wheelY - l.wheelR >= 0,
+          JSON.stringify({ x: l.wheelX, y: l.wheelY, r: l.wheelR, buffer: `${m.bufferW}x${m.bufferH}` }),
+        );
+        check(
+          `${name}: the wheel clears the pedals`,
+          l.wheelX + l.wheelR < l.brakeLeft,
+          `${l.wheelX + l.wheelR} vs ${l.brakeLeft}`,
+        );
+        check(
+          `${name}: the wheel is big enough for a thumb`,
+          l.wheelR >= 20,
+          String(l.wheelR),
+        );
+      } else if (mode === 'arrows') {
+        check(
+          `${name}: both arrows are on screen`,
+          l.arrowLeft >= 0 && l.arrowRight <= m.bufferW && l.arrowY + l.arrowH / 2 <= m.bufferH,
+          JSON.stringify({ left: l.arrowLeft, right: l.arrowRight, y: l.arrowY, buffer: `${m.bufferW}x${m.bufferH}` }),
+        );
+        check(
+          `${name}: the arrows clear the pedals`,
+          l.arrowRight < l.brakeLeft,
+          `${l.arrowRight} vs ${l.brakeLeft}`,
+        );
+        check(
+          `${name}: an arrow is big enough to hit`,
+          l.arrowW >= 24 && l.arrowH >= 28,
+          `${l.arrowW}x${l.arrowH}`,
+        );
+      }
+    }
+
+    // Now drive with each of them, on the real controls.
+    for (let guard = 0; guard < 8 && (await sstate()).mode !== 'race'; guard++) {
+      const s = await sstate();
+      if (s.mode === 'menu' && s.screen === 'main') {
+        for (let i = 0; i < 6 && (await sstate()).index !== 0; i++) await sp.keyboard.press('ArrowUp');
+      }
+      await sp.keyboard.press('Enter');
+      await sp.waitForTimeout(90);
+    }
+    await sp.evaluate(() => {
+      window.__game.forceTouch(true);
+      window.__game.releaseStart();
+    });
+    await sp.waitForTimeout(200);
+    const buffer = await sstate();
+    const q = vw / buffer.bufferW;
+    check(`${name}: a race is running for the controls`, buffer.mode === 'race', JSON.stringify({ mode: buffer.mode, screen: buffer.screen }));
+
+    await setMode('wheel');
+    let l = await slayout();
+    // Take hold of the top of the rim: grabbing it must not turn it.
+    await sp.mouse.move(l.wheelX * q, (l.wheelY - l.wheelR * 0.8) * q);
+    await sp.mouse.down();
+    await sp.waitForTimeout(120);
+    check(`${name}: taking hold of the rim does not turn the wheel`, Math.abs((await sstate()).wheelTurn) < 0.05, String((await sstate()).wheelTurn));
+    // Now drag it round a quarter turn to the right.
+    await sp.mouse.move((l.wheelX + l.wheelR * 0.8) * q, l.wheelY * q, { steps: 8 });
+    await sp.waitForTimeout(150);
+    const turned = await sstate();
+    check(`${name}: turning the rim asks for lock`, turned.touchSteer > 0.4, JSON.stringify({ turn: turned.wheelTurn, steer: turned.touchSteer }));
+    await sp.mouse.up();
+    await sp.waitForTimeout(500);
+    const centred = await sstate();
+    check(`${name}: a released wheel centres itself`, centred.wheelTurn === 0 && centred.touchSteer === 0, JSON.stringify({ turn: centred.wheelTurn, steer: centred.touchSteer }));
+
+    await setMode('arrows');
+    l = await slayout();
+    // Held with the mouse, the way the pedals are held above: a press that
+    // stays down is what winds the lock on.
+    await sp.mouse.move(l.arrowRX * q, l.arrowY * q);
+    await sp.mouse.down();
+    await sp.waitForTimeout(500);
+    const wound = await sstate();
+    check(
+      `${name}: holding an arrow winds the lock on`,
+      wound.touchSteer > 0.6,
+      JSON.stringify({ steer: wound.touchSteer, mode: wound.mode, steerMode: wound.steerMode, touch: wound.touch, at: [l.arrowRX, l.arrowY] }),
+    );
+    await sp.mouse.up();
+    await sp.waitForTimeout(400);
+    check(`${name}: letting go comes back to straight`, Math.abs((await sstate()).touchSteer) < 0.001, String((await sstate()).touchSteer));
+
+    await sp.keyboard.press('Escape');
+    await sp.waitForTimeout(150);
+    for (let guard = 0; guard < 8; guard++) {
+      const s = await sstate();
+      if (s.mode === 'menu' && s.screen === 'main') break;
+      if (s.screen === 'pause') {
+        for (let i = 0; i < 4 && (await sstate()).index !== 1; i++) await sp.keyboard.press('ArrowDown');
+        await sp.keyboard.press('Enter');
+      } else await sp.keyboard.press('Escape');
+      await sp.waitForTimeout(120);
+    }
+  }
+  check('no errors from the steering controls', spErrors.length === 0, spErrors.join(' | '));
+  await steerPhone.close();
+}
 
 console.log('\ngamepad');
 {

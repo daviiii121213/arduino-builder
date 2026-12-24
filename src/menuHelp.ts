@@ -16,6 +16,7 @@ export function drawControls(
   ui: Ui,
   touch: boolean,
   gamepad = false,
+  steer: 'stick' | 'wheel' | 'arrows' = 'stick',
 ): void {
   const c = ui.content;
   // The page lists whichever device the player last used, so the help is
@@ -34,7 +35,11 @@ export function drawControls(
       ]
     : touch
     ? [
-        [[t('padLeft')], t('touchSteer')],
+        steer === 'wheel'
+          ? [[t('padWheel')], t('touchWheel')]
+          : steer === 'arrows'
+            ? [[t('padArrows')], t('touchArrows')]
+            : [[t('padLeft')], t('touchSteer')],
         [[t('padGas')], t('touchThrottle')],
         [[t('padBrake')], t('touchBrake')],
         [[t('padBoost')], t('touchNitro')],

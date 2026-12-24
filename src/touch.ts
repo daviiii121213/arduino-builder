@@ -8,7 +8,7 @@
  * of glass to land on whatever the zoom happens to be.
  */
 
-import { clamp } from './math';
+import { clamp, wrapAngle } from './math';
 
 const INK = '#0d1014';
 const PLATE = '#161c28';
@@ -77,6 +77,22 @@ const SKID = [
   'XXX.....',
 ];
 
+/** The three ways a thumb can steer. Picked in SETTINGS -> STEERING. */
+export const STEER_MODES = ['stick', 'wheel', 'arrows'] as const;
+export type SteerMode = (typeof STEER_MODES)[number];
+
+/** Sensitivity steps offered in the settings, as multipliers on the lock. */
+export const STEER_SENS = [0.6, 0.8, 1, 1.25, 1.5] as const;
+export const DEFAULT_SENS = 2;
+
+/** How far the wheel turns, in radians, between centre and full lock. */
+export const WHEEL_LOCK = 2.2;
+/** Seconds the wheel takes to come back to centre on its own. */
+const WHEEL_RETURN = 0.22;
+/** Seconds an arrow takes to wind on to full lock, and back off again. */
+const ARROW_ON = 0.26;
+const ARROW_OFF = 0.12;
+
 export interface TouchState {
   steer: number;
   throttle: number;
@@ -99,6 +115,10 @@ interface Rect {
 
 interface Layout {
   left: Pad;
+  /** The wheel sits where the stick does, a size up: it is turned, not pushed. */
+  wheel: Pad;
+  arrowL: Rect;
+  arrowR: Rect;
   gas: Rect;
   brake: Rect;
   boost: Pad;
@@ -107,7 +127,7 @@ interface Layout {
 }
 
 interface Touching {
-  zone: 'left' | 'gas' | 'brake' | 'boost' | 'drift' | 'pause';
+  zone: 'left' | 'wheel' | 'steerL' | 'steerR' | 'gas' | 'brake' | 'boost' | 'drift' | 'pause';
   /** Where the stick was grabbed — the pad floats to the thumb. */
   ox: number;
   oy: number;
@@ -115,6 +135,9 @@ interface Touching {
   y: number;
   /** False while a finger that grabbed a pedal has slid off it. */
   armed: boolean;
+  /** Where the wheel stood, and where the finger was, when it was grabbed. */
+  grabAngle?: number;
+  grabWheel?: number;
 }
 
 function pixelCircle(
@@ -177,10 +200,19 @@ export class TouchControls {
   /** Set by the game: the pads only listen while a race is being driven. */
   enabled = false;
 
+  /** Which control the left hand gets. Set from the settings. */
+  steerMode: SteerMode = 'stick';
+  /** Multiplier on the lock the control asks for, from the settings. */
+  sensitivity = 1;
+
   private canvas: HTMLCanvasElement;
   private pointers = new Map<number, Touching>();
   private layout: Layout | null = null;
   private pauseTap = false;
+  /** Where the wheel stands, in radians, centre at zero. */
+  private wheelAngle = 0;
+  /** How much lock the arrows have wound on, -1 to 1. */
+  private arrowSteer = 0;
   /** Buffer height the pads were last measured against. */
   private vh = 0;
 
@@ -229,8 +261,17 @@ export class TouchControls {
 
     const boostCx = w - 10 - br;
     const boostCy = Math.min(gas.y, brake.y) - 10 - br;
+    // The wheel is turned rather than pushed, so it wants to be bigger than the
+    // stick; the arrows are two keys, sized like the pedals they sit opposite.
+    const wr = Math.round(clamp(r * 1.3, 18, Math.min(w, h) * 0.3));
+    const aw = Math.round(clamp(r * 1.15, 18, w * 0.17));
+    const ah = Math.round(clamp(r * 1.3, 20, h * 0.3));
+    const arrowY = h - 6 - ah;
     this.layout = {
       left: { cx: m, cy: h - m - 4, r },
+      wheel: { cx: 8 + wr, cy: h - 8 - wr, r: wr },
+      arrowL: { x: 8, y: arrowY, w: aw, h: ah },
+      arrowR: { x: 8 + aw + 6, y: arrowY, w: aw, h: ah },
       gas,
       brake,
       boost: { cx: boostCx, cy: boostCy, r: br },
@@ -250,6 +291,35 @@ export class TouchControls {
     return null;
   }
 
+  /** Which arrow, if any, a point is on — with slack, as the pedals have. */
+  private arrowAt(x: number, y: number, slack = 8): 'steerL' | 'steerR' | null {
+    const l = this.layout;
+    if (!l) return null;
+    const on = (p: Rect): boolean =>
+      x >= p.x - slack && x <= p.x + p.w + slack && y >= p.y - slack && y <= p.y + p.h + slack;
+    if (on(l.arrowL)) return 'steerL';
+    if (on(l.arrowR)) return 'steerR';
+    return null;
+  }
+
+  /** The right-hand edge of whichever steering control is in use. */
+  private get steerEdge(): number {
+    const l = this.layout;
+    if (!l) return 0;
+    if (this.steerMode === 'wheel') return l.wheel.cx + l.wheel.r;
+    if (this.steerMode === 'arrows') return l.arrowR.x + l.arrowR.w;
+    return l.left.cx + l.left.r;
+  }
+
+  /** The top of whichever steering control is in use. */
+  private get steerTop(): number {
+    const l = this.layout;
+    if (!l) return 0;
+    if (this.steerMode === 'wheel') return l.wheel.cy - l.wheel.r;
+    if (this.steerMode === 'arrows') return l.arrowL.y;
+    return l.left.cy - l.left.r;
+  }
+
   /** True when the game should keep its HUD clear of the pads. */
   get showing(): boolean {
     return this.active && this.enabled && this.layout !== null;
@@ -264,12 +334,12 @@ export class TouchControls {
   get freeBand(): { x: number; w: number; bottom: number; h: number } | null {
     const l = this.layout;
     if (!this.active || !l) return null;
-    const x = l.left.cx + l.left.r + 6;
+    const x = this.steerEdge + 6;
     const right = l.brake.x - 6;
     const bottom = this.vh - 6;
     // Above the stick there is nothing but sky; the band is as tall as the
     // taller of the two things beside it.
-    const top = Math.min(l.left.cy - l.left.r, l.brake.y);
+    const top = Math.min(this.steerTop, l.brake.y);
     const w = right - x;
     if (w < 34) return null;
     return { x, w, bottom, h: Math.max(0, bottom - top) };
@@ -306,10 +376,14 @@ export class TouchControls {
     else if (hit(l.drift, 10)) zone = 'drift';
     else {
       const pedal = this.pedalAt(p.x, p.y);
+      const arrow = this.steerMode === 'arrows' ? this.arrowAt(p.x, p.y) : null;
       if (pedal) zone = pedal;
-      else if (p.x < this.canvas.width / 2) zone = 'left';
-      // The right of the screen that is not a pedal does nothing: a palm
-      // resting there must not drive the car.
+      else if (arrow) zone = arrow;
+      else if (this.steerMode === 'wheel' && hit(l.wheel, 14)) zone = 'wheel';
+      else if (this.steerMode === 'stick' && p.x < this.canvas.width / 2) zone = 'left';
+      // Anything else — the right of the screen that is not a pedal, or the
+      // sky above a wheel — does nothing: a palm resting there must not drive
+      // the car.
       else return;
     }
 
@@ -317,7 +391,14 @@ export class TouchControls {
     const steering = zone === 'left';
     const ox = steering ? clamp(p.x, l.left.r + 2, this.canvas.width - l.left.r - 2) : p.x;
     const oy = steering ? clamp(p.y, l.left.r + 2, this.canvas.height - l.left.r - 2) : p.y;
-    this.pointers.set(e.pointerId, { zone, ox, oy, x: p.x, y: p.y, armed: true });
+    const held: Touching = { zone, ox, oy, x: p.x, y: p.y, armed: true };
+    if (zone === 'wheel') {
+      // The wheel is grabbed, not pushed: remember where the rim was taken
+      // hold of and where it stood, and turn it by the difference from there.
+      held.grabAngle = Math.atan2(p.y - l.wheel.cy, p.x - l.wheel.cx);
+      held.grabWheel = this.wheelAngle;
+    }
+    this.pointers.set(e.pointerId, held);
     if (this.canvas.setPointerCapture) {
       try {
         this.canvas.setPointerCapture(e.pointerId);
@@ -335,6 +416,12 @@ export class TouchControls {
     if (!p) return;
     held.x = p.x;
     held.y = p.y;
+    if (held.zone === 'steerL' || held.zone === 'steerR') {
+      // A thumb can roll from one arrow to the other, and sliding off lets go.
+      const arrow = this.arrowAt(p.x, p.y);
+      held.armed = arrow !== null;
+      if (arrow) held.zone = arrow;
+    }
     if (held.zone === 'gas' || held.zone === 'brake') {
       // A thumb can roll straight from one pedal to the other, and letting it
       // slide off lifts the foot without losing the finger.
@@ -348,6 +435,50 @@ export class TouchControls {
     this.pointers.delete(e.pointerId);
   }
 
+  /**
+   * The part of the controls that moves on its own: a wheel nobody is holding
+   * comes back to centre, and the arrows wind the lock on and off rather than
+   * slamming it from nothing to full. Called once a frame with the real dt.
+   */
+  update(dt: number): void {
+    const step = clamp(dt, 0, 0.1);
+
+    const wheel = this.held('wheel');
+    const l = this.layout;
+    if (wheel && l) {
+      // Turned by how far the finger has travelled round the hub, not by where
+      // it is: grabbing the rim anywhere feels the same.
+      const now = Math.atan2(wheel.y - l.wheel.cy, wheel.x - l.wheel.cx);
+      const moved = wrapAngle(now - (wheel.grabAngle ?? now));
+      this.wheelAngle = clamp((wheel.grabWheel ?? 0) + moved, -WHEEL_LOCK, WHEEL_LOCK);
+    } else if (this.wheelAngle !== 0) {
+      // Let go and it unwinds itself, the way a real one does.
+      const back = (WHEEL_LOCK / WHEEL_RETURN) * step;
+      this.wheelAngle =
+        Math.abs(this.wheelAngle) <= back ? 0 : this.wheelAngle - Math.sign(this.wheelAngle) * back;
+    }
+
+    const want =
+      (this.heldArrow('steerR') ? 1 : 0) - (this.heldArrow('steerL') ? 1 : 0);
+    // Winding on takes longer than letting go: a car is easier to straighten
+    // than to turn, and a twitchy button is no fun to drive.
+    const rate = want === 0 ? 1 / ARROW_OFF : 1 / ARROW_ON;
+    const delta = rate * step;
+    if (Math.abs(want - this.arrowSteer) <= delta) this.arrowSteer = want;
+    else this.arrowSteer += Math.sign(want - this.arrowSteer) * delta;
+  }
+
+  /** True while that arrow is pressed and the thumb has not slid off it. */
+  private heldArrow(zone: 'steerL' | 'steerR'): boolean {
+    for (const p of this.pointers.values()) if (p.zone === zone && p.armed) return true;
+    return false;
+  }
+
+  /** How far the wheel stands from centre, -1 to 1; used by the tests. */
+  get wheelTurn(): number {
+    return this.wheelAngle / WHEEL_LOCK;
+  }
+
   /** The pad geometry, flattened for the automated browser test. */
   debugLayout(): Record<string, number> | null {
     const l = this.layout;
@@ -356,6 +487,16 @@ export class TouchControls {
       leftX: l.left.cx,
       leftY: l.left.cy,
       padR: l.left.r,
+      wheelX: l.wheel.cx,
+      wheelY: l.wheel.cy,
+      wheelR: l.wheel.r,
+      arrowLX: l.arrowL.x + l.arrowL.w / 2,
+      arrowRX: l.arrowR.x + l.arrowR.w / 2,
+      arrowY: l.arrowL.y + l.arrowL.h / 2,
+      arrowW: l.arrowL.w,
+      arrowH: l.arrowL.h,
+      arrowLeft: l.arrowL.x,
+      arrowRight: l.arrowR.x + l.arrowR.w,
       gasX: l.gas.x + l.gas.w / 2,
       gasY: l.gas.y + l.gas.h / 2,
       gasW: l.gas.w,
@@ -389,6 +530,8 @@ export class TouchControls {
   clear(): void {
     this.pointers.clear();
     this.pauseTap = false;
+    this.wheelAngle = 0;
+    this.arrowSteer = 0;
   }
 
   get state(): TouchState {
@@ -406,6 +549,11 @@ export class TouchControls {
     }
     // Both pedals at once cancel out, exactly as they would in a car.
     out.throttle = (gas ? 1 : 0) - (brake ? 1 : 0);
+    // Whichever control is in use, the sensitivity is the last word on how
+    // much lock it asks for.
+    if (this.steerMode === 'wheel') out.steer = this.wheelAngle / WHEEL_LOCK;
+    else if (this.steerMode === 'arrows') out.steer = this.arrowSteer;
+    out.steer = clamp(out.steer * this.sensitivity, -1, 1);
     return out;
   }
 
@@ -426,7 +574,14 @@ export class TouchControls {
     const prev = g.globalAlpha;
     g.globalAlpha = 0.78;
 
-    this.drawStick(g, l.left, 'left', true);
+    if (this.steerMode === 'wheel') {
+      drawWheel(g, l.wheel, this.wheelAngle / WHEEL_LOCK, this.held('wheel') !== null);
+    } else if (this.steerMode === 'arrows') {
+      drawArrowKey(g, l.arrowL, -1, this.heldArrow('steerL'), Math.max(0, -this.arrowSteer));
+      drawArrowKey(g, l.arrowR, 1, this.heldArrow('steerR'), Math.max(0, this.arrowSteer));
+    } else {
+      this.drawStick(g, l.left, 'left', true);
+    }
     this.drawPedal(g, l.brake, 'brake');
     this.drawPedal(g, l.gas, 'gas');
 
@@ -496,46 +651,13 @@ export class TouchControls {
     steering: boolean,
   ): void {
     const held = this.held(zone);
-    const cx = held ? Math.round(held.ox) : pad.cx;
-    const cy = held ? Math.round(held.oy) : pad.cy;
-
-    pixelCircle(g, cx, cy, pad.r, INK, true);
-    pixelCircle(g, cx, cy, pad.r - 1, PLATE, true);
-    pixelCircle(g, cx, cy, pad.r, RIM, false);
-    pixelCircle(g, cx, cy, Math.round(pad.r * 0.55), '#1d2432', false);
-
-    // Little arrows on the axis this pad actually drives, so the two pads
-    // never look interchangeable.
-    g.fillStyle = '#48546e';
-    for (let i = -1; i <= 1; i += 2) {
-      const ax = steering ? cx + i * (pad.r - 6) : cx;
-      const ay = steering ? cy : cy + i * (pad.r - 6);
-      for (let k = 0; k < 3; k++) {
-        if (steering) g.fillRect(ax + i * k, ay - (2 - k), 1, (2 - k) * 2 + 1);
-        else g.fillRect(ax - (2 - k), ay + i * k, (2 - k) * 2 + 1, 1);
-      }
-    }
-
+    // The pad floats to wherever the thumb landed; the knob only slides along
+    // the axis the pad reads, so what you see is what the car is being told.
+    const centre: Pad = held ? { cx: Math.round(held.ox), cy: Math.round(held.oy), r: pad.r } : pad;
     const knobR = Math.max(5, Math.round(pad.r * 0.42));
-    let kx = 0;
-    let ky = 0;
-    if (held) {
-      // The knob only slides along the axis its pad reads, so what you see is
-      // exactly what the car is being told — and it never leaves the ring.
-      const along = steering ? held.x - held.ox : held.y - held.oy;
-      const cap = pad.r - knobR - 2;
-      const k = clamp(along, -cap, cap);
-      kx = steering ? k : 0;
-      ky = steering ? 0 : k;
-    }
-    const knobX = Math.round(cx + kx);
-    const knobY = Math.round(cy + ky);
-    pixelCircle(g, knobX, knobY + 1, knobR, INK, true);
-    pixelCircle(g, knobX, knobY, knobR, held ? '#33506b' : '#232c3c', true);
-    pixelCircle(g, knobX, knobY, knobR, held ? CYAN : RIM, false);
-    g.fillStyle = held ? BONE : '#5d6a82';
-    g.fillRect(knobX - 1, knobY - 1, 3, 1);
-    g.fillRect(knobX - 1, knobY + 1, 3, 1);
+    const cap = pad.r - knobR - 2;
+    const along = held ? (steering ? held.x - held.ox : held.y - held.oy) : 0;
+    drawStickArt(g, centre, clamp(along / cap, -1, 1), held !== null, steering);
   }
 
   /**
@@ -625,4 +747,178 @@ export class TouchControls {
     const iconY = faceY + Math.max(2, Math.round((ribTop - faceY - iconH) / 2));
     stamp(g, map, Math.round(x + w / 2 - iconW / 2), iconY, down ? BONE : tint, scale);
   }
+}
+
+/** A dot-by-dot line, so a spoke lands on whole pixels like everything else. */
+function pixelLine(
+  g: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  color: string,
+  width = 1,
+): void {
+  const steps = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0)));
+  g.fillStyle = color;
+  const off = Math.floor(width / 2);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    g.fillRect(Math.round(x0 + (x1 - x0) * t) - off, Math.round(y0 + (y1 - y0) * t) - off, width, width);
+  }
+}
+
+/**
+ * The steering wheel: a rim, a hub, three spokes and a marker at twelve
+ * o'clock that shows at a glance how far from centre it stands. `turn` is -1
+ * to 1; the whole thing rotates with it, so letting go and watching it come
+ * back is the feedback for the self-centring.
+ */
+export function drawWheel(
+  g: CanvasRenderingContext2D,
+  pad: Pad,
+  turn: number,
+  held: boolean,
+): void {
+  const { cx, cy, r } = pad;
+  const angle = clamp(turn, -1, 1) * WHEEL_LOCK;
+  const rimW = Math.max(2, Math.round(r * 0.16));
+  const hubR = Math.max(4, Math.round(r * 0.3));
+
+  // Rim, with its own shadow so it stands off the road behind it.
+  pixelCircle(g, cx, cy + 1, r, INK, true);
+  pixelCircle(g, cx, cy, r, held ? '#27374d' : PLATE, true);
+  for (let i = 0; i < rimW; i++) {
+    pixelCircle(g, cx, cy, r - i, i === 0 ? INK : held ? CYAN : RIM, false);
+  }
+  pixelCircle(g, cx, cy, r - rimW, '#10151f', true);
+
+  // Three spokes, at the quarters a real wheel has them.
+  const inner = hubR - 1;
+  const outer = r - rimW + 1;
+  for (const spoke of [-Math.PI / 2, Math.PI / 6, (Math.PI * 5) / 6]) {
+    const a = angle + spoke;
+    pixelLine(
+      g,
+      cx + Math.cos(a) * inner,
+      cy + Math.sin(a) * inner,
+      cx + Math.cos(a) * outer,
+      cy + Math.sin(a) * outer,
+      held ? '#4a6c8f' : '#39445a',
+      Math.max(2, Math.round(r * 0.13)),
+    );
+  }
+
+  // Hub.
+  pixelCircle(g, cx, cy, hubR, INK, true);
+  pixelCircle(g, cx, cy, hubR - 1, held ? '#33506b' : '#232c3c', true);
+  pixelCircle(g, cx, cy, hubR - 1, held ? CYAN : RIM, false);
+
+  // The marker rides the rim: level with the top when the wheel is centred.
+  const mark = angle - Math.PI / 2;
+  const mx = Math.round(cx + Math.cos(mark) * (r - rimW / 2 - 1));
+  const my = Math.round(cy + Math.sin(mark) * (r - rimW / 2 - 1));
+  const ms = Math.max(2, Math.round(r * 0.14));
+  g.fillStyle = INK;
+  g.fillRect(mx - ms, my - ms, ms * 2, ms * 2);
+  g.fillStyle = Math.abs(turn) < 0.04 ? BONE : held ? CYAN : AMBER;
+  g.fillRect(mx - ms + 1, my - ms + 1, ms * 2 - 2, ms * 2 - 2);
+}
+
+/**
+ * One arrow key. `wound` is how much lock this side has actually got on, 0 to
+ * 1, drawn as a bar up the face: holding an arrow winds the lock on rather
+ * than slamming it over, and the bar is what says so.
+ */
+export function drawArrowKey(
+  g: CanvasRenderingContext2D,
+  box: Rect,
+  dir: -1 | 1,
+  held: boolean,
+  wound: number,
+): void {
+  const { x, y, w, h } = box;
+  const plate = (px: number, py: number, pw: number, ph: number, color: string): void => {
+    g.fillStyle = color;
+    for (let dy = 0; dy < ph; dy++) {
+      const inset = dy < 2 || dy >= ph - 2 ? (dy === 0 || dy === ph - 1 ? 2 : 1) : 0;
+      if (pw - inset * 2 > 0) g.fillRect(px + inset, py + dy, pw - inset * 2, 1);
+    }
+  };
+
+  plate(x - 1, y - 1, w + 2, h + 2, INK);
+  plate(x, y, w, h, held ? '#27374d' : PLATE);
+
+  // The lock wound on so far, filling from the bottom.
+  const fill = Math.round((h - 4) * clamp(wound, 0, 1));
+  if (fill > 0) {
+    g.fillStyle = held ? '#1d3b47' : '#1b2735';
+    g.fillRect(x + 2, y + h - 2 - fill, w - 4, fill);
+    g.fillStyle = held ? CYAN : '#2f5b6d';
+    g.fillRect(x + 2, y + h - 2 - fill, w - 4, 1);
+  }
+
+  // Edge, lit on the side it turns towards so the pair never look alike.
+  g.fillStyle = held ? CYAN : RIM;
+  for (let dy = 2; dy < h - 2; dy++) {
+    g.fillRect(dir < 0 ? x : x + w - 1, y + dy, 1, 1);
+  }
+  g.fillRect(x + 2, y, w - 4, 1);
+  g.fillRect(x + 2, y + h - 1, w - 4, 1);
+
+  // A solid triangle: the one shape that reads as a direction at any size. It
+  // is drawn from the point outwards, a column at a time, so the tip is one
+  // pixel and the back is the full height.
+  const size = Math.max(4, Math.min(Math.round(w * 0.42), Math.round(h * 0.42)));
+  const tipX = Math.round(x + w / 2 + (dir * size) / 2);
+  const midY = Math.round(y + h / 2);
+  g.fillStyle = held ? BONE : '#8da3c4';
+  for (let i = 0; i < size; i++) {
+    const half = Math.max(1, i + 1);
+    g.fillRect(tipX - dir * i - (dir < 0 ? 0 : 1), midY - half, 1, half * 2);
+  }
+}
+
+/**
+ * The analogue stick, drawn at a given place with the knob `lean` of the way
+ * to the edge (-1 to 1). The live control and the settings preview both come
+ * through here, so they cannot drift apart.
+ */
+export function drawStickArt(
+  g: CanvasRenderingContext2D,
+  pad: Pad,
+  lean: number,
+  held: boolean,
+  steering = true,
+): void {
+  const { cx, cy, r } = pad;
+
+  pixelCircle(g, cx, cy, r, INK, true);
+  pixelCircle(g, cx, cy, r - 1, PLATE, true);
+  pixelCircle(g, cx, cy, r, RIM, false);
+  pixelCircle(g, cx, cy, Math.round(r * 0.55), '#1d2432', false);
+
+  // Little arrows on the axis this pad actually drives, so the two pads
+  // never look interchangeable.
+  g.fillStyle = '#48546e';
+  for (let i = -1; i <= 1; i += 2) {
+    const ax = steering ? cx + i * (r - 6) : cx;
+    const ay = steering ? cy : cy + i * (r - 6);
+    for (let k = 0; k < 3; k++) {
+      if (steering) g.fillRect(ax + i * k, ay - (2 - k), 1, (2 - k) * 2 + 1);
+      else g.fillRect(ax - (2 - k), ay + i * k, (2 - k) * 2 + 1, 1);
+    }
+  }
+
+  const knobR = Math.max(5, Math.round(r * 0.42));
+  const cap = r - knobR - 2;
+  const k = clamp(lean, -1, 1) * cap;
+  const knobX = Math.round(cx + (steering ? k : 0));
+  const knobY = Math.round(cy + (steering ? 0 : k));
+  pixelCircle(g, knobX, knobY + 1, knobR, INK, true);
+  pixelCircle(g, knobX, knobY, knobR, held ? '#33506b' : '#232c3c', true);
+  pixelCircle(g, knobX, knobY, knobR, held ? CYAN : RIM, false);
+  g.fillStyle = held ? BONE : '#5d6a82';
+  g.fillRect(knobX - 1, knobY - 1, 3, 1);
+  g.fillRect(knobX - 1, knobY + 1, 3, 1);
 }

@@ -23,7 +23,7 @@ import { Race, STEP } from './race';
 import { Celebration } from './victory';
 import { LANGUAGES, t } from './i18n';
 import { Input } from './input';
-import { TouchControls } from './touch';
+import { STEER_SENS, TouchControls, type SteerMode } from './touch';
 import { GamepadControls } from './gamepad';
 import { pickZoom } from './viewport';
 import { uiFor, type Ui } from './layout';
@@ -812,7 +812,13 @@ export class Game {
     } else if (this.pad.anyInput) {
       this.touch.sawKeyboard();
     }
+    // Whichever steering control the settings ask for, at the sensitivity they
+    // ask for, measured against the buffer as it stands this frame.
+    this.touch.steerMode = this.menu.steerMode;
+    this.touch.sensitivity = STEER_SENS[this.menu.steerSens];
     this.touch.measure(this.canvas.width, this.canvas.height, this.zoom);
+    // The wheel unwinds and the arrows wind on even when nothing is touched.
+    this.touch.update(dt);
     const driving = this.mode === 'race' && this.race !== null && !this.race.over;
     if (this.touch.enabled && !driving) this.touch.clear();
     this.touch.enabled = driving;
@@ -1021,6 +1027,10 @@ export class Game {
       touch: this.touch.active,
       gamepad: this.pad.active,
       padConnected: this.pad.connected,
+      steerMode: this.menu.steerMode,
+      steerSens: this.menu.steerSens,
+      wheelTurn: Number(this.touch.wheelTurn.toFixed(3)),
+      touchSteer: Number(this.touch.state.steer.toFixed(3)),
       showMap: this.menu.showMap,
       savedKind: readCampaign()?.kind ?? '',
       savedStep: readCampaign()?.step ?? 0,
@@ -1094,6 +1104,13 @@ export class Game {
     player.nitro = clamp(nitro, 0, 1) * player.stats.nitroCapacity;
     // Below a quarter the tank is locked out, which is the state worth testing.
     player.nitroLocked = nitro < 0.25;
+  }
+
+  /** Picks a steering control and sensitivity straight out; used by the tests. */
+  setSteering(mode: SteerMode, sens: number): void {
+    this.menu.steerMode = mode;
+    this.menu.steerSens = clamp(Math.round(sens), 0, STEER_SENS.length - 1);
+    this.menu.save();
   }
 
   /** Brings the gamepad hints up without a real pad; used by the tests. */
