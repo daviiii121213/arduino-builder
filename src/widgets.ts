@@ -29,21 +29,41 @@ export function rect(
   g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
-/** A plate with a hard outline, a lit top edge and a shadowed bottom edge. */
+/**
+ * A pressed metal plate: hard outline, a frame, a lit top and left edge, a
+ * shadowed bottom and right, and a rivet punched through each corner. Every
+ * panel in the game is one of these, so the light falls the same way
+ * everywhere — from the top left, as it does on the cars.
+ */
 export function plate(
   g: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
-  opts: { fill?: string; edge?: string; lit?: boolean } = {},
+  opts: { fill?: string; edge?: string; lit?: boolean; rivets?: boolean } = {},
 ): void {
   const fill = opts.fill ?? PLATE;
+  const lit = opts.lit ? '#7b8fb0' : '#3d4a62';
+  const shade = '#161b26';
   rect(g, x, y, w, h, INK);
   rect(g, x + 1, y + 1, w - 2, h - 2, opts.edge ?? EDGE);
   rect(g, x + 2, y + 2, w - 4, h - 4, fill);
-  rect(g, x + 2, y + 2, w - 4, 1, opts.lit ? '#6d7f9e' : '#39445a');
-  rect(g, x + 2, y + h - 3, w - 4, 1, '#161b26');
+  rect(g, x + 2, y + 2, w - 4, 1, lit);
+  rect(g, x + 2, y + 2, 1, h - 4, lit);
+  rect(g, x + 2, y + h - 3, w - 4, 1, shade);
+  rect(g, x + w - 3, y + 2, 1, h - 4, shade);
+  if (opts.rivets !== false && w > 22 && h > 10) {
+    for (const [rx, ry] of [
+      [x + 4, y + 4],
+      [x + w - 6, y + 4],
+      [x + 4, y + h - 6],
+      [x + w - 6, y + h - 6],
+    ]) {
+      rect(g, rx, ry, 2, 2, shade);
+      rect(g, rx, ry, 1, 1, opts.lit ? '#9fb2d0' : '#5b6a86');
+    }
+  }
 }
 
 /** The start/finish chequer, used as the menu's header and footer rules. */
@@ -94,11 +114,20 @@ export function segmentBar(
   const filled = Math.round(Math.max(0, Math.min(1, ratio)) * segments);
   for (let i = 0; i < filled; i++) {
     rect(g, x + 2 + i * segW, y + 2, Math.max(1, segW - 1), h - 4, color);
-    rect(g, x + 2 + i * segW, y + 2, Math.max(1, segW - 1), 1, '#ffffff33');
+    // A solid lit pixel row, not a translucent wash: the bar has to read as
+    // painted metal at any zoom.
+    rect(g, x + 2 + i * segW, y + 2, Math.max(1, segW - 1), 1, '#e8eef7');
     // Every other segment gets a notch cut out of it, so a worn bar looks
     // worn in black and white too.
     if (hatch && i % 2 === 1) {
-      rect(g, x + 2 + i * segW, y + 2, Math.max(1, segW - 1), Math.max(1, Math.round((h - 4) / 3)), '#00000055');
+      rect(
+        g,
+        x + 2 + i * segW,
+        y + 2,
+        Math.max(1, segW - 1),
+        Math.max(1, Math.round((h - 4) / 3)),
+        '#1c222e',
+      );
     }
   }
 }

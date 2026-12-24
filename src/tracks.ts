@@ -25,10 +25,14 @@ export interface TrackTheme {
   gravel: string | null;
   /** Rubbered-in racing line down the middle. */
   racingLine: boolean;
+  /** The colour that line is rubbered in with. */
+  racingLineTint: string;
   /** Tint of the skid marks this surface takes. */
   skid: string;
-  /** Dust colour kicked up by the tyres. */
-  dust: string;
+  /** Colour ramp for the dust a tyre kicks up, hottest first. */
+  dust: readonly string[];
+  /** Colour ramp for the clods thrown up off the grass. */
+  clods: readonly string[];
 }
 
 export interface DecorItem {
@@ -72,8 +76,10 @@ const BAYSIDE_THEME: TrackTheme = {
   rut: null,
   gravel: null,
   racingLine: true,
+  racingLineTint: '#35383f',
   skid: 'rgba(24,22,26,0.38)',
-  dust: '#6a6d75',
+  dust: ['#8d9099', '#6a6d75', '#4f535c'],
+  clods: ['#54a145', '#3c7a34', '#2c5c26'],
 };
 
 const DUSTBOWL_THEME: TrackTheme = {
@@ -86,8 +92,10 @@ const DUSTBOWL_THEME: TrackTheme = {
   rut: 'rgba(90,60,32,0.35)',
   gravel: 'rgba(196,163,116,0.5)',
   racingLine: false,
+  racingLineTint: '#6b4a2a',
   skid: 'rgba(86,56,30,0.45)',
-  dust: '#a37c4c',
+  dust: ['#d2a874', '#a37c4c', '#7b5c37'],
+  clods: ['#96a247', '#6f7a33', '#4c5724'],
 };
 
 const SERPENTINE_THEME: TrackTheme = {
@@ -100,8 +108,10 @@ const SERPENTINE_THEME: TrackTheme = {
   rut: null,
   gravel: null,
   racingLine: true,
+  racingLineTint: '#2a2f3a',
   skid: 'rgba(20,20,28,0.4)',
-  dust: '#5d6675',
+  dust: ['#7f8895', '#5d6675', '#434a57'],
+  clods: ['#3f8a55', '#2e6340', '#1e442b'],
 };
 
 const BAYSIDE: TrackDef = {

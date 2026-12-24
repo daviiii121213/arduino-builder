@@ -4,7 +4,7 @@ import { AIDriver, RaceCar, resolveCarCollision, resolveObstacleCollision, type 
 import { difficultyAt, type DifficultyDef } from './difficulty';
 import type { Track } from './tracks';
 import type { World } from './world';
-import { Particles } from './effects';
+import { Particles, FLAME_CORE, FLAME_EDGE, SPRAY_WET } from './effects';
 import { WeatherFx, type LightSource, type WeatherDef } from './weather';
 
 /** Physics runs at a fixed step so the handling feels identical everywhere. */
@@ -141,6 +141,10 @@ export interface RaceOptions {
    */
   grid?: number[];
 }
+
+/** The flash of pixels thrown out where a car rejoins the circuit. */
+const REJOIN_WHITE = ['#ffffff', '#f2f0e8', '#c3c9d4'] as const;
+const REJOIN_BLUE = ['#d9f6ff', '#59d8f0', '#2a6a96'] as const;
 
 /**
  * One race: the field, the physics loop, the effects and the camera. The menu
@@ -405,8 +409,9 @@ export class Race {
           this.particles.spawn(
             { x: car.pos.x + Math.cos(a) * 8, y: car.pos.y + Math.sin(a) * 8 },
             { x: -Math.cos(a) * 260, y: -Math.sin(a) * 260 },
-            i % 2 === 0 ? '#f2f0e8' : '#59d8f0',
+            i % 2 === 0 ? REJOIN_WHITE : REJOIN_BLUE,
             1,
+            { spread: 0, life: 0.4, size: 2, shrink: true, drag: 0.9 },
           );
         }
       }
@@ -421,8 +426,10 @@ export class Race {
           this.particles.spawn(
             { x: rearX + ox, y: rearY + oy },
             { x: cos * 240, y: sin * 240 },
-            Math.random() < 0.55 ? '#7ff0ff' : '#ffb347',
+            Math.random() < 0.55 ? FLAME_EDGE : FLAME_CORE,
             1,
+            // A tight plume that shrinks as it cools, not a scatter of confetti.
+            { spread: 10, life: 0.3, size: 3, shrink: true, drag: 0.86 },
           );
         }
       }
@@ -442,12 +449,13 @@ export class Race {
 
       const wantsDust = car.offTrack || wet || (dirt && (sliding || car.controls.throttle > 0));
       if (wantsDust && Math.random() < dt * 60) {
-        const color = car.offTrack ? theme.grass.light : wet ? '#b9d2ea' : theme.dust;
+        const ramp = car.offTrack ? theme.clods : wet ? SPRAY_WET : theme.dust;
         this.particles.spawn(
           { x: rearX, y: rearY },
           { x: cos * speed, y: sin * speed },
-          color,
+          ramp,
           car.offTrack ? 2 : 1,
+          { spread: car.offTrack ? 34 : 22, life: 0.6, drag: 0.9 },
         );
       }
     }

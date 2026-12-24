@@ -80,25 +80,59 @@ export interface GrassColors {
 
 /** Grass tile with little tufts so the field is not a flat colour field. */
 export function grassTile(seed: number, colors: GrassColors): HTMLCanvasElement {
-  const size = 32;
-  const cv = noiseTile(
-    size,
-    colors.base,
-    [
-      { color: colors.light, density: 0.16 },
-      { color: colors.dark, density: 0.14 },
-      { color: colors.deep, density: 0.05 },
-    ],
-    seed,
-  );
+  // Grass is mostly flat colour with a handful of deliberate blades: a field of
+  // single random pixels reads as television static, not as a lawn.
+  // A wide tile: at 48 the repeat shows up as a grid once a whole field of it
+  // is on screen.
+  const size = 96;
+  const cv = makeCanvas(size, size);
   const g = ctx2d(cv);
-  const rand = rng(seed + 917);
-  for (let i = 0; i < 26; i++) {
-    const x = Math.floor(rand() * size);
-    const y = Math.floor(rand() * size);
-    g.fillStyle = rand() < 0.5 ? colors.tuft : colors.deep;
-    g.fillRect(x, y, 1, 2);
-    g.fillRect((x + 1) % size, y + 1, 1, 1);
+  g.fillStyle = colors.base;
+  g.fillRect(0, 0, size, size);
+  const rand = rng(seed);
+
+  // Broad, soft blotches of a neighbouring tone, dithered at the edge.
+  for (let i = 0; i < 14; i++) {
+    const cx = rand() * size;
+    const cy = rand() * size;
+    const r = 6 + rand() * 10;
+    g.fillStyle = rand() < 0.5 ? colors.light : colors.dark;
+    for (let y = -r; y <= r; y++) {
+      for (let x = -r; x <= r; x++) {
+        const d = Math.hypot(x, y);
+        if (d > r || rand() < d / r) continue;
+        g.fillRect(Math.round(cx + x + size) % size, Math.round(cy + y + size) % size, 1, 1);
+      }
+    }
+  }
+
+  // Blades, drawn as little three-pixel hooks and grouped in twos and threes
+  // the way grass actually grows.
+  const blade = (bx: number, by: number, colour: string): void => {
+    g.fillStyle = colour;
+    const px = (x: number, y: number): void =>
+      g.fillRect(((x % size) + size) % size, ((y % size) + size) % size, 1, 1);
+    px(bx, by);
+    px(bx, by + 1);
+    px(rand() < 0.5 ? bx - 1 : bx + 1, by + 1);
+  };
+  for (let i = 0; i < 34; i++) {
+    const bx = Math.floor(rand() * size);
+    const by = Math.floor(rand() * size);
+    const n = 1 + Math.floor(rand() * 3);
+    for (let k = 0; k < n; k++) {
+      blade(
+        bx + Math.floor(rand() * 5) - 2,
+        by + Math.floor(rand() * 5) - 2,
+        rand() < 0.6 ? colors.tuft : colors.deep,
+      );
+    }
+  }
+
+  // A thin scatter of dry stalks to break up the flat.
+  g.fillStyle = colors.deep;
+  for (let i = 0; i < 56; i++) {
+    g.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 1, 1);
   }
   return cv;
 }

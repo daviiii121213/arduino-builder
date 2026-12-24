@@ -21,6 +21,7 @@ import {
   rect,
   segmentBar,
 } from './widgets';
+import { drawWordmark, wordmarkSize } from './logo';
 import { getWeatherIcons } from './icons';
 import type { CarSpec } from './cars';
 import type { Track } from './tracks';
@@ -276,29 +277,13 @@ export class MenuRenderer {
     );
 
     // The wordmark takes a share of the height and never more width than it has.
-    const logoScale = Math.round(
-      clamp(Math.min((c.w * 0.78) / 33, (c.h * 0.33) / 17), 2, 6),
-    );
-    const logoH = logoScale * 17;
+    const logoScale = Math.round(clamp(Math.min((c.w * 0.86) / 51, (c.h * 0.34) / 29), 1, 7));
+    const logoH = wordmarkSize(logoScale).h;
     const tagScale = ui.bodyScale;
     const tagH = tagScale * 7 + ui.gap;
 
     const top = c.y;
-    drawText(g, 'PIXEL', cx, top, { scale: logoScale, color: KERB, align: 'center', tracking: 2 });
-    drawText(g, 'PIXEL', cx - logoScale, top - logoScale, {
-      scale: logoScale,
-      color: BONE,
-      align: 'center',
-      tracking: 2,
-    });
-    const second = top + logoScale * 9;
-    drawText(g, 'RACER', cx, second, { scale: logoScale, color: KERB, align: 'center', tracking: 2 });
-    drawText(g, 'RACER', cx - logoScale, second - logoScale, {
-      scale: logoScale,
-      color: BONE,
-      align: 'center',
-      tracking: 2,
-    });
+    drawWordmark(g, cx, top, logoScale);
 
     const tagline = ellipsize(t('tagline'), c.w, tagScale);
     drawText(g, tagline, cx, top + logoH + Math.round(ui.gap * 0.5), {

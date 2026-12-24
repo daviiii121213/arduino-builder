@@ -67,16 +67,30 @@ function paintSurface(track: Track, g: CanvasRenderingContext2D): void {
   const def = track.def;
   const theme = def.theme;
 
+  // A calmer aggregate than wall-to-wall static: mostly base colour, with
+  // chips of light and dark clustered the way loose stone actually sits.
   const surfaceTile = noiseTile(
-    32,
+    64,
     theme.surface.base,
     [
-      { color: theme.surface.light, density: 0.19 },
-      { color: theme.surface.dark, density: 0.18 },
-      { color: theme.surface.grit, density: 0.06 },
+      { color: theme.surface.light, density: 0.05 },
+      { color: theme.surface.dark, density: 0.06 },
+      { color: theme.surface.grit, density: 0.015 },
     ],
     def.decorSeed + 11,
   );
+  {
+    const tg = ctx2d(surfaceTile);
+    const r = rng(def.decorSeed + 311);
+    for (let i = 0; i < 26; i++) {
+      const x = Math.floor(r() * 64);
+      const y = Math.floor(r() * 64);
+      tg.fillStyle = r() < 0.5 ? theme.surface.dark : theme.surface.light;
+      // Chips: two or three pixels leaning the same way, not lone dots.
+      tg.fillRect(x, y, 2, 1);
+      if (r() < 0.6) tg.fillRect((x + 2) % 64, y + (r() < 0.5 ? 1 : -1), 1, 1);
+    }
+  }
 
   g.lineJoin = 'round';
   g.lineCap = 'round';
@@ -119,11 +133,69 @@ function paintSurface(track: Track, g: CanvasRenderingContext2D): void {
     }
   }
   if (theme.racingLine) {
-    g.strokeStyle = 'rgba(20,20,24,0.16)';
-    g.lineWidth = Math.round(def.halfWidth * 0.47);
-    centreLinePath(track, g);
-    g.stroke();
+    // The rubbered-in line is laid down as three dithered bands rather than one
+    // translucent wash, so it still reads as pixels close up.
+    const w = def.halfWidth;
+    const bands: Array<[number, number, number]> = [
+      [0, Math.round(w * 0.62), 0.25],
+      [0, Math.round(w * 0.46), 0.6],
+      [0, Math.round(w * 0.3), 0.85],
+      [0, Math.round(w * 0.16), 1],
+    ];
+    for (const [off, width, step] of bands) {
+      g.save();
+      g.strokeStyle = makePattern(ditherTile(theme.surface.dark, theme.racingLineTint, step), g);
+      g.lineWidth = width;
+      centreLinePath(track, g, off);
+      g.stroke();
+      g.restore();
+    }
+    // Tar seams following the camber, and the odd patch of newer surface.
+    const r = rng(def.decorSeed + 77);
+    g.strokeStyle = theme.surface.dark;
+    g.lineWidth = 1;
+    for (const off of [-w * 0.72, w * 0.72]) {
+      centreLinePath(track, g, off);
+      g.stroke();
+    }
+    for (let i = 0; i < 26; i++) {
+      const at = r() * track.count;
+      const p = track.wp(Math.floor(at));
+      const h = track.heading(Math.floor(at));
+      const side = (r() * 2 - 1) * w * 0.8;
+      const px = Math.round(p.x - Math.sin(h) * side);
+      const py = Math.round(p.y + Math.cos(h) * side);
+      const pw = 10 + Math.floor(r() * 26);
+      const ph = 8 + Math.floor(r() * 18);
+      g.save();
+      // Repairs are laid along the road, so the patch turns with it.
+      g.translate(px, py);
+      g.rotate(h);
+      g.fillStyle = r() < 0.5 ? theme.surface.light : theme.surface.dark;
+      for (let y = 0; y < ph; y++) {
+        const inset = y === 0 || y === ph - 1 ? 2 : r() < 0.25 ? 1 : 0;
+        g.fillRect(-pw / 2 + inset, -ph / 2 + y, pw - inset * 2, 1);
+      }
+      g.restore();
+    }
   }
+}
+
+/**
+ * A two-colour dither: `step` of 1 is solid tint, lower values thin it out on
+ * a fixed 4x4 ordered grid so the edge stays crisp.
+ */
+function ditherTile(base: string, tint: string, step: number): HTMLCanvasElement {
+  const cv = makeCanvas(4, 4);
+  const g = ctx2d(cv);
+  g.fillStyle = base;
+  g.fillRect(0, 0, 4, 4);
+  const matrix = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  g.fillStyle = tint;
+  for (let i = 0; i < 16; i++) {
+    if (matrix[i] / 16 < step) g.fillRect(i % 4, Math.floor(i / 4), 1, 1);
+  }
+  return cv;
 }
 
 /**
@@ -186,6 +258,26 @@ function paintStartLine(track: Track, g: CanvasRenderingContext2D): void {
   g.restore();
 }
 
+/** A hard-edged ellipse of shadow, dithered over its outer third. */
+function pixelShadow(
+  g: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+): void {
+  if (rx < 1 || ry < 1) return;
+  g.fillStyle = 'rgba(10,14,10,0.3)';
+  for (let y = -ry; y <= ry; y++) {
+    const span = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry))));
+    for (let x = -span; x <= span; x++) {
+      const d = Math.hypot(x / rx, y / ry);
+      if (d > 0.66 && (x + y) % 2 !== 0) continue;
+      g.fillRect(cx + x, cy + y, 1, 1);
+    }
+  }
+}
+
 function paintDecor(track: Track, g: CanvasRenderingContext2D): void {
   const sprites = getDecorSprites();
   for (const item of track.decor) {
@@ -194,11 +286,9 @@ function paintDecor(track: Track, g: CanvasRenderingContext2D): void {
     const h = sprite.height;
     g.save();
     g.translate(Math.round(item.pos.x), Math.round(item.pos.y));
-    // Soft shadow so props sit on the ground instead of floating.
-    g.fillStyle = 'rgba(0,0,0,0.22)';
-    g.beginPath();
-    g.ellipse(2, 3, w * 0.42, h * 0.3, 0, 0, Math.PI * 2);
-    g.fill();
+    // The shadow is stamped out pixel by pixel and dithered at the rim: a
+    // smooth translucent ellipse would be the one soft shape in the game.
+    pixelShadow(g, 2, 3, Math.round(w * 0.42), Math.round(h * 0.3));
     if (item.flip) g.scale(-1, 1);
     g.drawImage(sprite, -Math.round(w / 2), -Math.round(h / 2));
     g.restore();

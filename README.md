@@ -252,6 +252,14 @@ crest.
 
 ### Cars
 
+Each car is drawn by hand as a character map with its own silhouette, so they
+can be told apart at a glance on a small screen: Bolt is a compact hot hatch,
+Comet a long-tailed prototype with a rear wing on two pylons, Pebble a stubby
+buggy with an open cockpit and a roll hoop, Boulder a flat-bed pickup with a
+bull bar, Zephyr a featherweight open-wheeler on stalks, and Vulcan a muscle car
+with a scooped bonnet and side pipes. The light always comes over the driver's
+left shoulder, on the cars, the scenery and the menu plates alike.
+
 | Car | Top speed | Accel | Handling | Nitro tank | Gears | Brake wear |
 | --- | --- | --- | --- | --- | --- | --- |
 | Bolt | 300 | 250 | 2.70 | 4.0s | 6 | 1.8%/s |
@@ -293,6 +301,11 @@ nitro on the straights.
 ## How it works
 
 - `src/pixel.ts` — pixel-art plumbing: seeded RNG, character-map → sprite, tiling textures.
+- `src/logo.ts` — the wordmark: slab letters with a lean, a lit top edge, a hard
+  red shadow and three chips knocked out of the paint.
+- `src/decor.ts` — the roadside props, every one a character map.
+- `src/effects.ts` — dust, spray and exhaust flame: each puff steps down a short
+  colour ramp rather than fading with alpha, so no pixel is ever a blend.
 - `src/i18n.ts` — every string in both languages, and the how-to pages.
 - `src/difficulty.ts` — the three AI levels and the field-size limits.
 - `src/speedo.ts` — the dial: plotted circles, ticks, needle and a 3x5 micro font.

@@ -182,7 +182,9 @@ export function drawHud(
   // Wherever the dial has gone, the gauges stop short of it: with the pads up
   // both live at the top of the screen, so the bars have to clear it there too.
   const rightLimit = dialX - radius - pad;
-  const barW = Math.round(clamp(rightLimit - barX - valueW, 40, 180));
+  // Capped well short of the room available: a gauge that stretches half the
+  // screen reads as a loading bar, not as an instrument.
+  const barW = Math.round(clamp(rightLimit - barX - valueW, 40, 110));
   const brakeY = pads ? y + ui.gap + gaugeH + 4 : h - pad - gaugeH;
   const nitroY = brakeY - gaugeH - 4;
 
