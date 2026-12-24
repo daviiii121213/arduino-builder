@@ -1,6 +1,25 @@
 import { clamp } from './math';
 import { drawText, textWidth } from './font';
-import { makeCanvas, ctx2d, rng } from './pixel';
+import { drawControls, drawHowTo } from './menuHelp';
+import { calendar, weatherNote } from './menuPanels';
+import { trackMap } from './minimap';
+import { trackRecord } from './records';
+import { formatLapTime } from './hud';
+import {
+  BONE,
+  DIM,
+  GO,
+  INK,
+  KERB,
+  PLATE,
+  PLATE_LIT,
+  chequer,
+  inset,
+  plate,
+  readable,
+  rect,
+  segmentBar,
+} from './widgets';
 import { getWeatherIcons } from './icons';
 import type { CarSpec } from './cars';
 import type { Track } from './tracks';
@@ -11,13 +30,12 @@ import { PHASES, TOURNAMENT_LAPS } from './tournament';
 import { getTournamentSpecs } from './cars';
 import { MAX_OPPONENTS } from './difficulty';
 import { buildGrid } from './race';
-import { LANGUAGES, page, pick, t } from './i18n';
+import { LANGUAGES, padHints, pick, t } from './i18n';
 import {
   centreBox,
   clampWidth,
   ellipsize,
   fitParagraph,
-  wrapToWidth,
   fitScale,
   split,
   stack,
@@ -36,21 +54,14 @@ import {
  * lays out a 320-wide phone held upright and an ultrawide desktop strip.
  */
 
-const INK = '#0d1014';
-const BONE = '#f2f0e8';
-const DIM = '#98a0ad';
-const PLATE = '#232936';
-const PLATE_LIT = '#33405a';
-const EDGE = '#4a566e';
-const KERB = '#c8332b';
-const GO = '#5fd06a';
-
 export interface MenuContext {
   specs: CarSpec[];
   tracks: Track[];
   weathers: WeatherDef[];
   /** True once the on-screen pads are up: the controls page then lists them. */
   touch?: boolean;
+  /** True once a controller has been used: the page lists its buttons instead. */
+  gamepad?: boolean;
   /** Screen pixels per buffer pixel, so controls can be sized for a thumb. */
   zoom?: number;
 }
@@ -118,69 +129,7 @@ function footer(screen: Screen): string {
   }
 }
 
-/** Filled rect on whole pixels: every panel and bar is built from these. */
-function rect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string): void {
-  g.fillStyle = color;
-  g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-}
-
-/** A plate with a hard outline, a lit top edge and a shadowed bottom edge. */
-function plate(
-  g: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  opts: { fill?: string; edge?: string; lit?: boolean } = {},
-): void {
-  const fill = opts.fill ?? PLATE;
-  rect(g, x, y, w, h, INK);
-  rect(g, x + 1, y + 1, w - 2, h - 2, opts.edge ?? EDGE);
-  rect(g, x + 2, y + 2, w - 4, h - 4, fill);
-  rect(g, x + 2, y + 2, w - 4, 1, opts.lit ? '#6d7f9e' : '#39445a');
-  rect(g, x + 2, y + h - 3, w - 4, 1, '#161b26');
-}
-
-/** The start/finish chequer, used as the menu's header and footer rules. */
-function chequer(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, phase = 0): void {
-  const size = Math.max(2, Math.round(h / 2));
-  for (let cx = 0; cx * size < w; cx++) {
-    for (let cy = 0; cy * size < h; cy++) {
-      const light = (cx + cy + phase) % 2 === 0;
-      rect(g, x + cx * size, y + cy * size, Math.min(size, w - cx * size), Math.min(size, h - cy * size), light ? BONE : INK);
-    }
-  }
-}
-
-/** Segmented pixel bar: the shape used for car stats, sliders and the nitro gauge. */
-export function segmentBar(
-  g: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  ratio: number,
-  color: string,
-  segments = 10,
-): void {
-  rect(g, x, y, w, h, INK);
-  rect(g, x + 1, y + 1, w - 2, h - 2, '#1c222e');
-  const inner = w - 4;
-  const segW = inner / segments;
-  const filled = Math.round(Math.max(0, Math.min(1, ratio)) * segments);
-  for (let i = 0; i < filled; i++) {
-    rect(g, x + 2 + i * segW, y + 2, Math.max(1, segW - 1), h - 4, color);
-    rect(g, x + 2 + i * segW, y + 2, Math.max(1, segW - 1), 1, '#ffffff33');
-  }
-}
-
-/** Inset of a panel's contents from its own edge. */
-function inset(ui: Ui): number {
-  return Math.max(4, Math.round(ui.pad * 0.6));
-}
-
 export class MenuRenderer {
-  private minimaps = new Map<string, HTMLCanvasElement>();
   private hits: HitBox[] = [];
   private time = 0;
   private ui: Ui = uiFor(640, 360, 1);
@@ -270,16 +219,16 @@ export class MenuRenderer {
         this.drawSound(g, ui, model);
         break;
       case 'controls':
-        this.drawControls(g, ui, ctx.touch === true);
+        drawControls(g, ui, ctx.touch === true, ctx.gamepad === true);
         break;
       case 'howto':
-        this.drawHowTo(g, ui);
+        drawHowTo(g, ui);
         break;
     }
 
     // The hint line is the longest string on most screens, and the longest
     // again in Portuguese: it shrinks, then it is cut to the width.
-    const foot = footer(model.screen);
+    const foot = padHints(footer(model.screen), ctx.gamepad === true);
     const room = ui.w - ui.pad * 2;
     const fs = fitScale(foot, room, ui.bodyScale);
     // The hints are separate tips: a narrow screen drops whole ones from the
@@ -533,6 +482,9 @@ export class MenuRenderer {
     };
 
     const info = track.info;
+    // The circuit's own best lap, whoever set it and in whatever weather: the
+    // thing a player actually wants to see before picking a track.
+    const best = trackRecord(track.def.id);
     const facts: Array<[string, string]> = [
       [t('surface'), track.def.surface === 'dirt' ? t('dirt') : t('asphalt')],
       [t('length'), `${info.lengthM} M`],
@@ -540,6 +492,7 @@ export class MenuRenderer {
       [t('width'), `${track.def.halfWidth * 2} PX`],
       [t('grip'), `${Math.round(track.def.gripScale * 100)}%`],
       [t('difficulty'), '***'.slice(0, info.difficulty)],
+      [t('record'), best ? formatLapTime(best.seconds) : t('noRecord')],
     ];
 
     // Side by side only while the panel is not much taller than it is wide:
@@ -564,7 +517,7 @@ export class MenuRenderer {
         };
 
     if (mapBox.w >= 24 && mapBox.h >= 24) {
-      const map = this.minimap(track, mapBox.w, mapBox.h);
+      const map = trackMap(track, mapBox.w, mapBox.h).canvas;
       g.drawImage(map, mapBox.x, mapBox.y);
     }
 
@@ -600,9 +553,11 @@ export class MenuRenderer {
       const ry = y + i * factRowH;
       if (ry + 7 > text.y + text.h) return;
       drawText(g, label, text.x, ry, { scale: factScale, color: DIM });
+      const tint =
+        label === t('difficulty') ? KERB : label === t('record') && best ? GO : BONE;
       drawText(g, value, text.x + text.w, ry, {
         scale: factScale,
-        color: label === t('difficulty') ? KERB : BONE,
+        color: tint,
         align: 'right',
       });
     });
@@ -634,7 +589,7 @@ export class MenuRenderer {
       ctx.weathers.forEach((weather, i) => {
         this.weatherTile(g, ui, { x: x0 + i * (tileW + ui.gap), y, w: tileW, h: tileH }, weather, icons[weather.id], model.index === i, i);
       });
-      this.weatherNote(g, ui, { x: c.x, y: y + tileH + ui.gap, w: c.w, h: c.y + c.h - y - tileH - ui.gap }, chosen);
+      weatherNote(g, ui, { x: c.x, y: y + tileH + ui.gap, w: c.w, h: c.y + c.h - y - tileH - ui.gap }, chosen);
     } else {
       const st = stack(count, tilesH, {
         rowH: Math.max(ui.target, 26),
@@ -654,7 +609,7 @@ export class MenuRenderer {
         );
       });
       const used = st.height + ui.gap;
-      this.weatherNote(g, ui, { x: c.x, y: c.y + used, w: c.w, h: c.h - used }, chosen);
+      weatherNote(g, ui, { x: c.x, y: c.y + used, w: c.w, h: c.h - used }, chosen);
     }
   }
 
@@ -690,7 +645,7 @@ export class MenuRenderer {
       shadow: INK,
       align: 'center',
     });
-    if (selected) rect(g, box.x + 2, box.y + box.h - 4, box.w - 4, 2, weather.tint);
+    if (selected) rect(g, box.x + 2, box.y + box.h - 4, box.w - 4, 2, readable(weather.tint));
   }
 
   private weatherRow(
@@ -721,39 +676,9 @@ export class MenuRenderer {
       color: selected ? BONE : DIM,
       shadow: INK,
     });
-    if (selected) rect(g, box.x + 2, box.y + box.h - 4, box.w - 4, 2, weather.tint);
+    if (selected) rect(g, box.x + 2, box.y + box.h - 4, box.w - 4, 2, readable(weather.tint));
   }
 
-  private weatherNote(g: CanvasRenderingContext2D, ui: Ui, box: Box, weather: WeatherDef): void {
-    if (box.h < 9) return;
-    const figures = `${t('grip')} ${Math.round(weather.gripMul * 100)}%    ${t('visibility')} ${Math.round(weather.visibility * 100)}%`;
-    const figuresH = ui.bodyScale * 7 + 2;
-    const para = fitParagraph(
-      pick(weather.blurb, weather.blurbPt),
-      box.w,
-      Math.max(0, box.h - figuresH),
-      ui.bodyScale,
-    );
-    para.lines.forEach((line, i) => {
-      drawText(g, line, box.x + box.w / 2, box.y + i * para.line, {
-        scale: para.scale,
-        color: BONE,
-        shadow: INK,
-        align: 'center',
-      });
-    });
-    const fy = box.y + para.lines.length * para.line + 2;
-    if (fy + figuresH <= box.y + box.h + 2) {
-      // The numbers are the point of the line, so it shrinks rather than cuts.
-      const fs = fitScale(figures, box.w, ui.bodyScale);
-      drawText(g, ellipsize(figures, box.w, fs), box.x + box.w / 2, fy, {
-        scale: fs,
-        color: weather.tint,
-        shadow: INK,
-        align: 'center',
-      });
-    }
-  }
 
   /** Last stop before the lights: how many rivals, and how hard they race. */
   private drawSetup(g: CanvasRenderingContext2D, ui: Ui, model: MenuModel, ctx: MenuContext): void {
@@ -861,6 +786,11 @@ export class MenuRenderer {
             const py = y + Math.round((rowH - size) / 2);
             rect(g, pipX + k * pipW, py, size, size, INK);
             rect(g, pipX + k * pipW + 1, py + 1, size - 2, size - 2, on ? row.color : '#2a3346');
+            // An empty pip is a hollow ring, so the count reads as a shape and
+            // not only as two tones of the same square.
+            if (!on && size >= 5) {
+              rect(g, pipX + k * pipW + 2, py + 2, size - 4, size - 4, '#161b26');
+            }
           }
         }
       }
@@ -932,7 +862,7 @@ export class MenuRenderer {
     const labelFor = (label: RoundLabel): string =>
       label === 'easy' ? t('roundEasy') : label === 'medium' ? t('roundMedium') : t('roundHard');
 
-    const bottom = this.calendar(
+    const bottom = calendar(
       g,
       ui,
       ROUNDS.map((round, i) => ({
@@ -954,9 +884,41 @@ export class MenuRenderer {
       [t('seasonBlurb'), DIM],
       [t('fieldWarning'), '#f2b33d'],
     ];
-    const spec = ctx.specs[model.carIndex];
-    this.notesAndCar(g, ui, bottom, btnY, notes, spec);
-    this.button(g, Math.round(c.x + (c.w - btnW) / 2), btnY, btnW, btnH, t('startSeason'), true, 0);
+    const save = model.resumeFor('season');
+    if (save) notes.unshift([`${t('savedRound')} ${save.step}/${save.total}`, GO]);
+    const spec = ctx.specs[save ? save.car : model.carIndex];
+    const buttonsTop = save ? btnY - Math.max(14, Math.round(btnH * 0.8)) : btnY;
+    this.notesAndCar(g, ui, bottom, buttonsTop, notes, spec);
+    this.briefingButtons(g, ui, model, 'season', t('startSeason'), btnY, btnW, btnH);
+  }
+
+  /**
+   * The row (or rows) at the foot of a briefing screen. With a saved run there
+   * are two: CONTINUE, which picks it up where it stopped, and START OVER,
+   * which says plainly that it drops the save.
+   */
+  private briefingButtons(
+    g: CanvasRenderingContext2D,
+    ui: Ui,
+    model: MenuModel,
+    kind: 'season' | 'tournament',
+    fresh: string,
+    btnY: number,
+    btnW: number,
+    btnH: number,
+  ): void {
+    const c = ui.content;
+    const save = model.resumeFor(kind);
+    if (!save) {
+      this.button(g, Math.round(c.x + (c.w - btnW) / 2), btnY, btnW, btnH, fresh, model.index === 0, 0);
+      return;
+    }
+    const gap = Math.max(3, Math.round(ui.gap * 0.5));
+    const rowH = Math.min(btnH, Math.max(14, Math.round((btnH * 2 + gap) / 2) - gap));
+    const topY = btnY - rowH - gap;
+    const x = Math.round(c.x + (c.w - btnW) / 2);
+    this.button(g, x, topY, btnW, rowH, `${t('continueRun')}  ${save.step}/${save.total}`, model.index === 0, 0);
+    this.button(g, x, btnY, btnW, rowH, fresh, model.index === 1, 1);
   }
 
   /** The bracket: four rounds, the field shrinking to one. */
@@ -966,7 +928,7 @@ export class MenuRenderer {
     const phaseName = (index: number): string =>
       index === 0 ? t('groupStage') : index === 1 ? t('phaseSix') : index === 2 ? t('phaseFour') : t('phaseFinal');
 
-    const bottom = this.calendar(
+    const bottom = calendar(
       g,
       ui,
       PHASES.map((phase, i) => ({
@@ -985,86 +947,18 @@ export class MenuRenderer {
     const btnW = clampWidth(c, 0.68, 130, 270);
     const btnY = c.y + c.h - btnH;
     const specs = getTournamentSpecs();
-    const spec = specs[model.carIndex] ?? ctx.specs[model.carIndex];
-    this.notesAndCar(
-      g,
-      ui,
-      bottom,
-      btnY,
-      [
-        [t('tournamentBlurb'), DIM],
-        [t('finalWarning'), KERB],
-      ],
-      spec,
-    );
-    this.button(g, Math.round(c.x + (c.w - btnW) / 2), btnY, btnW, btnH, t('startTournament'), true, 0);
+    const save = model.resumeFor('tournament');
+    const spec = specs[save ? save.car : model.carIndex] ?? ctx.specs[model.carIndex];
+    const notes: Array<[string, string]> = [
+      [t('tournamentBlurb'), DIM],
+      [t('finalWarning'), KERB],
+    ];
+    if (save) notes.unshift([`${t('savedPhase')} ${save.step}/${save.total}`, GO]);
+    const buttonsTop = save ? btnY - Math.max(14, Math.round(btnH * 0.8)) : btnY;
+    this.notesAndCar(g, ui, bottom, buttonsTop, notes, spec);
+    this.briefingButtons(g, ui, model, 'tournament', t('startTournament'), btnY, btnW, btnH);
   }
 
-  /**
-   * The shared calendar plate used by the championship and the bracket: one
-   * row per round, with the columns measured so nothing ever runs into the
-   * circuit name or the weather icon.
-   */
-  private calendar(
-    g: CanvasRenderingContext2D,
-    ui: Ui,
-    entries: Array<{ tint: string; lead: string; sub: string; name: string; detail: string; weather: string }>,
-    heading: string,
-    leadWide = false,
-  ): number {
-    const c = ui.content;
-    const pw = clampWidth(c, 1, 180, 400);
-    const px = Math.round(c.x + (c.w - pw) / 2);
-    const pad = inset(ui);
-    const headH = ui.bodyScale * 7 + 3;
-    // Rows take their share of a tall screen, and their type grows with them.
-    const rowH = Math.round(clamp(c.h * 0.075, Math.max(18, Math.min(ui.target, 28)), 44));
-    const rowScale = clamp(Math.floor((rowH / 2 - 1) / 7), 1, 2);
-    const ph = headH + entries.length * rowH + pad;
-    plate(g, px, c.y, pw, ph);
-    drawText(g, ellipsize(heading, pw - pad * 2, ui.bodyScale), px + pad, c.y + 4, {
-      scale: ui.bodyScale,
-      color: DIM,
-    });
-
-    const icons = getWeatherIcons();
-    const iconW = Math.min(28, rowH - 6);
-    const leadW = Math.max(
-      ...entries.map((e) =>
-        Math.max(textWidth(e.lead, { scale: rowScale }), textWidth(e.sub, { scale: rowScale })),
-      ),
-    );
-    const nameX = px + 10 + Math.min(leadW + 8, Math.round(pw * (leadWide ? 0.46 : 0.36)));
-    const nameW = px + pw - nameX - iconW - 10;
-
-    entries.forEach((entry, i) => {
-      const y = c.y + headH + i * rowH;
-      rect(g, px + 3, y, pw - 6, rowH - 2, i % 2 === 0 ? '#1b2130' : '#20283a');
-      rect(g, px + 3, y, 3, rowH - 2, entry.tint);
-      const halfA = y + Math.round(rowH / 2) - rowScale * 7 - 1;
-      const halfB = y + Math.round(rowH / 2) + 1;
-      const leadMax = nameX - px - 12;
-      drawText(g, ellipsize(entry.lead, leadMax, rowScale), px + 9, halfA, {
-        scale: rowScale,
-        color: entry.tint,
-      });
-      drawText(g, ellipsize(entry.sub, leadMax, rowScale), px + 9, halfB, { scale: rowScale, color: DIM });
-      if (nameW > 20) {
-        drawText(g, ellipsize(entry.name, nameW, rowScale), nameX, halfA, { scale: rowScale, color: BONE });
-        drawText(g, ellipsize(entry.detail, nameW, rowScale), nameX, halfB, {
-          scale: rowScale,
-          color: DIM,
-        });
-      }
-      const icon = icons[entry.weather];
-      if (icon) {
-        g.imageSmoothingEnabled = false;
-        g.drawImage(icon, px + pw - iconW - 6, y + Math.round((rowH - iconW) / 2), iconW, iconW);
-      }
-    });
-
-    return c.y + ph + ui.gap;
-  }
 
   /** Centred notes under a calendar, and the player's car if there is room. */
   private notesAndCar(
@@ -1170,144 +1064,7 @@ export class MenuRenderer {
     });
   }
 
-  private drawControls(g: CanvasRenderingContext2D, ui: Ui, touch: boolean): void {
-    const c = ui.content;
-    const entries: Array<[string[], string]> = touch
-      ? [
-          [[t('padLeft')], t('touchSteer')],
-          [[t('padGas')], t('touchThrottle')],
-          [[t('padBrake')], t('touchBrake')],
-          [[t('padBoost')], t('touchNitro')],
-          [[t('padDrift')], t('touchDrift')],
-          [[t('padPause')], t('touchPause')],
-        ]
-      : [
-          [['W', 'UP'], t('keyAccelerate')],
-          [['S', 'DOWN'], t('keyBrake')],
-          [['A', 'LEFT'], t('keyLeft')],
-          [['D', 'RIGHT'], t('keyRight')],
-          [['SHIFT'], t('keyNitro')],
-          [['SPACE'], t('keyDrift')],
-          [['R'], t('keyRestart')],
-          [['ESC'], t('keyPause')],
-        ];
 
-    const pw = clampWidth(c, 1, 170, 380);
-    const px = Math.round(c.x + (c.w - pw) / 2);
-    const pad = inset(ui);
-    let top = c.y;
-    if (touch) {
-      drawText(g, t('touchTitle'), px, top, { scale: 1, color: DIM });
-      top += 10;
-    }
-    const room0 = c.y + c.h - top - pad * 2;
-    const st = stack(entries.length, room0, {
-      rowH: 17,
-      gap: 0,
-      minRow: 10,
-      minGap: 0,
-      // A tall screen gets a taller list instead of a plate stranded at the top.
-      maxRow: Math.round(clamp(room0 / entries.length, 17, 34)),
-      maxGap: 2,
-    });
-    // The type is as big as the row AND the width allow: a label cut in half
-    // would be worse than a smaller line that reads.
-    const keysW = (scale: number): number =>
-      Math.max(
-        ...entries.map(([keys]) =>
-          keys.reduce((sum, key) => sum + textWidth(key, { scale }) + 14, 0),
-        ),
-      );
-    const actionsW = (scale: number): number =>
-      Math.max(...entries.map(([, action]) => textWidth(action, { scale })));
-    let rowScale = clamp(Math.floor((st.rowH - 6) / 7), 1, 2);
-    while (rowScale > 1 && keysW(rowScale) + actionsW(rowScale) + pad * 2 + 8 > pw) rowScale--;
-    const capH = rowScale * 7 + 6;
-    const ph = st.height + pad * 2;
-    // Centred in what is left, a touch above the middle.
-    const py = top + Math.max(0, Math.round((c.y + c.h - top - ph) * 0.35));
-    plate(g, px, py, pw, ph);
-
-    entries.forEach(([keys, action], i) => {
-      const y = py + pad + i * (st.rowH + st.gap);
-      let x = px + pad;
-      for (const key of keys) {
-        x += this.keycap(g, x, y + Math.round((st.rowH - capH) / 2), key, pw * 0.4, rowScale) + 4;
-      }
-      const room = px + pw - pad - x - 4;
-      if (room > 12) {
-        drawText(g, ellipsize(action, room, rowScale), px + pw - pad, y + Math.round((st.rowH - rowScale * 7) / 2), {
-          scale: rowScale,
-          color: BONE,
-          align: 'right',
-        });
-      }
-    });
-  }
-
-  /** How to play: the page is re-wrapped to whatever width there is. */
-  private drawHowTo(g: CanvasRenderingContext2D, ui: Ui): void {
-    const c = ui.content;
-    const pad = inset(ui);
-    // The page arrives pre-broken into lines; join it back into paragraphs so
-    // it can be re-wrapped to this screen instead of the one it was written for.
-    const paragraphs: string[] = [];
-    let current = '';
-    for (const line of page('howTo')) {
-      if (line === '') {
-        if (current) paragraphs.push(current);
-        current = '';
-      } else {
-        current = current ? `${current} ${line}` : line;
-      }
-    }
-    if (current) paragraphs.push(current);
-
-    const innerW = c.w - pad * 2;
-    const room = c.h - pad * 2;
-    // One size for the whole page: a paragraph that shrank on its own would
-    // read as a different, lesser kind of text.
-    const layoutAt = (scale: number): { blocks: Array<{ lines: string[]; line: number; scale: number }>; height: number } => {
-      const lineH = scale * 7 + Math.max(2, scale);
-      const gapH = Math.max(2, Math.round(lineH * 0.4));
-      const blocks: Array<{ lines: string[]; line: number; scale: number }> = [];
-      let height = 0;
-      for (const para of paragraphs) {
-        const lines = wrapToWidth(para, innerW, scale);
-        blocks.push({ lines, line: lineH, scale });
-        height += lines.length * lineH + gapH;
-      }
-      return { blocks, height };
-    };
-    let laid = layoutAt(ui.bodyScale);
-    for (let scale = ui.bodyScale - 1; scale >= 1 && laid.height > room; scale--) laid = layoutAt(scale);
-    // Still too long for a very short screen: drop whole paragraphs from the
-    // end rather than squeezing the type further.
-    const blocks: Array<{ lines: string[]; line: number; scale: number }> = [];
-    let budget = room;
-    for (const block of laid.blocks) {
-      const need = block.lines.length * block.line + Math.max(2, Math.round(block.line * 0.4));
-      if (need > budget) break;
-      blocks.push(block);
-      budget -= need;
-    }
-
-    const baseGap = blocks.length ? Math.max(2, Math.round(blocks[0].line * 0.4)) : 2;
-    const text = blocks.reduce((sum, b) => sum + b.lines.length * b.line, 0);
-    // Leftover height becomes air between the paragraphs, so a short page reads
-    // as a laid-out page instead of a block of text with a hole under it.
-    const slack = Math.max(0, c.h - pad * 2 - text - baseGap * blocks.length);
-    const gapH = baseGap + (blocks.length ? Math.min(Math.round(slack / blocks.length), baseGap * 3) : 0);
-    const used = text + gapH * blocks.length + pad * 2;
-    plate(g, c.x, c.y, c.w, Math.min(c.h, used));
-    let y = c.y + pad;
-    for (const block of blocks) {
-      block.lines.forEach((line, i) => {
-        drawText(g, line, c.x + pad, y + i * block.line, { scale: block.scale, color: DIM });
-      });
-      y += block.lines.length * block.line + gapH;
-    }
-  }
 
   /** Language picker: the active one keeps a lit plate and a kerb marker. */
   private drawLanguage(g: CanvasRenderingContext2D, ui: Ui, model: MenuModel): void {
@@ -1467,81 +1224,6 @@ export class MenuRenderer {
   }
 
   /** A drawn key cap; returns its width so rows can lay several out. */
-  private keycap(
-    g: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    label: string,
-    maxW = 999,
-    scale = 1,
-  ): number {
-    const text = ellipsize(label, Math.max(10, maxW - 10), scale);
-    const w = textWidth(text, { scale }) + 10;
-    const h = scale * 7 + 6;
-    rect(g, x, y, w, h, INK);
-    rect(g, x + 1, y + 1, w - 2, h - 2, '#39445a');
-    rect(g, x + 1, y + 1, w - 2, 1, '#6d7f9e');
-    drawText(g, text, x + w / 2, y + 3, { scale, color: BONE, align: 'center' });
-    return w;
-  }
 
   /** Track map drawn from the real centre line, cached per track and size. */
-  private minimap(track: Track, w: number, h: number): HTMLCanvasElement {
-    const key = `${track.def.id}:${w}x${h}`;
-    const cached = this.minimaps.get(key);
-    if (cached) return cached;
-
-    const cv = makeCanvas(w, h);
-    const g = ctx2d(cv);
-    const theme = track.def.theme;
-    rect(g, 0, 0, w, h, INK);
-    rect(g, 1, 1, w - 2, h - 2, theme.grass.dark);
-
-    // Stipple the grass so the map is pixel art, not a flat swatch. Seeded,
-    // so a given circuit always draws the same map.
-    const rand = rng(track.def.decorSeed);
-    for (let i = 0; i < (w * h) / 26; i++) {
-      const px = 1 + Math.floor(rand() * (w - 2));
-      const py = 1 + Math.floor(rand() * (h - 2));
-      rect(g, px, py, 1, 1, rand() < 0.5 ? theme.grass.base : theme.grass.deep);
-    }
-
-    const pad = 10;
-    const scale = Math.min((w - pad * 2) / track.def.worldW, (h - pad * 2) / track.def.worldH);
-    const ox = (w - track.def.worldW * scale) / 2;
-    const oy = (h - track.def.worldH * scale) / 2;
-    const at = (i: number): { x: number; y: number } => {
-      const p = track.wp(i);
-      return { x: ox + p.x * scale, y: oy + p.y * scale };
-    };
-
-    g.lineJoin = 'round';
-    g.lineCap = 'round';
-    const trace = (width: number, color: string): void => {
-      g.strokeStyle = color;
-      g.lineWidth = width;
-      g.beginPath();
-      for (let i = 0; i <= track.count; i++) {
-        const p = at(i);
-        if (i === 0) g.moveTo(p.x, p.y);
-        else g.lineTo(p.x, p.y);
-      }
-      g.closePath();
-      g.stroke();
-    };
-    trace(8, theme.shoulder);
-    trace(5, theme.surface.base);
-
-    // Start/finish marker on the line itself.
-    const start = at(0);
-    const nx = Math.round(start.x);
-    const ny = Math.round(start.y);
-    for (let i = 0; i < 4; i++) {
-      rect(g, nx - 4 + i * 2, ny - 3, 2, 3, i % 2 === 0 ? BONE : INK);
-      rect(g, nx - 4 + i * 2, ny, 2, 3, i % 2 === 0 ? INK : BONE);
-    }
-
-    this.minimaps.set(key, cv);
-    return cv;
-  }
 }

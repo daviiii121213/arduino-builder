@@ -29,6 +29,7 @@ import { MAIN_ROWS, MenuModel, PAUSE_ROWS, SETTINGS_ROWS, SETUP_ROWS } from '../
 import { Championship, POINTS, ROUNDS, pointsFor } from '../src/championship';
 import { ALL_DIFFICULTIES, RACECRAFT_CHAMPIONSHIP, difficultyById } from '../src/difficulty';
 import { PHASES, TOURNAMENT_LAPS, Tournament, buildEntrants } from '../src/tournament';
+import type { Entrant } from '../src/championship';
 import { ALL_WEATHERS, WEATHERS as PICKABLE_WEATHERS } from '../src/weather';
 import { ALL_KEYS, LANGUAGES, RAW_STRINGS, getLanguage, page, setLanguage, t } from '../src/i18n';
 import { supports as fontSupports } from '../src/font';
@@ -46,6 +47,13 @@ import {
   rpmFor,
 } from '../src/car';
 import { DIAL_MARKS, DIAL_MAX, angleFor, microWidth } from '../src/speedo';
+import { allRecords, bestLap, clearRecords, submitLap, trackRecord } from '../src/records';
+import { clearCampaign, readCampaign, seasonSave, tournamentSave, writeCampaign } from '../src/save';
+import { BUTTON, GamepadControls, REPEAT_DELAY, deadzone } from '../src/gamepad';
+import { padHints } from '../src/i18n';
+import { readable } from '../src/widgets';
+import { mapPos, trackMap } from '../src/minimap';
+import { formatLapTime } from '../src/hud';
 
 let failures = 0;
 let checks = 0;
@@ -1493,6 +1501,268 @@ for (const { track, weather } of cases) {
   const sorted = [...cars].sort((a, b) => a.finishTime - b.finishTime);
   sorted.forEach((c, i) => (c.position = i + 1));
   check(`${label}: positions are unique`, new Set(cars.map((c) => c.position)).size === cars.length);
+}
+
+
+// ---------------------------------------------------------------------------
+// Everything added on top of the race: records, saved campaigns, the gamepad,
+// the shared widgets and the minimap. None of it needs a canvas except where a
+// stub stands in for one.
+// ---------------------------------------------------------------------------
+
+section('best-lap records');
+{
+  clearRecords();
+  const trackId = buildTracks()[0].def.id;
+  check('no record to start with', bestLap(trackId, 'bolt', 'sunny') === 0);
+  check('first lap is a record', submitLap(trackId, 'bolt', 'sunny', 42.5) === true);
+  check('the record is stored', bestLap(trackId, 'bolt', 'sunny') === 42.5);
+  check('a slower lap is not a record', submitLap(trackId, 'bolt', 'sunny', 43.1) === false);
+  check('the slower lap did not overwrite', bestLap(trackId, 'bolt', 'sunny') === 42.5);
+  check('a faster lap takes over', submitLap(trackId, 'bolt', 'sunny', 41.0) === true);
+  check('the faster lap is stored', bestLap(trackId, 'bolt', 'sunny') === 41);
+  check('another car keeps its own record', bestLap(trackId, 'comet', 'sunny') === 0);
+  submitLap(trackId, 'comet', 'rain', 39.25);
+  check('another car and weather stores separately', bestLap(trackId, 'comet', 'rain') === 39.25);
+  check('the circuit record is the fastest of them all', trackRecord(trackId)?.seconds === 39.25);
+  check('the circuit record remembers the car', trackRecord(trackId)?.carId === 'comet');
+  check('a silly lap is refused', submitLap(trackId, 'bolt', 'sunny', 0) === false);
+  check('a NaN lap is refused', submitLap(trackId, 'bolt', 'sunny', Number.NaN) === false);
+  check('every record is listed', allRecords().length === 2, String(allRecords().length));
+  clearRecords();
+  check('clearing empties the lot', allRecords().length === 0 && trackRecord(trackId) === null);
+}
+
+section('lap times read as minutes and seconds');
+check('under a minute', formatLapTime(42.5) === '42.50', formatLapTime(42.5));
+check('over a minute', formatLapTime(83.25) === '1:23.25', formatLapTime(83.25));
+check('exactly a minute', formatLapTime(60) === '1:00.00', formatLapTime(60));
+check('a hundredth is not lost to float error', formatLapTime(61.05) === '1:01.05', formatLapTime(61.05));
+check('seconds are padded past a minute', formatLapTime(65) === '1:05.00', formatLapTime(65));
+check('no lap yet reads as a dash', formatLapTime(0) === t('noLapYet'), formatLapTime(0));
+
+section('a season can be put down and picked up');
+{
+  const rounds = ROUNDS.slice(0, 2);
+  const season = new Championship(rounds);
+  const field: Entrant[] = CAR_STATS.slice(0, 4).map((car, i) => ({
+    carIndex: i,
+    name: car.name,
+    isPlayer: i === 2,
+  }));
+  check('a fresh season resumes at round 1', season.resumeRound === 1, String(season.resumeRound));
+  season.scoreRace(field);
+  check('after one round it resumes at round 2', season.resumeRound === 2, String(season.resumeRound));
+  const save = seasonSave(season, 2);
+  check('the save knows which round is next', save.step === 2, String(save.step));
+  check('the save carries the car', save.car === 2);
+  check('the save knows how many rounds there are', save.total === 2, String(save.total));
+  writeCampaign(save);
+  const read = readCampaign();
+  check('the save survives a round trip', read?.kind === 'season' && read.step === 2);
+  const back = Championship.fromJSON(read!.season!, rounds);
+  check('the standings come back', back !== null && back.pointsOf(0) === POINTS[0], String(back?.pointsOf(0)));
+  check('every driver comes back', back?.standings().length === field.length, String(back?.standings().length));
+  check('the player is still the player', back?.standings().some((row) => row.isPlayer && row.carIndex === 2) === true);
+  check('the round comes back', back?.round === season.round, `${back?.round} vs ${season.round}`);
+  check('what has been scored comes back', back?.completed === season.completed);
+  clearCampaign();
+  check('clearing throws the save away', readCampaign() === null);
+  check('a save from the future is refused', (() => {
+    writeCampaign({ ...save, v: 99 } as never);
+    const bad = readCampaign();
+    clearCampaign();
+    return bad === null;
+  })());
+  check('a save with no body is refused', (() => {
+    writeCampaign({ v: 1, kind: 'season', car: 0, step: 1, total: 3 } as never);
+    const bad = readCampaign();
+    clearCampaign();
+    return bad === null;
+  })());
+}
+
+section('a tournament can be put down and picked up');
+{
+  const entrants = buildEntrants(CAR_STATS.length, 0);
+  const tour = new Tournament(entrants);
+  check('a fresh tournament resumes at phase 1', tour.resumePhase === 1, String(tour.resumePhase));
+  const groups = [tour.groupField(0), tour.groupField(1)];
+  tour.record(groups);
+  check('a scored phase is marked', tour.recorded === true);
+  check('after the group stage it resumes at phase 2', tour.resumePhase === 2, String(tour.resumePhase));
+  const save = tournamentSave(tour, 0);
+  check('the save knows which phase is next', save.step === 2, String(save.step));
+  writeCampaign(save);
+  const read = readCampaign();
+  check('the tournament save survives a round trip', read?.kind === 'tournament');
+  const back = Tournament.fromJSON(read!.tournament!);
+  check('the bracket comes back', back !== null);
+  check('the survivors come back', back?.field.length === tour.field.length, `${back?.field.length} vs ${tour.field.length}`);
+  check('the phase comes back', back?.phaseIndex === tour.phaseIndex, `${back?.phaseIndex} vs ${tour.phaseIndex}`);
+  check('the scored flag comes back', back?.recorded === true);
+  check('whether the player is out comes back', back?.playerOut === tour.playerOut);
+  check('a resumed bracket advances like the original', (() => {
+    const moved = back!.advance();
+    return moved === true && back!.phaseIndex === 1 && back!.recorded === false;
+  })());
+  clearCampaign();
+}
+
+section('the gamepad');
+{
+  const makePad = (): {
+    axes: number[];
+    buttons: Array<{ pressed: boolean; value: number }>;
+    connected: boolean;
+  } => ({
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+    connected: true,
+  });
+  const pad = makePad();
+  const press = (i: number, on: boolean, value = on ? 1 : 0): void => {
+    pad.buttons[i] = { pressed: on, value };
+  };
+  const controls = new GamepadControls(() => [pad]);
+
+  check('a stick at rest is zero', deadzone(0.2) === 0);
+  check('a stick past the deadzone is rescaled', Math.abs(deadzone(1) - 1) < 1e-9, String(deadzone(1)));
+  check('the deadzone keeps the sign', deadzone(-0.9) < 0);
+
+  controls.poll(1 / 60);
+  check('nothing is pressed to start with', controls.state.throttle === 0 && controls.state.steer === 0);
+  check('the pad is seen as plugged in', controls.connected === true);
+  check('an untouched pad does not take over the hints', controls.active === false);
+
+  pad.axes[0] = 1;
+  press(BUTTON.rt, true);
+  controls.poll(1 / 60);
+  check('the trigger is full throttle', controls.state.throttle === 1, String(controls.state.throttle));
+  check('the stick steers', Math.abs(controls.state.steer - 1) < 1e-9, String(controls.state.steer));
+  check('using it brings the pad hints up', controls.active === true);
+
+  press(BUTTON.rt, false);
+  press(BUTTON.lt, true, 0.5);
+  pad.axes[0] = 0;
+  controls.poll(1 / 60);
+  check('a half-squeezed trigger is half the brake', Math.abs(controls.state.throttle + 0.5) < 1e-9, String(controls.state.throttle));
+
+  press(BUTTON.lt, false);
+  press(BUTTON.x, true);
+  press(BUTTON.y, true);
+  controls.poll(1 / 60);
+  check('X is the nitro', controls.state.nitro === true);
+  check('Y is the handbrake', controls.state.handbrake === true);
+
+  press(BUTTON.x, false);
+  press(BUTTON.y, false);
+  press(BUTTON.down, true);
+  controls.poll(1 / 60);
+  check('a push on the d-pad moves once', controls.menuPresses.join(',') === 'down', controls.menuPresses.join(','));
+  controls.poll(1 / 60);
+  check('holding it does not repeat straight away', controls.menuPresses.length === 0);
+  controls.poll(REPEAT_DELAY);
+  check('holding it does repeat after the delay', controls.menuPresses.join(',') === 'down');
+  press(BUTTON.down, false);
+  controls.poll(1 / 60);
+  check('letting go stops the repeat', controls.menuPresses.length === 0);
+
+  press(BUTTON.a, true);
+  controls.poll(1 / 60);
+  check('A confirms', controls.tapped('confirm') === true);
+  controls.poll(1 / 60);
+  check('holding A does not confirm twice', controls.tapped('confirm') === false);
+  press(BUTTON.a, false);
+  press(BUTTON.b, true);
+  controls.poll(1 / 60);
+  check('B goes back', controls.tapped('back') === true);
+  press(BUTTON.b, false);
+
+  press(BUTTON.start, true);
+  controls.poll(1 / 60);
+  check('Start pauses once', controls.takePause() === true);
+  check('and only once', controls.takePause() === false);
+  press(BUTTON.start, false);
+  press(BUTTON.select, true);
+  controls.poll(1 / 60);
+  check('Select restarts once', controls.takeRestart() === true);
+  press(BUTTON.select, false);
+
+  controls.standDown();
+  check('a key press puts the pad hints away', controls.active === false);
+
+  const none = new GamepadControls(() => []);
+  none.poll(1 / 60);
+  check('no pad means no input', none.connected === false && none.state.throttle === 0);
+  const broken = new GamepadControls(() => {
+    throw new Error('no gamepads here');
+  });
+  broken.poll(1 / 60);
+  check('a browser without the API is harmless', broken.connected === false);
+}
+
+section('hints name the buttons in hand');
+check('keys stay keys without a pad', padHints('ENTER START    ESC BACK', false) === 'ENTER START    ESC BACK');
+check('enter becomes A', padHints('ENTER START', true) === 'A START');
+check('escape becomes B', padHints('ESC BACK', true) === 'B BACK');
+check('shift becomes X', padHints('SHIFT NITRO', true) === 'X NITRO');
+check('a word that merely contains esc is left alone', padHints('ESCAPES', true) === 'ESCAPES');
+
+section('dark tints are lifted for type');
+{
+  check('a bright colour is left alone', readable('#f2f0e8') === '#f2f0e8');
+  const lifted = readable('#2a3350');
+  check('a near-black tint is lifted', lifted !== '#2a3350');
+  const n = parseInt(lifted.slice(1), 16);
+  const lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
+  check('the lifted tint is readable', lum >= 120, String(Math.round(lum)));
+  check('the hue is kept', ((n >> 16) & 255) < (n & 255));
+  check('a colour it cannot parse is returned as is', readable('rgba(0,0,0,0.5)') === 'rgba(0,0,0,0.5)');
+}
+
+section('the circuit map');
+{
+  // The map is drawn on a canvas, which node has not got. A stub that records
+  // nothing is enough: what is under test is the geometry and the cache, and
+  // every call the drawing makes is accounted for here, so a new one fails
+  // loudly rather than silently doing nothing.
+  const calls: string[] = [];
+  const stubCtx = new Proxy(
+    {},
+    {
+      get: (_target, prop: string) => {
+        if (prop === 'canvas') return undefined;
+        calls.push(prop);
+        return typeof prop === 'string' && /^(fill|stroke|clear|begin|close|move|line|arc|rect|save|restore|translate|rotate|scale|draw|set|create)/.test(prop)
+          ? () => undefined
+          : undefined;
+      },
+      set: () => true,
+    },
+  ) as unknown as CanvasRenderingContext2D;
+  (globalThis as { document?: unknown }).document = {
+    createElement: (tag: string) => {
+      if (tag !== 'canvas') throw new Error(`unexpected element ${tag}`);
+      const el = { width: 1, height: 1, getContext: () => stubCtx };
+      return el;
+    },
+  };
+
+  const track = buildTracks()[0];
+  const map = trackMap(track, 80, 60);
+  check('the map is the size asked for', map.w === 80 && map.h === 60);
+  check('the same map is handed out again', trackMap(track, 80, 60) === map);
+  check('a different size is a different map', trackMap(track, 60, 60) !== map);
+  const centre = mapPos(map, { x: track.def.worldW / 2, y: track.def.worldH / 2 });
+  check('the middle of the world lands inside the map', centre.x > 0 && centre.x < 80 && centre.y > 0 && centre.y < 60, `${centre.x},${centre.y}`);
+  const corner = mapPos(map, { x: 0, y: 0 });
+  check('the corner of the world lands inside the map', corner.x >= 0 && corner.y >= 0, `${corner.x},${corner.y}`);
+  const a = mapPos(map, { x: 0, y: 0 });
+  const b = mapPos(map, { x: track.def.worldW, y: 0 });
+  check('the map is not mirrored', b.x > a.x);
+  check('the map was actually drawn', calls.includes('fillRect') && calls.includes('stroke'));
+  delete (globalThis as { document?: unknown }).document;
 }
 
 console.log(`\n${checks - failures}/${checks} checks passed`);

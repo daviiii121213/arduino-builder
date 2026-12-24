@@ -181,6 +181,8 @@ export class TouchControls {
   private pointers = new Map<number, Touching>();
   private layout: Layout | null = null;
   private pauseTap = false;
+  /** Buffer height the pads were last measured against. */
+  private vh = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -211,6 +213,7 @@ export class TouchControls {
 
   /** Recomputed every frame: the buffer can change size at any moment. */
   measure(w: number, h: number, cssScale: number): void {
+    this.vh = h;
     const r = Math.round(clamp(PAD_CSS / cssScale, 16, Math.min(w, h) * 0.22));
     const br = Math.round(clamp(BUTTON_CSS / cssScale, 11, Math.min(w, h) * 0.14));
     const m = 8 + r;
@@ -250,6 +253,26 @@ export class TouchControls {
   /** True when the game should keep its HUD clear of the pads. */
   get showing(): boolean {
     return this.active && this.enabled && this.layout !== null;
+  }
+
+  /**
+   * The glass the pads leave free along the bottom: the gap between the stick
+   * and the brake pedal. The HUD puts its circuit map there, so the map never
+   * lands under a thumb. Null when the pads are down, or the gap is too mean
+   * to be worth anything.
+   */
+  get freeBand(): { x: number; w: number; bottom: number; h: number } | null {
+    const l = this.layout;
+    if (!this.active || !l) return null;
+    const x = l.left.cx + l.left.r + 6;
+    const right = l.brake.x - 6;
+    const bottom = this.vh - 6;
+    // Above the stick there is nothing but sky; the band is as tall as the
+    // taller of the two things beside it.
+    const top = Math.min(l.left.cy - l.left.r, l.brake.y);
+    const w = right - x;
+    if (w < 34) return null;
+    return { x, w, bottom, h: Math.max(0, bottom - top) };
   }
 
   private toBuffer(e: PointerEvent): { x: number; y: number } | null {
@@ -560,23 +583,39 @@ export class TouchControls {
     g.fillRect(x + 2, faceY, w - 4, 1);
     g.fillRect(x + 2, faceY + faceH - 1, w - 4, 1);
 
-    // Rubber tread: staggered studs, the way a pedal pad is moulded.
+    // Rubber tread, moulded differently on each pedal so the two are told
+    // apart by their pattern and not only by green against red: the throttle
+    // has staggered studs, the brake has full-width ribs.
     const ribTop = faceY + Math.round(faceH * 0.42);
     const treadBottom = faceY + faceH - 6;
-    let row = 0;
-    for (let ry = ribTop; ry <= treadBottom - 2; ry += 5, row++) {
-      for (let rx = x + 4 + (row % 2) * 3; rx <= x + w - 7; rx += 6) {
+    if (kind === 'gas') {
+      let row = 0;
+      for (let ry = ribTop; ry <= treadBottom - 2; ry += 5, row++) {
+        for (let rx = x + 4 + (row % 2) * 3; rx <= x + w - 7; rx += 6) {
+          g.fillStyle = '#121824';
+          g.fillRect(rx, ry, 3, 2);
+          g.fillStyle = down ? '#44536c' : '#2b3446';
+          g.fillRect(rx, ry + 2, 3, 1);
+        }
+      }
+    } else {
+      for (let ry = ribTop; ry <= treadBottom - 2; ry += 5) {
         g.fillStyle = '#121824';
-        g.fillRect(rx, ry, 3, 2);
+        g.fillRect(x + 4, ry, w - 8, 2);
         g.fillStyle = down ? '#44536c' : '#2b3446';
-        g.fillRect(rx, ry + 2, 3, 1);
+        g.fillRect(x + 4, ry + 2, w - 8, 1);
       }
     }
 
-    // A band of its own colour along the foot of the face, so a glance at the
-    // bottom of the screen is enough to tell the two apart.
+    // A band along the foot of the face: one bar for the throttle, two for the
+    // brake, so a glance at the bottom of the screen tells them apart.
     g.fillStyle = down ? BONE : tint;
-    g.fillRect(x + 3, faceY + faceH - 4, w - 6, 2);
+    if (kind === 'gas') {
+      g.fillRect(x + 3, faceY + faceH - 4, w - 6, 2);
+    } else {
+      g.fillRect(x + 3, faceY + faceH - 5, w - 6, 1);
+      g.fillRect(x + 3, faceY + faceH - 3, w - 6, 1);
+    }
 
     // Which way the pedal sends you.
     const map = kind === 'gas' ? PEDAL_UP : PEDAL_DOWN;

@@ -148,7 +148,8 @@ export interface RaceOptions {
  */
 export class Race {
   readonly track: Track;
-  readonly weather: WeatherDef;
+  /** Not readonly: the frame-cost test swaps conditions on a running race. */
+  weather: WeatherDef;
   readonly laps: number;
   readonly cars: RaceCar[] = [];
   readonly drivers: AIDriver[] = [];
@@ -473,19 +474,29 @@ export class Race {
     const camY = Math.round(this.camera.y - viewH / 2);
 
     g.imageSmoothingEnabled = false;
-    g.fillStyle = this.track.def.theme.grass.deep;
-    g.fillRect(0, 0, viewW, viewH);
+    // The ground covers the whole buffer whenever the camera is clamped inside
+    // the world, which is the usual case; the backing fill is only needed for a
+    // world smaller than the view.
+    const def = this.track.def;
+    if (def.worldW <= viewW || def.worldH <= viewH) {
+      g.fillStyle = def.theme.grass.deep;
+      g.fillRect(0, 0, viewW, viewH);
+    }
     g.drawImage(this.world.ground, camX, camY, viewW, viewH, 0, 0, viewW, viewH);
     g.drawImage(this.world.marks, camX, camY, viewW, viewH, 0, 0, viewW, viewH);
     this.particles.draw(g, camX, camY);
 
     for (const car of this.cars) this.drawCar(g, car, camX, camY);
 
-    const lights: LightSource[] = this.cars.map((car) => ({
-      pos: { x: car.pos.x - camX, y: car.pos.y - camY },
-      heading: car.heading,
-      strength: car.isPlayer ? 1.35 : 1,
-    }));
+    // Only the dark conditions use headlights, so only they pay for the list.
+    const dark = this.weather.id === 'night' || this.weather.id === 'storm';
+    const lights: LightSource[] = dark
+      ? this.cars.map((car) => ({
+          pos: { x: car.pos.x - camX, y: car.pos.y - camY },
+          heading: car.heading,
+          strength: car.isPlayer ? 1.35 : 1,
+        }))
+      : [];
     this.fx.draw(g, this.weather, lights);
   }
 

@@ -3,7 +3,7 @@ import { clamp } from './math';
 import { ellipsize, fitScale, uiFor, type Ui } from './layout';
 import { rng } from './pixel';
 import { awardForPlace, getAward, getDriver, type Award } from './drivers';
-import { t } from './i18n';
+import { padHints, t } from './i18n';
 import { drawTable } from './standings';
 import type { Standing } from './championship';
 import type { CarSpec } from './cars';
@@ -99,6 +99,9 @@ export class Celebration {
       if (c.y > h + 6) this.confetti.splice(i, 1);
     }
   }
+
+  /** True once a controller has been used: the skip hint names its buttons. */
+  padHints = false;
 
   draw(g: CanvasRenderingContext2D, w: number, h: number, ui: Ui = uiFor(w, h)): void {
     const rect = (x: number, y: number, rw: number, rh: number, color: string): void => {
@@ -317,7 +320,7 @@ export class Celebration {
       align: 'center',
     });
     if (this.time > 1.6 && Math.floor(this.time * 2) % 2 === 0) {
-      drawText(g, t('skipHint'), cx, top + box.scale * 7 + 4 + box.sub * 7 + 4, {
+      drawText(g, padHints(t('skipHint'), this.padHints), cx, top + box.scale * 7 + 4 + box.sub * 7 + 4, {
         scale: ui.bodyScale,
         color: '#98a0ad',
         shadow: INK,

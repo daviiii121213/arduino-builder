@@ -79,7 +79,7 @@ const STRINGS = {
   finalStandings: ['FINAL STANDINGS', 'CLASSIFICAÇÃO FINAL'],
   nextRound: ['NEXT ROUND', 'PRÓXIMA ETAPA'],
   startSeason: ['START SEASON', 'COMEÇAR TEMPORADA'],
-  continueRace: ['ENTER CONTINUE    ESC QUIT SEASON', 'ENTER CONTINUA    ESC SAI DA TEMPORADA'],
+  continueRace: ['ENTER CONTINUE    ESC SAVE AND EXIT', 'ENTER CONTINUA    ESC SALVA E SAI'],
   seasonChampion: ['SEASON CHAMPION', 'CAMPEÃO DA TEMPORADA'],
   youFinished: ['YOU FINISHED', 'VOCÊ TERMINOU'],
   roundEasy: ['EASY', 'FÁCIL'],
@@ -177,6 +177,12 @@ const STRINGS = {
   results: ['RESULTS', 'RESULTADO'],
   resultsHint: ['ENTER MENU    R RESTART', 'ENTER MENU    R REINICIA'],
   skipHint: ['ENTER TO CONTINUE', 'ENTER PARA SEGUIR'],
+  record: ['RECORD', 'RECORDE'],
+  newRecord: ['NEW!', 'NOVO!'],
+  noRecord: ['NO RECORD YET', 'SEM RECORDE AINDA'],
+  recordSet: ['LAP RECORD', 'RECORDE DE VOLTA'],
+  mapOn: ['MAP ON', 'MAPA LIGADO'],
+  mapOff: ['MAP OFF', 'MAPA DESLIGADO'],
 
   // victory
   champion: ['CHAMPION', 'CAMPEÃO'],
@@ -195,6 +201,43 @@ const STRINGS = {
   keyDrift: ['HANDBRAKE DRIFT', 'FREIO DE MÃO'],
   keyRestart: ['RESTART RACE', 'REINICIAR CORRIDA'],
   keyPause: ['PAUSE MENU', 'MENU DE PAUSA'],
+  keyMap: ['TRACK MAP ON / OFF', 'LIGA / DESLIGA O MAPA'],
+  // Gamepad, listed on the controls page once a pad has been used.
+  gamepadTitle: ['GAMEPAD', 'CONTROLE'],
+  padStick: ['LEFT STICK', 'ANALÓGICO ESQ'],
+  padTriggerR: ['RT', 'RT'],
+  padTriggerL: ['LT', 'LT'],
+  padButtonA: ['A', 'A'],
+  padButtonB: ['B', 'B'],
+  padButtonX: ['X', 'X'],
+  padButtonY: ['Y', 'Y'],
+  padStart: ['START', 'START'],
+  padDpad: ['D-PAD', 'DIRECIONAL'],
+  gamepadSteer: ['STEER LEFT AND RIGHT', 'VIRAR PARA OS LADOS'],
+  gamepadThrottle: ['ACCELERATE', 'ACELERAR'],
+  gamepadBrake: ['BRAKE / REVERSE', 'FREAR / RÉ'],
+  gamepadNitro: ['NITRO BOOST', 'IMPULSO DE NITRO'],
+  gamepadDrift: ['HANDBRAKE DRIFT', 'FREIO DE MÃO'],
+  gamepadMenu: ['MOVE IN THE MENUS', 'NAVEGAR NOS MENUS'],
+  gamepadSelect: ['SELECT', 'SELECIONAR'],
+  gamepadBack: ['BACK', 'VOLTAR'],
+  gamepadPause: ['PAUSE MENU', 'MENU DE PAUSA'],
+  gamepadReady: ['GAMEPAD CONNECTED', 'CONTROLE CONECTADO'],
+  // Saved campaigns.
+  continueRun: ['CONTINUE', 'CONTINUAR'],
+  startOver: ['START OVER', 'COMEÇAR DE NOVO'],
+  savedRun: ['SAVED RUN', 'CAMPANHA SALVA'],
+  savedRound: ['SAVED AT ROUND', 'SALVO NA ETAPA'],
+  savedPhase: ['SAVED AT', 'SALVO EM'],
+  savedWith: ['WITH', 'COM O'],
+  saveNote: [
+    'Your run is saved after every race, so you can come back to it.',
+    'Sua campanha é salva depois de cada corrida, então dá para voltar nela.',
+  ],
+  overwriteNote: [
+    'Starting over drops the saved run.',
+    'Começar de novo descarta a campanha salva.',
+  ],
   // On-screen pads, shown on the controls page once a finger has been used.
   touchTitle: ['ON-SCREEN PADS', 'CONTROLES NA TELA'],
   padLeft: ['LEFT PAD', 'ANALÓGICO ESQ'],
@@ -290,6 +333,21 @@ export function getLanguage(): Language {
 }
 
 /** Looks up a string in the active language. */
+/**
+ * Rewrites a hint line for a controller. The hints name keys — ENTER, ESC,
+ * SHIFT, SPACE, R — and those names are the same in both languages, so one
+ * substitution serves the whole game rather than a second copy of every line.
+ */
+export function padHints(line: string, pad: boolean): string {
+  if (!pad) return line;
+  return line
+    .replace(/\bENTER\b/g, 'A')
+    .replace(/\bESC\b/g, 'B')
+    .replace(/\bSHIFT\b/g, 'X')
+    .replace(/\bSPACE\b/g, 'Y')
+    .replace(/(^|\s)R(\s)/g, '$1SELECT$2');
+}
+
 export function t(key: StringKey): string {
   const pair = STRINGS[key];
   return current === 'pt' ? pair[1] : pair[0];

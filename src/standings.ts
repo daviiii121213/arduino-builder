@@ -33,6 +33,30 @@ function rect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
   g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
+/** Through and out, drawn as shapes so the news does not depend on seeing red
+ *  and green apart: a tick for a driver who goes on, a cross for one who does not. */
+const TICK = ['.....', '....#', '#..#.', '.#.#.', '..#..'];
+const CROSS = ['#...#', '.#.#.', '..#..', '.#.#.', '#...#'];
+/** Side of the mark, in buffer pixels, at a given type scale. */
+export const MARK_W = 5;
+
+function statusMark(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  advanced: boolean,
+  color: string,
+): void {
+  const rows = advanced ? TICK : CROSS;
+  g.fillStyle = color;
+  rows.forEach((line, ry) => {
+    for (let cx = 0; cx < line.length; cx++) {
+      if (line[cx] === '#') g.fillRect(x + cx * scale, y + ry * scale, scale, scale);
+    }
+  });
+}
+
 /** Draws the table and returns the height it used. Columns are measured, so a
  * narrow table drops the driver's name to an initial rather than overlapping. */
 export function drawTable(
@@ -190,9 +214,17 @@ export function drawPhaseScreen(
       color: DIM,
     });
 
-    const stateW =
-      Math.max(textWidth(t('through'), { scale: rowScale }), textWidth(t('eliminated'), { scale: rowScale })) + 6;
+    // Every row carries the tick or the cross; the word only joins it when the
+    // name would still have room to be a name rather than an initial.
+    const wordW = Math.max(
+      textWidth(t('through'), { scale: rowScale }),
+      textWidth(t('eliminated'), { scale: rowScale }),
+    );
+    const markW = MARK_W * rowScale;
     const nameX = x + 6 + textWidth('88', { scale: rowScale }) + 5;
+    const nameFloor = textWidth('MMMMM', { scale: rowScale });
+    const showWord = x + colW - nameX - (markW + 6 + wordW + 6) - 4 >= nameFloor;
+    const stateW = markW + 6 + (showWord ? wordW : 0) + 6;
     const nameW = Math.max(10, x + colW - nameX - stateW - 4);
 
     group.rows.forEach((row, i) => {
@@ -208,11 +240,22 @@ export function drawPhaseScreen(
         scale: rowScale,
         color: row.isPlayer ? BONE : (row.tint ?? DIM),
       });
-      drawText(g, row.advanced ? t('through') : t('eliminated'), x + colW - 5, ty, {
-        scale: rowScale,
-        color: row.advanced ? '#5fd06a' : '#c8332b',
-        align: 'right',
-      });
+      const stateColor = row.advanced ? '#5fd06a' : '#c8332b';
+      if (showWord) {
+        drawText(g, row.advanced ? t('through') : t('eliminated'), x + colW - 5, ty, {
+          scale: rowScale,
+          color: stateColor,
+          align: 'right',
+        });
+      }
+      statusMark(
+        g,
+        x + colW - 5 - (showWord ? wordW + 6 : 0) - markW,
+        ty + rowScale,
+        rowScale,
+        row.advanced,
+        stateColor,
+      );
     });
 
     // The cut: a chequered line under the last car that goes through.

@@ -11,7 +11,8 @@
     "test": "tsx test/sim.test.ts",
     "test:browser": "node test/browser-smoke.mjs",
     "build:standalone": "vite build && node scripts/build-standalone.mjs",
-    "test:layout": "node test/layout-audit.mjs"
+    "test:layout": "node test/layout-audit.mjs",
+    "test:perf": "node test/perf.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.4.0",

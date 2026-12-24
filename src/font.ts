@@ -114,6 +114,34 @@ export interface TextStyle {
   align?: 'left' | 'center' | 'right';
 }
 
+/**
+ * Where a string landed, in buffer pixels: the glyph cells it occupies. The
+ * drop shadow paints one pixel further right and down, and an accented capital
+ * carries two rows above the cap line, so a little ink lives outside the box —
+ * the cell is what a layout is reasoned about in.
+ */
+export interface TextBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
+  scale: number;
+}
+
+type TextProbe = (box: TextBox) => void;
+let probe: TextProbe | null = null;
+
+/**
+ * Watches where every string is drawn until it is turned off again. The layout
+ * audit uses the boxes to catch two pieces of text landing on top of each
+ * other, which no bounds check can see. With no probe installed this costs one
+ * null check per string.
+ */
+export function setTextProbe(fn: TextProbe | null): void {
+  probe = fn;
+}
+
 /** Width in device pixels the string will occupy. */
 export function textWidth(text: string, style: TextStyle = {}): number {
   const scale = style.scale ?? 1;
@@ -139,6 +167,10 @@ export function drawText(
   if (style.align === 'center') originX = Math.round(x - width / 2);
   else if (style.align === 'right') originX = Math.round(x - width);
   const originY = Math.round(y);
+  // Blank strings have a box but no ink, so they never count as a collision.
+  if (probe && upper.trim().length > 0) {
+    probe({ x: originX, y: originY, w: width, h: GLYPH_H * scale, text: upper, scale });
+  }
 
   const paint = (dx: number, dy: number, fill: string): void => {
     g.fillStyle = fill;
@@ -147,14 +179,18 @@ export function drawText(
       const glyph = G[ch] ?? G['?'];
       for (let row = 0; row < glyph.rows.length; row++) {
         const line = glyph.rows[row];
-        for (let col = 0; col < GLYPH_W; col++) {
-          if (line[col] !== '#') continue;
-          g.fillRect(
-            cursor + col * scale,
-            originY + dy + (row + glyph.dy) * scale,
-            scale,
-            scale,
-          );
+        const top = originY + dy + (row + glyph.dy) * scale;
+        // Runs of lit pixels go out as one rect rather than one each: the
+        // picture is identical and the font issues a third fewer calls, which
+        // matters because the HUD redraws every string every frame.
+        let start = -1;
+        for (let col = 0; col <= GLYPH_W; col++) {
+          const lit = col < GLYPH_W && line[col] === '#';
+          if (lit && start < 0) start = col;
+          else if (!lit && start >= 0) {
+            g.fillRect(cursor + start * scale, top, (col - start) * scale, scale);
+            start = -1;
+          }
         }
       }
       cursor += (GLYPH_W + tracking) * scale;

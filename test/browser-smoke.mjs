@@ -8,11 +8,15 @@
  * Set PW_CHROMIUM to use a Chromium that is already on the machine.
  */
 import { chromium } from 'playwright';
+import { existsSync } from 'node:fs';
 
 const URL = process.env.GAME_URL ?? 'http://localhost:5173/';
+// This machine ships a Chromium of its own; a fresh checkout (or CI) uses the
+// one Playwright downloads, so the path is only passed when it is really there.
+const BINARY = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const launchOptions = {
-  executablePath: process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium',
   args: ['--no-sandbox'],
+  ...(BINARY && existsSync(BINARY) ? { executablePath: BINARY } : {}),
 };
 
 let failures = 0;
@@ -608,6 +612,153 @@ console.log('\nphone: layout and on-screen pads');
 
   check('no errors on the phone', mobErrors.length === 0, mobErrors.join(' | '));
   await phone.close();
+}
+
+console.log('\nlap records');
+await quitToMenu();
+await page.evaluate(() => window.__game.clearRecords && window.__game.clearRecords());
+await page.evaluate(() => window.__game.clearCampaign());
+await moveTo(MAIN.practice);
+await press('Enter');                       // PRACTICE -> car
+await press('Enter');                       // car -> circuit
+await press('Enter');                       // circuit -> conditions
+await press('Enter');                       // conditions -> on track
+await page.waitForTimeout(250);
+check('practice is running for the record', (await state()).mode === 'race', JSON.stringify(await state()));
+await page.evaluate(() => window.__game.releaseStart());
+await page.evaluate(() => window.__game.autopilot(120));
+await page.waitForTimeout(300);
+const recState = await state();
+const recs = await page.evaluate(() => window.__game.recordsDebug());
+check('a lap sets a record', recs.length >= 1, JSON.stringify(recs));
+check('the record is on this circuit', recs.every((r) => r.trackId && r.seconds > 5), JSON.stringify(recs));
+check('the HUD knows the record', recState.record > 0, JSON.stringify({ record: recState.record }));
+check(
+  'the record matches the best lap of the session',
+  Math.abs(recState.record - recs[0].seconds) < 0.001,
+  `${recState.record} vs ${recs[0].seconds}`,
+);
+const mapOn = await state();
+check('the circuit map is on by default', mapOn.showMap === true);
+await page.keyboard.press('m');
+await page.waitForTimeout(120);
+check('M puts the map away', (await state()).showMap === false);
+const mapBox = await page.evaluate(() => window.__game.mapDebug());
+check('a hidden map takes no room', mapBox === null || mapBox.w === 0, JSON.stringify(mapBox));
+await page.keyboard.press('m');
+await page.waitForTimeout(120);
+const shown = await page.evaluate(() => window.__game.mapDebug());
+check('M brings it back inside the screen', shown && shown.x >= 0 && shown.y >= 0, JSON.stringify(shown));
+await quitToMenu();
+
+console.log('\na season can be picked back up');
+await page.evaluate(() => window.__game.clearCampaign());
+await moveTo(MAIN.competition);
+await press('Enter');                       // COMPETITION -> car
+await press('Enter');                       // car -> calendar
+check('a clean calendar offers one button', (await state()).resumeRows === 1, JSON.stringify(await state()));
+await press('Enter');
+await page.waitForTimeout(250);
+await page.evaluate(() => window.__game.releaseStart());
+await page.evaluate(() => window.__game.simulateRace(700));
+await page.waitForTimeout(400);
+for (let guard = 0; guard < 6 && (await state()).screen !== 'standings'; guard++) {
+  await press('Enter');
+  await page.waitForTimeout(200);
+}
+await press('Escape');                      // leave the season part-way through
+await page.waitForTimeout(300);
+const parked = await state();
+check('leaving a season saves it', parked.savedKind === 'season', JSON.stringify(parked));
+check('the save knows the next round', parked.savedStep === 2, String(parked.savedStep));
+await quitToMenu();
+await moveTo(MAIN.competition);
+await press('Enter');
+await press('Enter');
+const briefing = await state();
+check('the calendar now offers to continue', briefing.resumeRows === 2, JSON.stringify(briefing));
+await press('Enter');                       // CONTINUE
+await page.waitForTimeout(350);
+const resumed = await state();
+check('the season picks up at round two', resumed.mode === 'race' && resumed.seasonRound === 2, JSON.stringify(resumed));
+check('the points carried over', resumed.playerPoints > 0, String(resumed.playerPoints));
+await quitToMenu();
+await page.evaluate(() => window.__game.clearCampaign());
+check('the save can be thrown away', !(await state()).savedKind, JSON.stringify((await state()).savedKind));
+
+console.log('\ngamepad');
+{
+  const padPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const padErrors = [];
+  padPage.on('pageerror', (e) => padErrors.push(String(e.message)));
+  // A pad the browser never had: the production path reads navigator.getGamepads.
+  await padPage.addInitScript(() => {
+    const pad = {
+      index: 0,
+      id: 'test pad',
+      mapping: 'standard',
+      connected: true,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0, touched: false })),
+    };
+    window.__pad = pad;
+    navigator.getGamepads = () => [pad];
+  });
+  await padPage.goto(URL, { waitUntil: 'networkidle' });
+  await padPage.waitForTimeout(400);
+  const pstate = () => padPage.evaluate(() => window.__game.menuState());
+  const hold = (index, on) =>
+    padPage.evaluate(
+      ([i, down]) => {
+        window.__pad.buttons[i] = { pressed: down, value: down ? 1 : 0, touched: down };
+      },
+      [index, on],
+    );
+  const tapPad = async (index) => {
+    await hold(index, true);
+    await padPage.waitForTimeout(120);
+    await hold(index, false);
+    await padPage.waitForTimeout(120);
+  };
+  await padPage.evaluate(() => window.__game.clearCampaign());
+  check('a pad is seen', (await padPage.evaluate(() => window.__game.padDebug())).connected === true);
+  check('an untouched pad changes nothing', (await pstate()).gamepad === false);
+  await tapPad(13);                          // d-pad down
+  check('the d-pad moves the cursor', (await pstate()).index === 1, JSON.stringify(await pstate()));
+  check('using it switches the hints to the pad', (await pstate()).gamepad === true);
+  await tapPad(12);                          // d-pad up
+  check('the d-pad goes back up', (await pstate()).index === 0);
+  await tapPad(0);                           // A
+  check('A takes the row', (await pstate()).screen === 'car', JSON.stringify(await pstate()));
+  await tapPad(1);                           // B
+  check('B goes back', (await pstate()).screen === 'main', JSON.stringify(await pstate()));
+  // Car, circuit, conditions, the setup tab, then the flag: all on the pad.
+  for (let guard = 0; guard < 8 && (await pstate()).mode !== 'race'; guard++) {
+    await tapPad(0);
+    await padPage.waitForTimeout(80);
+  }
+  await padPage.waitForTimeout(300);
+  check('a race can be started on the pad alone', (await pstate()).mode === 'race', JSON.stringify(await pstate()));
+  await padPage.evaluate(() => window.__game.releaseStart());
+  await padPage.waitForTimeout(200);
+  await hold(7, true);                       // right trigger
+  await padPage.evaluate(() => { window.__pad.axes[0] = 0.9; });
+  await padPage.waitForTimeout(900);
+  const driven = await padPage.evaluate(() => window.__game.carsDebug());
+  const me = driven.find((c) => c.isPlayer);
+  check('the trigger drives the car', me.speed > 20, String(me.speed));
+  check('the stick turns it', Math.abs(me.heading) > 0.001, String(me.heading));
+  const padState = await padPage.evaluate(() => window.__game.padDebug());
+  check('the pad reports what it is doing', padState.throttle === 1 && padState.steer > 0.5, JSON.stringify(padState));
+  await hold(7, false);
+  await padPage.evaluate(() => { window.__pad.axes[0] = 0; });
+  await tapPad(9);                           // start
+  check('Start pauses the race', (await pstate()).mode === 'paused', JSON.stringify(await pstate()));
+  await padPage.keyboard.press('ArrowDown');
+  await padPage.waitForTimeout(150);
+  check('a key press hands the hints back to the keyboard', (await pstate()).gamepad === false);
+  check('no errors with a pad plugged in', padErrors.length === 0, padErrors.join(' | '));
+  await padPage.close();
 }
 
 console.log('\nerrors');

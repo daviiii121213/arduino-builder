@@ -1,5 +1,6 @@
 import { DEFAULT_SOUND, type SoundSettings } from './audio';
 import { LANGUAGES, setLanguage, type Language } from './i18n';
+import { readCampaign, type CampaignKind, type CampaignSave } from './save';
 import {
   DEFAULT_DIFFICULTY,
   DEFAULT_OPPONENTS,
@@ -47,7 +48,11 @@ export type MenuEvent =
   /** Enter the elimination tournament with the chosen car. */
   | { type: 'tournament'; car: number }
   /** Open a free practice session: one car, no flag. */
-  | { type: 'practice'; car: number; track: number; weather: number };
+  | { type: 'practice'; car: number; track: number; weather: number }
+  /** Pick up the saved championship where it was left. */
+  | { type: 'resumeSeason' }
+  /** Pick up the saved tournament where it was left. */
+  | { type: 'resumeTournament' };
 
 /** Rows on the settings screen, in order. */
 export const SETTINGS_ROWS = ['controls', 'sound', 'language', 'howto', 'back'] as const;
@@ -55,6 +60,8 @@ export const SETTINGS_ROWS = ['controls', 'sound', 'language', 'howto', 'back'] 
 export const PAUSE_ROWS = ['settings', 'quit', 'resume'] as const;
 /** Rows on the last screen before the lights. */
 export const SETUP_ROWS = ['opponents', 'difficulty', 'start'] as const;
+/** Rows on a briefing screen that has a saved run behind it. */
+export const RESUME_ROWS = ['continue', 'fresh'] as const;
 /** Rows on the main menu. */
 export const MAIN_ROWS = ['play', 'practice', 'competition', 'tournament', 'settings'] as const;
 
@@ -77,6 +84,10 @@ export class MenuModel {
   /** How many AI cars line up, and how hard they race. */
   opponents = DEFAULT_OPPONENTS;
   difficulty = DEFAULT_DIFFICULTY;
+  /** The circuit map in the race HUD; M folds it away. */
+  showMap = true;
+  /** The run waiting to be picked up, read back from storage. */
+  resume: CampaignSave | null = null;
   /** Where BACK goes from the settings screens: the main menu, or the pause menu. */
   private settingsReturn: Screen = 'main';
 
@@ -86,6 +97,7 @@ export class MenuModel {
     readonly weatherCount: number,
   ) {
     this.load();
+    this.refreshResume();
     setLanguage(this.language);
   }
 
@@ -103,8 +115,9 @@ export class MenuModel {
       case 'setup':
         return SETUP_ROWS.length;
       case 'competition':
+        return this.resumeFor('season') ? RESUME_ROWS.length : 1;
       case 'tournament':
-        return 1;
+        return this.resumeFor('tournament') ? RESUME_ROWS.length : 1;
       case 'settings':
         return SETTINGS_ROWS.length;
       case 'sound':
@@ -130,8 +143,23 @@ export class MenuModel {
   }
 
   private goto(screen: Screen, index = 0): void {
+    // The briefing screens show what is saved, so the save is read on the way
+    // in rather than once at boot: another tab may have moved it on.
+    if (screen === 'competition' || screen === 'tournament' || screen === 'main') {
+      this.refreshResume();
+    }
     this.screen = screen;
     this.index = index;
+  }
+
+  /** Re-reads the saved run from storage. */
+  refreshResume(): void {
+    this.resume = readCampaign();
+  }
+
+  /** The saved run of a given kind, if that is the one being held. */
+  resumeFor(kind: CampaignKind): CampaignSave | null {
+    return this.resume && this.resume.kind === kind ? this.resume : null;
   }
 
   input(action: MenuAction): MenuEvent[] {
@@ -158,6 +186,12 @@ export class MenuModel {
     if (this.screen === 'weather') this.weatherIndex = this.index;
     if (this.screen === 'language') this.applyLanguage(LANGUAGES[this.index].id);
     return [{ type: 'move' }];
+  }
+
+  /** Folds the race map away, or brings it back. Remembered between sessions. */
+  toggleMap(): void {
+    this.showMap = !this.showMap;
+    this.save();
   }
 
   /** Sets the language straight out, for the layout audit. */
@@ -248,12 +282,22 @@ export class MenuModel {
         this.goto(next, next === 'track' ? this.trackIndex : 0);
         return [{ type: 'confirm' }];
       }
-      case 'competition':
+      case 'competition': {
         this.save();
+        // With a run saved, the first row continues it and the second starts
+        // a fresh season — which is what drops the old one.
+        if (this.resumeFor('season') && this.index === 0) {
+          return [{ type: 'confirm' }, { type: 'resumeSeason' }];
+        }
         return [{ type: 'confirm' }, { type: 'season', car: this.carIndex }];
-      case 'tournament':
+      }
+      case 'tournament': {
         this.save();
+        if (this.resumeFor('tournament') && this.index === 0) {
+          return [{ type: 'confirm' }, { type: 'resumeTournament' }];
+        }
         return [{ type: 'confirm' }, { type: 'tournament', car: this.carIndex }];
+      }
       case 'track':
         this.trackIndex = this.index;
         this.goto('weather', this.weatherIndex);
@@ -403,6 +447,7 @@ export class MenuModel {
           weather: this.weatherIndex,
           opponents: this.opponents,
           difficulty: this.difficulty,
+          showMap: this.showMap,
         }),
       );
     } catch {
@@ -422,6 +467,7 @@ export class MenuModel {
         weather?: number;
         opponents?: number;
         difficulty?: number;
+        showMap?: boolean;
       };
       if (data.sound) this.sound = { ...DEFAULT_SOUND, ...data.sound };
       if (LANGUAGES.some((l) => l.id === data.language)) this.language = data.language as Language;
@@ -437,6 +483,7 @@ export class MenuModel {
       ) {
         this.opponents = Math.floor(data.opponents);
       }
+      if (typeof data.showMap === 'boolean') this.showMap = data.showMap;
       if (
         typeof data.difficulty === 'number' &&
         data.difficulty >= 0 &&

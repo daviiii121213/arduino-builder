@@ -83,9 +83,25 @@ export function buildEntrants(
   return entrants;
 }
 
+/** A tournament frozen for storage. */
+export interface TournamentSave {
+  phaseIndex: number;
+  /** True when the phase has been raced but not yet advanced past. */
+  recorded: boolean;
+  playerOut: boolean;
+  field: Entrant[];
+  champion: Entrant | null;
+}
+
 export class Tournament {
   /** Index into PHASES. */
   phaseIndex = 0;
+  /**
+   * Set when a phase has been scored and the bracket is waiting to move on.
+   * Cutting the field does not move `phaseIndex`, so without this a save taken
+   * on the bracket screen cannot tell "about to race" from "just raced".
+   */
+  recorded = false;
   /** Everyone still in the running. */
   field: Entrant[];
   /** Set when the player's run is over, one way or the other. */
@@ -106,6 +122,11 @@ export class Tournament {
 
   get phaseNumber(): number {
     return Math.min(this.phaseIndex + 1, this.phases.length);
+  }
+
+  /** The phase a resumed run would race next. */
+  get resumePhase(): number {
+    return Math.min(this.phaseNumber + (this.recorded ? 1 : 0), this.phases.length);
   }
 
   get totalPhases(): number {
@@ -157,6 +178,7 @@ export class Tournament {
     if (player && !playerAdvanced) this.playerOut = true;
 
     this.field = advancing;
+    this.recorded = true;
     if (phase.id === 'final') this.champion = advancing[0] ?? null;
 
     const result: PhaseResult = {
@@ -177,6 +199,33 @@ export class Tournament {
     if (this.finished) return false;
     if (this.phaseIndex + 1 >= this.phases.length) return false;
     this.phaseIndex += 1;
+    this.recorded = false;
     return true;
+  }
+
+  /** The bracket as plain data: who is left, how far in, and what is pending. */
+  toJSON(): TournamentSave {
+    return {
+      phaseIndex: this.phaseIndex,
+      recorded: this.recorded,
+      playerOut: this.playerOut,
+      field: this.field.map((e) => ({ ...e })),
+      champion: this.champion ? { ...this.champion } : null,
+    };
+  }
+
+  /** Rebuilds a tournament from a save, or null if the save makes no sense. */
+  static fromJSON(data: unknown, phases: PhaseDef[] = PHASES): Tournament | null {
+    const save = data as TournamentSave | null;
+    if (!save || !Array.isArray(save.field) || save.field.length === 0) return null;
+    if (typeof save.phaseIndex !== 'number') return null;
+    if (save.phaseIndex < 0 || save.phaseIndex >= phases.length) return null;
+    if (save.field.some((e) => typeof e.carIndex !== 'number')) return null;
+    const tournament = new Tournament(save.field, phases);
+    tournament.phaseIndex = Math.floor(save.phaseIndex);
+    tournament.recorded = save.recorded === true;
+    tournament.playerOut = save.playerOut === true;
+    tournament.champion = save.champion ? { ...save.champion } : null;
+    return tournament;
   }
 }

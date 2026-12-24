@@ -1,11 +1,10 @@
 import { clamp } from './math';
 import { ctx2d } from './pixel';
-import { drawText, textWidth } from './font';
-import { drawSpeedometer } from './speedo';
+import { setTextProbe, type TextBox } from './font';
 import { getCarSpecs, getTournamentSpecs, type CarSpec } from './cars';
 import { getDecorSprites } from './decor';
-import { getWeatherIcons, getTrafficLight } from './icons';
-import type { Controls, RaceCar } from './car';
+import { getWeatherIcons } from './icons';
+import type { Controls } from './car';
 import { buildTracks, type Track } from './tracks';
 import { buildWorld, headlessWorld, type World } from './world';
 import { WEATHERS } from './weather';
@@ -19,23 +18,31 @@ import {
   buildEntrants,
   type Entrant as TourEntrant,
 } from './tournament';
-import { weatherById } from './weather';
+import { weatherById, type WeatherId } from './weather';
 import { Race, STEP } from './race';
 import { Celebration } from './victory';
 import { LANGUAGES, t } from './i18n';
 import { Input } from './input';
 import { TouchControls } from './touch';
+import { GamepadControls } from './gamepad';
 import { pickZoom } from './viewport';
-import { ellipsize, fitScale, uiFor, type Ui } from './layout';
+import { uiFor, type Ui } from './layout';
 import { MenuModel, type MenuAction, type MenuEvent } from './menu';
-import { MenuRenderer, segmentBar } from './menuRender';
+import { MenuRenderer } from './menuRender';
+import { drawHud, lastMapBox } from './hud';
+import { clearRecords, allRecords, bestLap, submitLap } from './records';
+import {
+  clearCampaign,
+  readCampaign,
+  seasonSave,
+  tournamentSave,
+  writeCampaign,
+} from './save';
 import { Audio } from './audio';
 
 export const TOTAL_LAPS = 3;
 
 const INK = '#0d1014';
-const BONE = '#f2f0e8';
-const DIM = '#98a0ad';
 
 type Mode = 'menu' | 'race' | 'paused' | 'victory' | 'standings' | 'bracket';
 
@@ -71,8 +78,15 @@ export class Game {
   private bracketTimer = 0;
   /** Set while a free practice session is running: one car, no flag. */
   private practice = false;
+  /** Lap record for the car, circuit and weather now being driven. */
+  private lapRecord = 0;
+  private recordBeaten = false;
+  /** The last lap time already offered to the record table. */
+  private seenLap = 0;
   private zoom = 2;
   private touch: TouchControls;
+  /** Polled once a frame: a controller, if one is plugged in. */
+  private pad = new GamepadControls();
   private lastTs = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -150,6 +164,9 @@ export class Game {
       if (action) events.push(...this.menu.input(action));
     }
 
+    // A controller moves through the menus on the same footing as the keys.
+    for (const action of this.pad.menuPresses) events.push(...this.menu.input(action));
+
     // A click selects the row under the pointer; a second click activates it.
     // A finger is blunter than a mouse, so on touch the rows take a little
     // slack around them and the nearest one wins.
@@ -202,6 +219,12 @@ export class Game {
         case 'tournament':
           this.startTournament(event.car);
           break;
+        case 'resumeSeason':
+          this.resumeSeason();
+          break;
+        case 'resumeTournament':
+          this.resumeTournament();
+          break;
         case 'practice':
           this.beginPractice(event.car, event.track, event.weather);
           break;
@@ -241,18 +264,52 @@ export class Game {
   /** Opens a championship and rolls straight into its first round. */
   private startSeason(carIndex: number): void {
     this.season = new Championship();
+    this.tournament = null;
     this.beginSeasonRound(carIndex);
   }
 
-  /** Formats a lap time as m:ss.hh, or dashes when there is none yet. */
-  private lapTime(seconds: number): string {
-    if (seconds <= 0) return t('noLapYet');
-    const minutes = Math.floor(seconds / 60);
-    const rest = seconds - minutes * 60;
-    const whole = Math.floor(rest);
-    const hundredths = Math.floor((rest - whole) * 100);
-    const pad = (value: number): string => String(value).padStart(2, '0');
-    return minutes > 0 ? `${minutes}:${pad(whole)}.${pad(hundredths)}` : `${whole}.${pad(hundredths)}`;
+  /** Picks the saved championship back up, in the car it was started in. */
+  private resumeSeason(): void {
+    const save = readCampaign();
+    const season = save && save.kind === 'season' ? Championship.fromJSON(save.season) : null;
+    if (!save || !season || season.finished) {
+      // Nothing to go back to: forget it and leave the player on the briefing.
+      clearCampaign();
+      this.menu.refreshResume();
+      return;
+    }
+    // The round was scored but never advanced past: step on before racing.
+    if (season.completed > season.round && !season.advance()) {
+      clearCampaign();
+      this.menu.refreshResume();
+      return;
+    }
+    this.tournament = null;
+    this.season = season;
+    this.menu.carIndex = Math.min(Math.max(0, save.car), this.specs.length - 1);
+    this.beginSeasonRound(this.menu.carIndex);
+  }
+
+  /** Picks the saved tournament back up, at the phase it was left on. */
+  private resumeTournament(): void {
+    const save = readCampaign();
+    const tournament =
+      save && save.kind === 'tournament' ? Tournament.fromJSON(save.tournament) : null;
+    if (!save || !tournament || tournament.finished || tournament.playerOut) {
+      clearCampaign();
+      this.menu.refreshResume();
+      return;
+    }
+    if (tournament.recorded && !tournament.advance()) {
+      clearCampaign();
+      this.menu.refreshResume();
+      return;
+    }
+    this.season = null;
+    this.tourSpecs = getTournamentSpecs();
+    this.tournament = tournament;
+    this.menu.carIndex = Math.min(Math.max(0, save.car), this.specs.length - 1);
+    this.beginTournamentRace();
   }
 
   /** Builds the race for the championship round now due. */
@@ -278,6 +335,11 @@ export class Game {
     this.attractKey = '';
     this.resultsTimer = 0;
     this.celebration = null;
+    this.armRecord(this.race);
+    // Saved on the way out to the grid, so quitting mid-race costs that race
+    // and nothing else.
+    writeCampaign(seasonSave(season, carIndex));
+    this.menu.refreshResume();
     this.mode = 'race';
   }
 
@@ -344,6 +406,9 @@ export class Game {
     this.resultsTimer = 0;
     this.celebration = null;
     this.bracketTimer = 0;
+    this.armRecord(this.race);
+    writeCampaign(tournamentSave(tournament, this.menu.carIndex));
+    this.menu.refreshResume();
     this.mode = 'race';
   }
 
@@ -383,6 +448,10 @@ export class Game {
     tournament.record(orders);
     this.sideRace = null;
     this.bracketTimer = 0;
+    // A run that is over stops being a run worth keeping.
+    if (tournament.playerOut || tournament.finished) clearCampaign();
+    else writeCampaign(tournamentSave(tournament, this.menu.carIndex));
+    this.menu.refreshResume();
     this.mode = 'bracket';
   }
 
@@ -395,7 +464,7 @@ export class Game {
       this.exitToMenu();
       return;
     }
-    if (this.input.tapped('escape')) {
+    if (this.cancelled) {
       this.exitToMenu();
       return;
     }
@@ -419,6 +488,8 @@ export class Game {
   }
 
   private showTournamentChampion(): void {
+    clearCampaign();
+    this.menu.refreshResume();
     const tournament = this.tournament;
     const champion = tournament?.champion;
     if (!tournament || !champion) {
@@ -471,6 +542,7 @@ export class Game {
     this.attractKey = '';
     this.resultsTimer = 0;
     this.celebration = null;
+    this.armRecord(this.race);
     this.mode = 'race';
   }
 
@@ -498,7 +570,32 @@ export class Game {
     this.attractKey = '';
     this.resultsTimer = 0;
     this.celebration = null;
+    this.armRecord(this.race);
     this.mode = 'race';
+  }
+
+  /**
+   * Picks up the record for the car, circuit and weather about to be driven,
+   * so the HUD can show what there is to chase.
+   */
+  private armRecord(race: Race): void {
+    const player = race.player;
+    const carId = player ? (race.specs[player.carIndex]?.id ?? '') : '';
+    this.lapRecord = carId ? bestLap(race.track.def.id, carId, race.weather.id) : 0;
+    this.recordBeaten = false;
+    this.seenLap = 0;
+  }
+
+  /** Offers a completed lap to the record table, and rings if it stands. */
+  private noteLap(race: Race, seconds: number): void {
+    const player = race.player;
+    const carId = player ? (race.specs[player.carIndex]?.id ?? '') : '';
+    if (!carId) return;
+    if (submitLap(race.track.def.id, carId, race.weather.id, seconds)) {
+      this.lapRecord = seconds;
+      this.recordBeaten = true;
+      this.audio.confirm();
+    }
   }
 
   private exitToMenu(): void {
@@ -519,7 +616,16 @@ export class Game {
 
   /** Enter, space — or, with the pads up, a tap anywhere. */
   private get confirmed(): boolean {
-    return this.input.tapped('enter', ' ') || (this.touch.active && this.input.clicks.length > 0);
+    return (
+      this.input.tapped('enter', ' ') ||
+      this.pad.tapped('confirm') ||
+      (this.touch.active && this.input.clicks.length > 0)
+    );
+  }
+
+  /** Escape, or B on a controller. */
+  private get cancelled(): boolean {
+    return this.input.tapped('escape') || this.pad.tapped('back');
   }
 
   private playerControls(): Controls {
@@ -527,13 +633,15 @@ export class Game {
     const down = this.input.held('s', 'arrowdown');
     const left = this.input.held('a', 'arrowleft');
     const right = this.input.held('d', 'arrowright');
-    // Keys and pads add up, so either can drive and neither blocks the other.
+    // Keys, on-screen pads and a controller all add up, so any of them can
+    // drive and none of them blocks the others.
     const pad = this.touch.state;
+    const stick = this.pad.state;
     return {
-      throttle: clamp((up ? 1 : 0) + (down ? -1 : 0) + pad.throttle, -1, 1),
-      steer: clamp((right ? 1 : 0) + (left ? -1 : 0) + pad.steer, -1, 1),
-      handbrake: this.input.held(' ') || pad.handbrake,
-      nitro: this.input.held('shift') || pad.nitro,
+      throttle: clamp((up ? 1 : 0) + (down ? -1 : 0) + pad.throttle + stick.throttle, -1, 1),
+      steer: clamp((right ? 1 : 0) + (left ? -1 : 0) + pad.steer + stick.steer, -1, 1),
+      handbrake: this.input.held(' ') || pad.handbrake || stick.handbrake,
+      nitro: this.input.held('shift') || pad.nitro || stick.nitro,
     };
   }
 
@@ -541,14 +649,14 @@ export class Game {
     const race = this.race;
     if (!race) return;
 
-    if (this.input.tapped('escape') || this.touch.takePause()) {
+    if (this.cancelled || this.touch.takePause() || this.pad.takePause()) {
       this.menu.openPause();
       this.mode = 'paused';
       this.audio.idleEngine();
       this.audio.back();
       return;
     }
-    if (this.input.tapped('r')) {
+    if (this.input.tapped('r') || this.pad.takeRestart()) {
       if (this.practice) {
         this.beginPractice(this.menu.carIndex, this.menu.trackIndex, this.menu.weatherIndex);
       } else if (this.tournament) this.beginTournamentRace();
@@ -565,8 +673,20 @@ export class Game {
       return;
     }
 
+    if (this.input.tapped('m')) {
+      this.menu.toggleMap();
+      this.audio.move();
+    }
+
     race.setPlayerControls(this.playerControls());
     race.update(dt, this.canvas.width, this.canvas.height);
+
+    // A fresh lap time: offer it to the records table once.
+    const racer = race.player;
+    if (racer && racer.lastLap > 0 && racer.lastLap !== this.seenLap) {
+      this.seenLap = racer.lastLap;
+      this.noteLap(race, racer.lastLap);
+    }
 
     // One tone per lamp, and a higher one when the lights go out.
     const beat = race.takeStartBeat();
@@ -620,6 +740,9 @@ export class Game {
       .map((car) => ({ carIndex: car.carIndex, name: car.name, isPlayer: car.isPlayer }));
     season.scoreRace(order);
     this.standingsTimer = 0;
+    if (season.finished) clearCampaign();
+    else writeCampaign(seasonSave(season, this.menu.carIndex));
+    this.menu.refreshResume();
 
     if (season.finished) {
       const rows = season.standings();
@@ -641,7 +764,7 @@ export class Game {
     this.standingsTimer += dt;
     this.audio.idleEngine();
     if (this.standingsTimer < 0.4) return;
-    if (this.input.tapped('escape')) {
+    if (this.cancelled) {
       this.exitToMenu();
       return;
     }
@@ -664,7 +787,7 @@ export class Game {
     }
     this.audio.idleEngine();
     show.update(dt, this.canvas.width, this.canvas.height);
-    if (this.input.tapped('enter', ' ', 'escape') || this.confirmed) show.skip();
+    if (this.input.tapped('enter', ' ', 'escape') || this.confirmed || this.cancelled) show.skip();
     if (show.done) {
       this.celebration = null;
       this.resultsTimer = 0;
@@ -676,10 +799,19 @@ export class Game {
   }
 
   private update(dt: number): void {
-    // Browsers only allow audio to start inside a gesture.
+    // Browsers only allow audio to start inside a gesture, and a controller is
+    // not one: asking here would mark the audio started without resuming it.
     if (this.input.anyInput) this.audio.start();
-    // A key press means there is a keyboard, so the pads step aside.
-    if (this.input.keyPresses.length > 0) this.touch.sawKeyboard();
+    this.pad.poll(dt);
+    // Whichever device was used last owns the hints: keyboard, then pad, then
+    // the glass. A key press always wins, so a laptop with a pad plugged in
+    // does not keep showing pad hints.
+    if (this.input.keyPresses.length > 0) {
+      this.touch.sawKeyboard();
+      this.pad.standDown();
+    } else if (this.pad.anyInput) {
+      this.touch.sawKeyboard();
+    }
     this.touch.measure(this.canvas.width, this.canvas.height, this.zoom);
     const driving = this.mode === 'race' && this.race !== null && !this.race.over;
     if (this.touch.enabled && !driving) this.touch.clear();
@@ -732,7 +864,10 @@ export class Game {
     const ui = uiFor(w, h, this.zoom);
     switch (this.mode) {
       case 'victory':
-        this.celebration?.draw(g, w, h, ui);
+        if (this.celebration) {
+          this.celebration.padHints = this.pad.active;
+          this.celebration.draw(g, w, h, ui);
+        }
         return;
       case 'bracket':
         this.drawBracket(g, w, h, ui);
@@ -763,11 +898,26 @@ export class Game {
           tracks: this.tracks,
           weathers: WEATHERS,
           touch: this.touch.active,
+          gamepad: this.pad.active,
           zoom: this.zoom,
         });
         return;
-      default:
-        this.drawHud(g, w, h, ui);
+      default: {
+        const race = this.race;
+        if (!race || !race.player) return;
+        drawHud(g, w, h, ui, {
+          race,
+          practice: this.practice,
+          season: this.season,
+          tournament: this.tournament,
+          touch: this.touch,
+          resultsTimer: this.resultsTimer,
+          record: this.lapRecord,
+          recordBeaten: this.recordBeaten,
+          showMap: this.menu.showMap,
+          gamepad: this.pad.active,
+        });
+      }
     }
   }
 
@@ -828,322 +978,6 @@ export class Game {
     }, ui);
   }
 
-  /** Race HUD: laps, position, speed and the nitro gauge. */
-  private drawHud(g: CanvasRenderingContext2D, w: number, h: number, ui: Ui): void {
-    const race = this.race;
-    const player = race?.player;
-    if (!race || !player) return;
-    const spec = race.specs[player.carIndex];
-
-    const pad = ui.pad;
-    const body = ui.bodyScale;
-    const head = Math.min(body + 1, 3);
-    const pads = this.touch.active;
-
-    // Top left: what lap, and where in the field. In practice there is no
-    // field, so the same corner carries the lap times instead.
-    let y = pad;
-    if (this.practice) {
-      drawText(g, `${t('lap')} ${Math.max(1, player.lap + 1)}`, pad, y, {
-        scale: head,
-        color: BONE,
-        shadow: INK,
-      });
-      y += head * 7 + 3;
-      drawText(g, `${t('lastLap')} ${this.lapTime(player.lastLap)}`, pad, y, {
-        scale: body,
-        color: BONE,
-        shadow: INK,
-      });
-      y += body * 7 + 2;
-      drawText(g, `${t('bestLap')} ${this.lapTime(player.bestLap)}`, pad, y, {
-        scale: body,
-        color: '#f2c14e',
-        shadow: INK,
-      });
-      y += body * 7;
-    } else {
-      drawText(g, `${t('lap')} ${player.displayLap(race.laps)}/${race.laps}`, pad, y, {
-        scale: head,
-        color: BONE,
-        shadow: INK,
-      });
-      y += head * 7 + 2;
-      drawText(g, `${t('pos')} ${player.position}/${race.cars.length}`, pad, y, {
-        scale: head,
-        color: BONE,
-        shadow: INK,
-      });
-      y += head * 7;
-    }
-
-    // With the pads up the top right corner belongs to the pause button.
-    const icon = getWeatherIcons()[race.weather.id];
-    const rightPad = pad + (pads ? 20 : 0);
-    const nameW = Math.max(40, Math.round(w * 0.4) - rightPad);
-    drawText(g, ellipsize(race.track.def.name, nameW, body), w - rightPad, pad, {
-      scale: body,
-      color: BONE,
-      shadow: INK,
-      align: 'right',
-    });
-    g.drawImage(icon, w - rightPad - icon.width, pad + body * 7 + 3);
-
-    if (this.season) this.drawSeasonStrip(g, w, player, ui);
-    else if (this.tournament) this.drawTournamentStrip(g, w, ui);
-    else if (this.practice) this.drawLabelStrip(g, w, t('practice'), ui);
-
-    // The dial sits in one bottom corner, or under the clock when the pads
-    // have taken the bottom of the screen.
-    const radius = Math.round(clamp(Math.min(w, h) * 0.13, 18, 52));
-    const dialX = w - radius - pad - 4;
-    const dialY = pads ? pad + radius + body * 14 + 8 : h - radius - pad - 18;
-    drawSpeedometer(g, dialX, dialY, radius, {
-      kmh: Math.abs(player.forwardSpeed) * 0.75,
-      gear: player.gear,
-      gearCount: player.gearCount,
-      rpm: player.rpm,
-      tint: spec.tint,
-    });
-
-    // Gauges stack under the lap counter when the pads are up, and along the
-    // bottom otherwise — always clear of the dial.
-    const gaugeH = Math.max(8, Math.min(12, body * 6));
-    const labelW =
-      Math.max(textWidth(t('nitro'), { scale: body }), textWidth(t('brakes'), { scale: body })) + 5;
-    const valueW = textWidth('100%', { scale: body }) + 4;
-    const barX = pad + labelW;
-    // Wherever the dial has gone, the gauges stop short of it: with the pads up
-    // both live at the top of the screen, so the bars have to clear it there too.
-    const rightLimit = dialX - radius - pad;
-    const barW = Math.round(clamp(rightLimit - barX - valueW, 40, 180));
-    const brakeY = pads ? y + ui.gap + gaugeH + 4 : h - pad - gaugeH;
-    const nitroY = brakeY - gaugeH - 4;
-
-    const flashing = player.nitroActive && Math.floor(race.time * 14) % 2 === 0;
-    const empty = player.nitroLocked;
-    const textOffset = Math.max(0, Math.round((gaugeH - body * 7) / 2));
-    drawText(g, t('nitro'), pad, nitroY + textOffset, {
-      scale: body,
-      color: empty ? '#8a3b3b' : player.nitroActive ? BONE : '#59d8f0',
-      shadow: INK,
-    });
-    segmentBar(
-      g,
-      barX,
-      nitroY,
-      barW,
-      gaugeH,
-      player.nitroRatio,
-      flashing ? '#bff6ff' : empty ? '#5c2b2b' : '#59d8f0',
-      10,
-    );
-    if (player.nitroActive && barX + barW + 8 <= w) {
-      // Little exhaust ticks either side of the gauge while it burns.
-      g.fillStyle = flashing ? '#ffd75e' : '#ff9a3c';
-      g.fillRect(barX + barW + 3, nitroY + 2, 2, Math.max(2, gaugeH - 4));
-      g.fillRect(barX + barW + 6, nitroY + Math.round(gaugeH / 2) - 1, 2, 2);
-    }
-
-    // Brake condition, in the same shape as the nitro gauge, colour-coded by
-    // the band the brakes are in.
-    const condition = player.brake;
-    const brakeColor =
-      condition >= 76 ? '#5fd06a' : condition >= 51 ? '#c8d84a' : condition >= 26 ? '#f2b33d' : condition >= 1 ? '#e0813f' : '#c8332b';
-    drawText(g, t('brakes'), pad, brakeY + textOffset, { scale: body, color: brakeColor, shadow: INK });
-    segmentBar(g, barX, brakeY, barW, gaugeH, condition / 100, brakeColor, 10);
-    if (barX + barW + valueW <= w - 2) {
-      drawText(g, `${condition}%`, barX + barW + 4, brakeY + textOffset, {
-        scale: body,
-        color: brakeColor,
-        shadow: INK,
-      });
-    }
-
-    if (player.blinking) {
-      // Tell the player why the car is flickering and being moved.
-      drawText(g, t('recovering'), w / 2, Math.round(h * 0.72), {
-        scale: body,
-        color: Math.floor(race.time * 6) % 2 === 0 ? '#f2c14e' : BONE,
-        shadow: INK,
-        align: 'center',
-      });
-    }
-
-    this.touch.draw(g, player.nitroRatio, player.nitroLocked);
-    this.drawStartSequence(g, w, h, race);
-    if (race.over) this.drawResults(g, w, h, race, ui);
-  }
-
-  /** The gantry lights, centred over the track. */
-  private drawStartSequence(g: CanvasRenderingContext2D, w: number, h: number, race: Race): void {
-    const signal = race.startSignal;
-    if (signal.kind === 'none') return;
-    const cx = Math.round(w / 2);
-
-    // A soft band behind the sequence so it reads over the pack and the tarmac.
-    g.fillStyle = 'rgba(8,10,16,0.35)';
-    g.fillRect(0, Math.round(h * 0.12), w, Math.round(h * 0.36));
-
-    if (signal.kind === 'go') {
-      const flash = Math.floor(race.startTime * 12) % 2 === 0;
-      // As big as the screen can take, and never wider than it.
-      const scale = Math.round(clamp(Math.min(w / 26, h / 14), 3, 10));
-      drawText(g, t('go'), cx, Math.round(h * 0.3 - scale * 3.5), {
-        scale,
-        color: flash ? '#5fd06a' : BONE,
-        shadow: INK,
-        align: 'center',
-      });
-      return;
-    }
-
-    const light = getTrafficLight(signal.state);
-    const scale = Math.max(1, Math.round(clamp(h * 0.3 / light.height, 1, 4)));
-    const lw = light.width * scale;
-    const lh = light.height * scale;
-    const lx = Math.round(cx - lw / 2);
-    const ly = Math.round(h * 0.18);
-    g.imageSmoothingEnabled = false;
-    g.drawImage(light, lx, ly, lw, lh);
-
-    // A soft glow behind whichever lamp is burning.
-    // Fractions of the sprite height where each lamp actually sits.
-    const lampY = signal.state === 'green' ? 0.62 : signal.state === 'redYellow' ? 0.41 : 0.19;
-    const glow = signal.state === 'green' ? '#57e05a' : signal.state === 'redYellow' ? '#ffd53d' : '#ff4438';
-    const band = Math.max(6, Math.round(lh * 0.14));
-    g.globalAlpha = 0.25;
-    g.fillStyle = glow;
-    g.fillRect(Math.max(0, lx - 5), Math.round(ly + lh * lampY), Math.min(w, lw + 10), band);
-    g.fillRect(Math.max(0, lx - 9), Math.round(ly + lh * lampY) + 3, Math.min(w, lw + 18), Math.round(band / 2));
-    g.globalAlpha = 1;
-  }
-
-  /**
-   * A slim championship strip across the top: the round, the player's points
-   * and where those points put them. It sits above the racing surface.
-   */
-  private drawSeasonStrip(g: CanvasRenderingContext2D, w: number, player: RaceCar, ui: Ui): void {
-    const season = this.season;
-    if (!season) return;
-    const rows = season.standings();
-    const me = rows.find((row) => row.isPlayer);
-    const leader = rows[0];
-    const strip = `${t('round')} ${season.roundNumber}/${season.totalRounds}`;
-    const mine = `${t('pts')} ${me ? me.points : 0}`;
-    const place = me && me.place ? `P${me.place}` : `P${player.position}`;
-    const top = leader ? `${leader.name} ${leader.points}` : '';
-    this.drawLabelStrip(g, w, `${strip}   ${mine}   ${place}${top ? `   ${top}` : ''}`, ui);
-  }
-  /** The banner across the top of the HUD, sized to its text and the screen. */
-  private drawLabelStrip(g: CanvasRenderingContext2D, w: number, text: string, ui: Ui): void {
-    const room = Math.round(w * 0.74);
-    const scale = fitScale(text, room - 12, ui.bodyScale);
-    const label = ellipsize(text, room - 12, scale);
-    const width = textWidth(label, { scale }) + 12;
-    const height = scale * 7 + 6;
-    const x = Math.round(w / 2 - width / 2);
-    const y = Math.round(ui.pad * 0.5);
-    g.fillStyle = 'rgba(8,10,16,0.62)';
-    g.fillRect(x, y, width, height);
-    g.fillStyle = '#c8332b';
-    g.fillRect(x, y, 2, height);
-    g.fillStyle = '#f2f0e8';
-    g.fillRect(x + width - 2, y, 2, height);
-    drawText(g, label, w / 2, y + 3, { scale, color: BONE, shadow: INK, align: 'center' });
-  }
-  private drawTournamentStrip(g: CanvasRenderingContext2D, w: number, ui: Ui): void {
-    const tournament = this.tournament;
-    if (!tournament) return;
-    const phase = tournament.phase;
-    const name =
-      phase.id === 'group'
-        ? `${t('group')} ${String.fromCharCode(65 + tournament.playerGroup)}`
-        : phase.id === 'six'
-          ? t('phaseSix')
-          : phase.id === 'four'
-            ? t('phaseFour')
-            : t('phaseFinal');
-    const cut =
-      phase.id === 'final' ? t('winnerTakesAll') : t('advancesN').replace('%', String(phase.advance));
-    this.drawLabelStrip(g, w, `${name}   ${cut}`, ui);
-  }
-
-  private drawResults(
-    g: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    race: Race,
-    ui: Ui,
-  ): void {
-    const standings = race.standings();
-    const player = race.player;
-    const heading = player ? `${t('finished')}  P${player.position}` : t('results');
-
-    const pw = Math.round(clamp(w * 0.62, Math.min(150, w - ui.pad * 2), 280));
-    const headScale = fitScale(heading, pw - 16, ui.bodyScale + 1);
-    const rowScale = ui.bodyScale;
-    const headH = headScale * 7 + 14;
-    const maxH = h - ui.pad * 2;
-    const rowH = Math.round(
-      clamp((maxH - headH - 22) / Math.max(1, standings.length), rowScale * 7 + 2, rowScale * 7 + 6),
-    );
-    const ph = Math.min(maxH, headH + standings.length * rowH + rowScale * 7 + 14);
-    const px = Math.round((w - pw) / 2);
-    const py = Math.round((h - ph) / 2);
-
-    g.fillStyle = 'rgba(8,10,16,0.78)';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = INK;
-    g.fillRect(px - 2, py - 2, pw + 4, ph + 4);
-    g.fillStyle = '#232936';
-    g.fillRect(px, py, pw, ph);
-
-    drawText(g, heading, px + pw / 2, py + 6, {
-      scale: headScale,
-      color: BONE,
-      shadow: INK,
-      align: 'center',
-    });
-    // Chequered rule under the heading, echoing the start/finish line.
-    const ruleY = py + headScale * 7 + 10;
-    for (let i = 0; i * 4 < pw - 16; i++) {
-      const tile = Math.min(4, pw - 16 - i * 4);
-      g.fillStyle = i % 2 === 0 ? BONE : INK;
-      g.fillRect(px + 8 + i * 4, ruleY, tile, 2);
-      g.fillStyle = i % 2 === 0 ? INK : BONE;
-      g.fillRect(px + 8 + i * 4, ruleY + 2, tile, 2);
-    }
-
-    const posW = textWidth('8', { scale: rowScale }) + 6;
-    const timeW = textWidth('000.0S', { scale: rowScale }) + 6;
-    const nameW = Math.max(12, pw - 16 - posW - timeW);
-    standings.forEach((car, i) => {
-      const y = py + headH + i * rowH;
-      if (y + rowScale * 7 > py + ph - 4) return;
-      const mine = car.isPlayer;
-      const spec = race.specs[car.carIndex];
-      drawText(g, `${car.position}`, px + 8, y, { scale: rowScale, color: mine ? BONE : DIM });
-      drawText(g, ellipsize(car.name, nameW, rowScale), px + 8 + posW, y, {
-        scale: rowScale,
-        color: mine ? spec.tint : DIM,
-      });
-      drawText(g, car.finished ? `${car.finishTime.toFixed(1)}S` : '-', px + pw - 8, y, {
-        scale: rowScale,
-        color: mine ? BONE : DIM,
-        align: 'right',
-      });
-    });
-
-    if (this.resultsTimer > 0.8 && Math.floor(this.resultsTimer * 2) % 2 === 0) {
-      drawText(g, ellipsize(t('resultsHint'), pw - 12, rowScale), px + pw / 2, py + ph - rowScale * 7 - 5, {
-        scale: rowScale,
-        color: BONE,
-        align: 'center',
-      });
-    }
-  }
-
   // ---- helpers used by the automated browser smoke test --------------------
 
   trackName(): string {
@@ -1185,6 +1019,14 @@ export class Game {
         ? (this.season.standings().find((row) => row.isPlayer)?.points ?? 0)
         : 0,
       touch: this.touch.active,
+      gamepad: this.pad.active,
+      padConnected: this.pad.connected,
+      showMap: this.menu.showMap,
+      savedKind: readCampaign()?.kind ?? '',
+      savedStep: readCampaign()?.step ?? 0,
+      resumeRows: this.menu.count,
+      record: Number(this.lapRecord.toFixed(2)),
+      recordBeaten: this.recordBeaten,
       zoom: this.zoom,
       bufferW: this.canvas.width,
       bufferH: this.canvas.height,
@@ -1203,6 +1045,30 @@ export class Game {
     else this.touch.sawKeyboard();
   }
 
+  /**
+   * Draws one interface frame and reports where every string landed. The
+   * layout audit compares the boxes to catch text drawn over text: a bounds
+   * check cannot see that, and it was found by eye twice.
+   */
+  measureText(
+    g: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    sink?: (box: TextBox) => void,
+  ): TextBox[] {
+    const boxes: TextBox[] = [];
+    // The audit passes a sink so it can watch the draw unfold: a panel that
+    // paints over the whole buffer hides everything drawn before it, and only
+    // the caller can see that happen.
+    setTextProbe(sink ?? ((box) => boxes.push(box)));
+    try {
+      this.drawUiLayer(g, w, h);
+    } finally {
+      setTextProbe(null);
+    }
+    return boxes;
+  }
+
   /** The menu rows a pointer can hit, in buffer pixels; used by the test. */
   menuHits(): Array<Record<string, number>> {
     return this.menuUi.hitBoxes.map((b) => ({
@@ -1217,6 +1083,61 @@ export class Game {
   /** Where the pads sit right now, in buffer pixels; used by the test. */
   touchLayout(): Record<string, number> | null {
     return this.touch.debugLayout();
+  }
+
+  /** Wears the player's brakes down and empties the tank; used by the tests. */
+  wearBrakes(condition = 12, nitro = 0.1): void {
+    const race = this.race ?? this.attract;
+    const player = race?.cars.find((car) => car.isPlayer);
+    if (!player) return;
+    player.brake = clamp(Math.round(condition), 0, 100);
+    player.nitro = clamp(nitro, 0, 1) * player.stats.nitroCapacity;
+    // Below a quarter the tank is locked out, which is the state worth testing.
+    player.nitroLocked = nitro < 0.25;
+  }
+
+  /** Brings the gamepad hints up without a real pad; used by the tests. */
+  forcePad(on = true): void {
+    this.pad.usePad(on);
+  }
+
+  /** What the controller is doing right now; used by the tests. */
+  padDebug(): Record<string, number | boolean> {
+    return this.pad.debugState();
+  }
+
+  /** Throws away the saved campaign; used by the tests between screens. */
+  clearCampaign(): void {
+    clearCampaign();
+    this.menu.refreshResume();
+  }
+
+  /** What is saved right now; used by the tests. */
+  savedCampaign(): Record<string, string | number> | null {
+    const save = readCampaign();
+    return save ? { kind: save.kind, car: save.car, step: save.step, total: save.total } : null;
+  }
+
+  /** Throws the record table away; used by the tests. */
+  clearRecords(): void {
+    clearRecords();
+    this.lapRecord = 0;
+    this.recordBeaten = false;
+  }
+
+  /** Every lap record held; used by the tests. */
+  recordsDebug(): Array<Record<string, string | number>> {
+    return allRecords().map((r) => ({
+      trackId: r.trackId,
+      car: r.carId,
+      weather: r.weatherId,
+      seconds: Number(r.seconds.toFixed(2)),
+    }));
+  }
+
+  /** Where the race map is and who is on it; used by the tests. */
+  mapDebug(): Record<string, number> | null {
+    return lastMapBox();
   }
 
   /** Plays the podium scene for a given place; used by the browser test. */
@@ -1275,6 +1196,44 @@ export class Game {
   /** Fast-forwards the running race with an AI standing in for the player. */
   autopilot(seconds: number): void {
     (this.race ?? this.attract)?.autopilot(seconds);
+  }
+
+  /**
+   * Times a stretch of real frames — update and render, the same work the
+   * animation loop does — so a change that makes a frame dearer shows up as a
+   * number instead of a feeling. Used by the frame-cost test.
+   */
+  benchFrames(frames = 120): Record<string, number> {
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    // A fixed step, so two runs are comparing the same work.
+    const dt = STEP * 2;
+    let updateMs = 0;
+    let renderMs = 0;
+    for (let i = 0; i < frames; i++) {
+      const a = performance.now();
+      this.update(dt);
+      const b = performance.now();
+      this.render();
+      const c = performance.now();
+      updateMs += b - a;
+      renderMs += c - b;
+      this.input.endFrame();
+    }
+    return {
+      frames,
+      updateMs: Number(updateMs.toFixed(2)),
+      renderMs: Number(renderMs.toFixed(2)),
+      perFrame: Number(((updateMs + renderMs) / frames).toFixed(3)),
+      bufferW: w,
+      bufferH: h,
+    };
+  }
+
+  /** Puts a condition on the race in progress; used by the frame-cost test. */
+  forceWeather(id: WeatherId): void {
+    const race = this.race ?? this.attract;
+    if (race) race.weather = weatherById(id);
   }
 
   /** Runs a whole race headlessly and reports how it finished. */

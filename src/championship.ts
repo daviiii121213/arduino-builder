@@ -54,6 +54,20 @@ export interface Standing extends Entrant {
   place: number;
 }
 
+/** A championship frozen for storage: everything needed to pick it back up. */
+export interface ChampionshipSave {
+  round: number;
+  completed: number;
+  drivers: Array<{
+    carIndex: number;
+    name: string;
+    isPlayer: boolean;
+    points: number;
+    lastPoints: number;
+    lastPosition: number;
+  }>;
+}
+
 /** Running order of a championship: rounds completed, and points to date. */
 export class Championship {
   /** Index of the round being raced, 0-based. */
@@ -77,6 +91,15 @@ export class Championship {
 
   get totalRounds(): number {
     return this.rounds.length;
+  }
+
+  /**
+   * The round a resumed season would race next: one on from the current round
+   * when that round has been scored but not yet advanced past.
+   */
+  get resumeRound(): number {
+    const pending = this.completed > this.round ? 1 : 0;
+    return Math.min(this.round + 1 + pending, this.rounds.length);
   }
 
   /** True once every round has been scored. */
@@ -141,6 +164,57 @@ export class Championship {
       row.place = i + 1;
     });
     return rows;
+  }
+
+  /**
+   * The season as plain data. Points and the last round's result are all that
+   * carries between rounds, so that is all a save holds.
+   */
+  toJSON(): ChampionshipSave {
+    return {
+      round: this.round,
+      completed: this.completed,
+      drivers: this.entrants.map((entrant) => {
+        const last = this.last.get(entrant.carIndex);
+        return {
+          carIndex: entrant.carIndex,
+          name: entrant.name,
+          isPlayer: entrant.isPlayer,
+          points: this.pointsOf(entrant.carIndex),
+          lastPoints: last?.points ?? 0,
+          lastPosition: last?.position ?? 0,
+        };
+      }),
+    };
+  }
+
+  /** Rebuilds a season from a save, or null if the save makes no sense. */
+  static fromJSON(data: unknown, rounds: RoundDef[] = ROUNDS): Championship | null {
+    const save = data as ChampionshipSave | null;
+    if (!save || !Array.isArray(save.drivers) || save.drivers.length === 0) return null;
+    if (typeof save.round !== 'number' || typeof save.completed !== 'number') return null;
+    if (save.round < 0 || save.round >= rounds.length) return null;
+    if (save.completed < 0 || save.completed > rounds.length) return null;
+    const season = new Championship(rounds);
+    season.round = Math.floor(save.round);
+    season.completed = Math.floor(save.completed);
+    for (const driver of save.drivers) {
+      if (typeof driver.carIndex !== 'number' || typeof driver.points !== 'number') return null;
+      season.entrants.push({
+        carIndex: driver.carIndex,
+        name: String(driver.name ?? ''),
+        isPlayer: driver.isPlayer === true,
+      });
+      season.totals.set(driver.carIndex, driver.points);
+      if (driver.lastPosition > 0) {
+        season.last.set(driver.carIndex, {
+          points: driver.lastPoints ?? 0,
+          position: driver.lastPosition,
+        });
+      }
+    }
+    // A season nobody is in cannot be resumed into.
+    return season.entrants.some((e) => e.isPlayer) ? season : null;
   }
 
   /** Whoever leads the table; after the last round, the champion. */

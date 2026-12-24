@@ -1,4 +1,5 @@
 import { drawText } from './font';
+import { makeCanvas, ctx2d } from './pixel';
 
 /**
  * The dial: a pixel-art speedometer drawn with plotted pixels rather than
@@ -147,16 +148,24 @@ export interface SpeedoState {
   tint: string;
 }
 
-/** Draws the dial with its centre at (cx, cy) and the given radius. */
-export function drawSpeedometer(
-  g: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  radius: number,
-  state: SpeedoState,
-): void {
-  const x = Math.round(cx);
-  const y = Math.round(cy);
+/**
+ * The part of the dial that never changes: the face, the rim, the redline arc,
+ * the ticks and their numbers. All of it depends only on the radius, so it is
+ * drawn once per size and blitted after that — about a thousand fillRects a
+ * frame the game no longer pays for.
+ */
+const faces = new Map<number, HTMLCanvasElement>();
+
+function dialFace(radius: number): HTMLCanvasElement {
+  const cached = faces.get(radius);
+  if (cached) return cached;
+
+  const size = (radius + 2) * 2 + 1;
+  const cv = makeCanvas(size, size);
+  const g = ctx2d(cv);
+  // The sprite's own centre; the blit puts it back over the dial's centre.
+  const x = radius + 2;
+  const y = radius + 2;
 
   circle(g, x, y, radius + 1, INK, true);
   circle(g, x, y, radius, FACE, true);
@@ -194,6 +203,23 @@ export function drawSpeedometer(
     const ly = y + sin * lr - MICRO_H / 2;
     drawMicro(g, label, lx, ly, hot ? '#e08a80' : DIM);
   }
+
+  faces.set(radius, cv);
+  return cv;
+}
+
+/** Draws the dial with its centre at (cx, cy) and the given radius. */
+export function drawSpeedometer(
+  g: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  state: SpeedoState,
+): void {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+
+  g.drawImage(dialFace(radius), x - radius - 2, y - radius - 2);
 
   // Needle, with a short counterweight on the other side.
   const a = angleFor(state.kmh);

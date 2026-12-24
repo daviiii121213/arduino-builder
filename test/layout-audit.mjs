@@ -7,17 +7,20 @@
  *
  * For each screen it wraps the canvas context in a recorder, draws the
  * interface layer on its own, and reports anything that lands outside the
- * buffer (clipped at an edge) or inside the bands reserved for the header and
- * the footer (which is how overlapping chrome shows up). Set SHOTS=1 to also
- * write a PNG of every screen at every size.
+ * buffer (clipped at an edge), any screen that paints nothing, and any two
+ * pieces of text drawn on top of each other. Set SHOTS=1 to also write a PNG
+ * of every screen at every size.
  */
 import { chromium } from 'playwright';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 
 const URL = process.env.GAME_URL ?? 'http://localhost:5173/';
+// This machine ships a Chromium of its own; a fresh checkout (or CI) uses the
+// one Playwright downloads, so the path is only passed when it is really there.
+const BINARY = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const launchOptions = {
-  executablePath: process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium',
   args: ['--no-sandbox'],
+  ...(BINARY && existsSync(BINARY) ? { executablePath: BINARY } : {}),
 };
 const SHOTS = process.env.SHOTS === '1';
 const SHOT_DIR = process.env.SHOT_DIR ?? '/tmp/claude-0/s/018813001813/scratchpad/shots';
@@ -72,6 +75,10 @@ await page.evaluate(() => {
     const w = canvas.width;
     const h = canvas.height;
     const real = canvas.getContext('2d');
+    // Text seen so far. A fill that covers the whole buffer is a curtain — the
+    // results board drops one over the live HUD — so everything behind it is
+    // deliberately hidden and stops counting as a collision.
+    let texts = [];
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
@@ -80,6 +87,15 @@ await page.evaluate(() => {
     let draws = 0;
     const note = (x, y, dw, dh, what) => {
       draws++;
+      if (
+        what === 'fillRect' &&
+        x <= 0.5 &&
+        y <= 0.5 &&
+        (dw || 0) >= w - 1 &&
+        (dh || 0) >= h - 1
+      ) {
+        texts = [];
+      }
       if (!Number.isFinite(x) || !Number.isFinite(y)) {
         hits.push({ what: `${what}: not a number`, x, y, w: dw, h: dh });
         return;
@@ -120,8 +136,47 @@ await page.evaluate(() => {
       },
     });
     // Draw the backdrop normally, then the interface through the recorder, so
-    // what is measured is the interface alone.
-    game.drawUiLayer(proxy, w, h);
+    // what is measured is the interface alone. The same pass reports where
+    // every string landed, so text drawn over text is caught too.
+    game.measureText(proxy, w, h, (box) => texts.push(box));
+
+    // Two glyph cells sharing a pixel in both axes is a collision: nothing in
+    // this interface is meant to print over other type. A string drawn twice
+    // in exactly the same place is an outline effect, not a collision.
+    const collisions = [];
+    for (let i = 0; i < texts.length; i++) {
+      for (let j = i + 1; j < texts.length; j++) {
+        const a = texts[i];
+        const b = texts[j];
+        const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+        if (ox < 1 || oy < 1) continue;
+        // The same string drawn twice within a pixel step of itself is a
+        // two-tone offset pass (the logo), not two things colliding.
+        if (
+          a.text === b.text &&
+          a.scale === b.scale &&
+          Math.abs(a.x - b.x) <= a.scale &&
+          Math.abs(a.y - b.y) <= a.scale
+        ) {
+          continue;
+        }
+        collisions.push({
+          a: a.text.slice(0, 18),
+          ax: Math.round(a.x),
+          ay: Math.round(a.y),
+          aw: Math.round(a.w),
+          ah: Math.round(a.h),
+          b: b.text.slice(0, 18),
+          bx: Math.round(b.x),
+          by: Math.round(b.y),
+          bw: Math.round(b.w),
+          bh: Math.round(b.h),
+          ox: Math.round(ox),
+          oy: Math.round(oy),
+        });
+      }
+    }
     return {
       label,
       w,
@@ -132,6 +187,9 @@ await page.evaluate(() => {
       outside: hits.slice(0, 6),
       outsideCount: hits.length,
       draws,
+      texts: texts.length,
+      overlap: collisions.slice(0, 4),
+      overlapCount: collisions.length,
     };
   };
 });
@@ -155,6 +213,10 @@ const MAIN = { play: 0, practice: 1, competition: 2, tournament: 3, settings: 4 
  *  cannot pass as a clean layout. */
 const EXPECT = {
   race: ['race'],
+  'race-pads': ['race'],
+  'race-season': ['race'],
+  'race-worn': ['race'],
+  practice: ['race'],
   pause: ['paused'],
   results: ['race', 'victory'],
   victory: ['victory'],
@@ -181,6 +243,42 @@ const SCREENS = [
     await press('Enter', 5);
     await page.evaluate(() => window.__game.releaseStart());
     await page.waitForTimeout(500);
+  }],
+  // The practice HUD carries a banner and four lines of lap times in the same
+  // top corner — the place two collisions were found by eye.
+  ['practice', async () => {
+    await moveTo(MAIN.practice);
+    await press('Enter', 4);
+    await page.evaluate(() => window.__game.releaseStart());
+    await page.waitForTimeout(400);
+  }],
+  // The same HUD with the on-screen pads up: everything moves.
+  ['race-pads', async () => {
+    await moveTo(MAIN.play);
+    await press('Enter', 5);
+    await page.evaluate(() => {
+      window.__game.forceTouch(true);
+      window.__game.releaseStart();
+    });
+    await page.waitForTimeout(400);
+  }],
+  // Worn brakes and a locked tank: the gauges grow a warning mark and a
+  // reading that the rest of the HUD has to leave room for.
+  ['race-worn', async () => {
+    await moveTo(MAIN.play);
+    await press('Enter', 5);
+    await page.evaluate(() => {
+      window.__game.releaseStart();
+      window.__game.wearBrakes(8, 0.05);
+    });
+    await page.waitForTimeout(400);
+  }],
+  // A championship race: the banner is at its longest here.
+  ['race-season', async () => {
+    await moveTo(MAIN.competition);
+    for (let guard = 0; guard < 6 && (await state()).mode !== 'race'; guard++) await press('Enter');
+    await page.evaluate(() => window.__game.releaseStart());
+    await page.waitForTimeout(400);
   }],
   ['pause', async () => {
     await moveTo(MAIN.play);
@@ -226,6 +324,12 @@ const SCREENS = [
 ];
 
 const quitToMenu = async () => {
+  // Whatever the last step turned on, the next one starts from a clean game:
+  // pads down, and no saved campaign to resume into.
+  await page.evaluate(() => {
+    window.__game.forceTouch(false);
+    window.__game.clearCampaign();
+  });
   for (let guard = 0; guard < 14; guard++) {
     const s = await state();
     if (s.mode === 'menu' && s.screen === 'main') return;
@@ -245,7 +349,15 @@ for (const [sizeName, vw, vh] of SIZES.filter((s) => !ONLY_SIZES.length || ONLY_
     await quitToMenu();
     await go();
     await page.waitForTimeout(120);
-    const r = await page.evaluate((label) => window.__audit(label), screen);
+    // Four hints blink at two a second: one sample would catch each of them
+    // about half the time, so every screen is measured three frames apart.
+    let r = null;
+    for (let sample = 0; sample < 3; sample++) {
+      const taken = await page.evaluate((label) => window.__audit(label), screen);
+      taken.sample = sample + 1;
+      if (!r || taken.overlapCount > r.overlapCount || taken.outsideCount > r.outsideCount) r = taken;
+      await page.waitForTimeout(170);
+    }
     const s = await state();
     report.push({ size: sizeName, ...r, mode: s.mode, screen: s.screen });
     // A race that ends on the podium lands in the victory scene whatever the
@@ -267,9 +379,22 @@ for (const [sizeName, vw, vh] of SIZES.filter((s) => !ONLY_SIZES.length || ONLY_
           r.outside.map((o) => `${o.what}@${o.x},${o.y} ${o.w}x${o.h}`).join('  '),
       );
       failures++;
+    } else if (r.overlapCount > 0) {
+      console.log(
+        `  FAIL ${screen.padEnd(12)} ${r.overlapCount} text collision(s) at ${r.w}x${r.h} (sample ${r.sample}/3):\n` +
+          r.overlap
+            .map(
+              (o) =>
+                `         "${o.a}" ${o.ax},${o.ay} ${o.aw}x${o.ah}  over  "${o.b}" ${o.bx},${o.by} ${o.bw}x${o.bh}` +
+                `  (${o.ox}x${o.oy}px)`,
+            )
+            .join('\n'),
+      );
+      failures++;
     } else {
       console.log(
-        `  ok   ${screen.padEnd(12)} within ${r.w}x${r.h} [${s.mode}]${animating && r.outsideCount > 0 ? ' (animation clipped)' : ''}`,
+        `  ok   ${screen.padEnd(12)} within ${r.w}x${r.h}, ${String(r.texts).padStart(3)} strings clear [${s.mode}]` +
+          `${animating && r.outsideCount > 0 ? ' (animation clipped)' : ''}`,
       );
     }
     if (SHOTS) {

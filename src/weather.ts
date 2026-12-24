@@ -101,6 +101,13 @@ export class WeatherFx {
   private rand = rng(90210);
   private mask: HTMLCanvasElement | null = null;
   private maskCtx: CanvasRenderingContext2D | null = null;
+  /**
+   * Headlight gradients are the same shape every frame — only the car moves —
+   * so they are built once per beam strength and translated into place. A
+   * gradient belongs to the context that made it, hence two caches.
+   */
+  private maskBeams = new Map<number, { glow: CanvasGradient; beam: CanvasGradient }>();
+  private washBeams = new Map<number, CanvasGradient>();
   private w = 0;
   private h = 0;
   private flicker = 0;
@@ -111,6 +118,9 @@ export class WeatherFx {
     this.h = h;
     this.mask = makeCanvas(w, h);
     this.maskCtx = ctx2d(this.mask);
+    // The gradients belong to the old context; the new one needs its own.
+    this.maskBeams.clear();
+    this.washBeams.clear();
     this.drops = [];
     const count = Math.round((w * h) / 620);
     for (let i = 0; i < count; i++) {
@@ -169,7 +179,12 @@ export class WeatherFx {
       const x = Math.round(d.x);
       const y = Math.round(d.y);
       // One-pixel-wide slanted streak: pure pixel art, no line antialiasing.
-      for (let i = 0; i < d.len; i++) g.fillRect(x - Math.floor(i * 0.3), y + i, 1, 1);
+      // The slant steps left exactly once, at the fourth pixel, so the streak
+      // is two rects rather than up to seven — the same pixels, a third of the
+      // calls, and there are hundreds of drops on screen.
+      const first = Math.min(d.len, 4);
+      g.fillRect(x, y, 1, first);
+      if (d.len > 4) g.fillRect(x - 1, y + 4, 1, d.len - 4);
     }
 
     g.fillStyle = 'rgba(206,228,248,0.5)';
@@ -182,39 +197,80 @@ export class WeatherFx {
     }
   }
 
+  /** Glow and beam for one strength, built at the origin and moved into place. */
+  private maskBeamsFor(mg: CanvasRenderingContext2D, strength: number) {
+    let entry = this.maskBeams.get(strength);
+    if (!entry) {
+      const glow = mg.createRadialGradient(0, 0, 0, 0, 0, 42 * strength);
+      glow.addColorStop(0, 'rgba(0,0,0,0.95)');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      const beam = mg.createRadialGradient(0, 0, 10, 0, 0, 150 * strength);
+      beam.addColorStop(0, 'rgba(0,0,0,0.95)');
+      beam.addColorStop(0.55, 'rgba(0,0,0,0.72)');
+      beam.addColorStop(1, 'rgba(0,0,0,0)');
+      entry = { glow, beam };
+      this.maskBeams.set(strength, entry);
+    }
+    return entry;
+  }
+
+  /** The warm wash for one strength, on the screen's own context. */
+  private washFor(g: CanvasRenderingContext2D, strength: number): CanvasGradient {
+    let beam = this.washBeams.get(strength);
+    if (!beam) {
+      beam = g.createRadialGradient(0, 0, 6, 0, 0, 140 * strength);
+      beam.addColorStop(0, 'rgba(255,236,170,0.30)');
+      beam.addColorStop(1, 'rgba(255,214,120,0)');
+      this.washBeams.set(strength, beam);
+    }
+    return beam;
+  }
+
+  /** A light that cannot put a pixel on the buffer is not drawn at all. */
+  private reaches(light: LightSource): boolean {
+    const reach = 150 * light.strength;
+    return (
+      light.pos.x + reach >= 0 &&
+      light.pos.x - reach <= this.w &&
+      light.pos.y + reach >= 0 &&
+      light.pos.y - reach <= this.h
+    );
+  }
+
   private drawNight(g: CanvasRenderingContext2D, lights: LightSource[]): void {
     const mask = this.mask;
     const mg = this.maskCtx;
     if (!mask || !mg) return;
 
-    mg.clearRect(0, 0, this.w, this.h);
+    // 'copy' lays the darkness down and throws away last frame's holes in one
+    // pass, instead of clearing and then filling.
+    mg.globalCompositeOperation = 'copy';
     mg.fillStyle = 'rgba(6,8,20,0.88)';
     mg.fillRect(0, 0, this.w, this.h);
 
     // Punch the darkness out around each car and along its headlight beam.
     mg.globalCompositeOperation = 'destination-out';
     for (const light of lights) {
+      if (!this.reaches(light)) continue;
       const { pos, heading, strength } = light;
-      const glow = mg.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, 42 * strength);
-      glow.addColorStop(0, 'rgba(0,0,0,0.95)');
-      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      const { glow, beam } = this.maskBeamsFor(mg, strength);
+      mg.save();
+      mg.translate(pos.x, pos.y);
       mg.fillStyle = glow;
       mg.beginPath();
-      mg.arc(pos.x, pos.y, 42 * strength, 0, Math.PI * 2);
+      mg.arc(0, 0, 42 * strength, 0, Math.PI * 2);
       mg.fill();
 
       const reach = 150 * strength;
       const spread = 0.42;
-      const beam = mg.createRadialGradient(pos.x, pos.y, 10, pos.x, pos.y, reach);
-      beam.addColorStop(0, 'rgba(0,0,0,0.95)');
-      beam.addColorStop(0.55, 'rgba(0,0,0,0.72)');
-      beam.addColorStop(1, 'rgba(0,0,0,0)');
+      mg.rotate(heading);
       mg.fillStyle = beam;
       mg.beginPath();
-      mg.moveTo(pos.x, pos.y);
-      mg.arc(pos.x, pos.y, reach, heading - spread, heading + spread);
+      mg.moveTo(0, 0);
+      mg.arc(0, 0, reach, -spread, spread);
       mg.closePath();
       mg.fill();
+      mg.restore();
     }
     mg.globalCompositeOperation = 'source-over';
 
@@ -223,17 +279,19 @@ export class WeatherFx {
     // A warm wash inside the beams so headlights read as light, not just a hole.
     g.globalCompositeOperation = 'lighter';
     for (const light of lights) {
+      if (!this.reaches(light)) continue;
       const { pos, heading, strength } = light;
       const reach = 140 * strength;
-      const beam = g.createRadialGradient(pos.x, pos.y, 6, pos.x, pos.y, reach);
-      beam.addColorStop(0, 'rgba(255,236,170,0.30)');
-      beam.addColorStop(1, 'rgba(255,214,120,0)');
-      g.fillStyle = beam;
+      g.save();
+      g.translate(pos.x, pos.y);
+      g.rotate(heading);
+      g.fillStyle = this.washFor(g, strength);
       g.beginPath();
-      g.moveTo(pos.x, pos.y);
-      g.arc(pos.x, pos.y, reach, heading - 0.4, heading + 0.4);
+      g.moveTo(0, 0);
+      g.arc(0, 0, reach, -0.4, 0.4);
       g.closePath();
       g.fill();
+      g.restore();
     }
     g.globalCompositeOperation = 'source-over';
   }

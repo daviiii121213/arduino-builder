@@ -1,0 +1,78 @@
+# Every check a contributor can run locally, run again on every push.
+#
+#   headless   typecheck + the simulation suite (no browser, seconds)
+#   browser    the real game in Chromium: layout audit in both languages,
+#              the smoke test, and the frame-cost budget
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+# A new push to the same branch makes the previous run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  headless:
+    name: typecheck and simulation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Simulation checks
+        run: npm test
+      - name: Build the single-file edition
+        run: npm run build:standalone
+      - name: Keep the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixel-racer-standalone
+          path: dist/pixel-racer.html
+          if-no-files-found: error
+
+  browser:
+    name: layout audit and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The repo pins playwright, so this only fetches the matching browser.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build
+        run: npm run build
+      - name: Serve the build
+        run: |
+          npm run preview -- --port 4173 --strictPort &
+          # Wait for the server rather than guessing at a sleep.
+          timeout 60 bash -c 'until curl -sf http://localhost:4173/ >/dev/null; do sleep 1; done'
+      - name: Layout audit (English)
+        run: npm run test:layout
+        env:
+          GAME_URL: http://localhost:4173/
+      - name: Layout audit (Portuguese)
+        run: npm run test:layout
+        env:
+          GAME_URL: http://localhost:4173/
+          LANG_ID: pt
+      - name: Smoke test
+        run: npm run test:browser
+        env:
+          GAME_URL: http://localhost:4173/
+      - name: Frame cost
+        run: npm run test:perf
+        env:
+          GAME_URL: http://localhost:4173/
