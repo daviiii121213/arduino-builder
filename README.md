@@ -195,7 +195,10 @@ instruction and in-race message switches, and the pixel font carries the
 accented capitals Portuguese needs. The choice is remembered.
 
 **Race setup** (single races) — the last screen before the lights: how many rivals line up
-(1–5, so a field of 2 to 6 cars) and how hard they race.
+(1–5, so a field of 2 to 6 cars) and how hard they race. Left and right step a
+value and stop at the ends; `Enter`, or a tap on the row, steps it up and starts
+again at the bottom once it is past the top, so a thumb can go round the choices
+without having to find the arrows.
 
 | Level | Rivals |
 | --- | --- |

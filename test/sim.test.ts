@@ -761,6 +761,45 @@ section('race setup screen');
   for (let i = 0; i < 5; i++) menu.input('right');
   check('difficulty tops out at hard', menu.difficulty === DIFFICULTIES.length - 1, String(menu.difficulty));
 
+  // A tap, or Enter, on a value row steps it up and starts again past the top.
+  menu.index = SETUP_ROWS.indexOf('opponents');
+  menu.opponents = MIN_OPPONENTS;
+  menu.input('confirm');
+  check('a tap adds a rival', menu.opponents === MIN_OPPONENTS + 1, String(menu.opponents));
+  menu.opponents = MAX_OPPONENTS;
+  menu.input('confirm');
+  check('past the biggest field it starts again', menu.opponents === MIN_OPPONENTS, String(menu.opponents));
+  let seen = new Set<number>();
+  for (let i = 0; i < MAX_OPPONENTS - MIN_OPPONENTS + 1; i++) {
+    seen.add(menu.opponents);
+    menu.input('confirm');
+  }
+  check('tapping round reaches every field size', seen.size === MAX_OPPONENTS - MIN_OPPONENTS + 1, [...seen].join(','));
+  check('and comes back where it started', menu.opponents === MIN_OPPONENTS, String(menu.opponents));
+
+  menu.index = SETUP_ROWS.indexOf('difficulty');
+  menu.difficulty = 0;
+  menu.input('confirm');
+  check('a tap steps the level up', menu.difficulty === 1, String(menu.difficulty));
+  menu.difficulty = DIFFICULTIES.length - 1;
+  menu.input('confirm');
+  check('past the hardest level it starts again', menu.difficulty === 0, String(menu.difficulty));
+  seen = new Set<number>();
+  for (let i = 0; i < DIFFICULTIES.length; i++) {
+    seen.add(menu.difficulty);
+    menu.input('confirm');
+  }
+  check('tapping round reaches every level on the picker', seen.size === DIFFICULTIES.length, [...seen].join(','));
+  check('and never a hidden one', [...seen].every((d) => d < DIFFICULTIES.length), [...seen].join(','));
+  // Left and right still stop at the ends: a slider that wrapped would be a trap.
+  menu.difficulty = DIFFICULTIES.length - 1;
+  menu.input('right');
+  check('the arrows still stop at the top', menu.difficulty === DIFFICULTIES.length - 1);
+  menu.index = SETUP_ROWS.indexOf('opponents');
+  menu.opponents = MAX_OPPONENTS;
+  menu.input('right');
+  check('and at the biggest field', menu.opponents === MAX_OPPONENTS);
+
   menu.opponents = 3;
   menu.difficulty = 0;
   menu.index = SETUP_ROWS.indexOf('start');

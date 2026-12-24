@@ -253,6 +253,26 @@ export class MenuModel {
     return [{ type: 'move' }];
   }
 
+  /**
+   * Enter, or a tap, on a value row steps it up one — and past the top it
+   * starts again at the bottom, so a thumb can go round the choices without
+   * having to find the arrows.
+   */
+  private cycleSetup(): MenuEvent[] {
+    const row = SETUP_ROWS[this.index];
+    if (row === 'opponents') {
+      const span = MAX_OPPONENTS - MIN_OPPONENTS + 1;
+      this.opponents = MIN_OPPONENTS + ((this.opponents - MIN_OPPONENTS + 1) % span);
+    } else if (row === 'difficulty') {
+      // Only the levels on the picker: the hidden ones stay hidden.
+      this.difficulty = (this.difficulty + 1) % DIFFICULTIES.length;
+    } else {
+      return [];
+    }
+    this.save();
+    return [{ type: 'move' }];
+  }
+
   private confirm(): MenuEvent[] {
     switch (this.screen) {
       case 'main': {
@@ -322,8 +342,8 @@ export class MenuModel {
         return [{ type: 'confirm' }];
       case 'setup': {
         const row = SETUP_ROWS[this.index];
-        // Enter on a value row nudges it up; on START it drops the flag.
-        if (row !== 'start') return this.adjustSetup(1);
+        // Enter on a value row steps it up and wraps; on START it drops the flag.
+        if (row !== 'start') return this.cycleSetup();
         this.save();
         return [
           { type: 'confirm' },
