@@ -380,6 +380,18 @@ export class AiDriver {
         lerp(this.pit.speedLimit * 0.82, targetSpeed, clamp01((metres - 25) / 140)));
     }
 
+    // Understeer: the wheel is asking for a corner the car is not taking.
+    // A driver feels that through the front end and lifts; without it the
+    // AI simply carries on, straight into whatever is on the outside.
+    const wanted = Math.abs(this.input.steer);
+    if (wanted > 0.25 && car.speed > 8) {
+      const span = car.physics.maxSteer * lerp(1, 0.34, clamp01(car.speed / 62));
+      const kinematic = (car.speed * Math.tan(Math.abs(car.steerAngle))) / Math.max(0.5, car.physics.wheelbase);
+      const washout = clamp01(1 - Math.abs(car.yawRate) / Math.max(0.05, kinematic));
+      if (washout > 0.45) targetSpeed = Math.min(targetSpeed, car.speed * lerp(1, 0.86, washout));
+      void span;
+    }
+
     const speed = car.speed;
     const error = targetSpeed - speed;
     if (error > 0.6) {
@@ -699,7 +711,7 @@ export class RaceDirector {
       e.stalledTimer = 0;
     } else {
       e.stalledTimer += dt;
-      if ((!e.isPlayer || this.autopilot) && e.stalledTimer > 6) this.recoverToTrack(e);
+      if ((!e.isPlayer || this.autopilot) && e.stalledTimer > 3.5) this.recoverToTrack(e);
     }
   }
 

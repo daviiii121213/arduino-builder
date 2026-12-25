@@ -424,11 +424,21 @@ export function buildValeHarbor() {
   road(city, 'ru_farm', 'ru_3', { ...TRACKWAY, bend: { x: 120, y: 180 }, steps: 8 });
 
   // -- mountain: a switchback climb ----------------------------------------
+  // A switchback is a semicircle, not a kink: each hairpin is laid out as
+  // three junctions around a turn wide enough that a car can be driven
+  // through it. A pass made of sharp reversals is a pass nobody can race.
   const mt = chain(city, 'mt', [
-    { x: 1200, y: 1900, e: 0 }, { x: 2100, y: 1500, e: 40, bend: { x: -40, y: -200 } },
-    { x: 1500, y: 1100, e: 80, bend: { x: -40, y: 220 } }, { x: 2600, y: 900, e: 120, bend: { x: 60, y: -200 } },
-    { x: 1900, y: 560, e: 160, bend: { x: -80, y: 180 } }, { x: 3200, y: 480, e: 200, bend: { x: 40, y: -190 } },
-    { x: 4100, y: 900, e: 180, bend: { x: 200, y: -60 } },
+    { x: 1200, y: 1900, e: 0 },
+    { x: 3000, y: 1700, e: 40, bend: { x: 0, y: -120 } },
+    { x: 3450, y: 1600, e: 60 },
+    { x: 3660, y: 1380, e: 75, bend: { x: 90, y: 0 } },
+    { x: 3450, y: 1150, e: 90, bend: { x: 90, y: 0 } },
+    { x: 1600, y: 1120, e: 120, bend: { x: 0, y: -90 } },
+    { x: 1150, y: 1020, e: 135 },
+    { x: 960, y: 800, e: 150, bend: { x: -90, y: 0 } },
+    { x: 1150, y: 580, e: 165, bend: { x: -90, y: 0 } },
+    { x: 3200, y: 520, e: 195, bend: { x: 0, y: -80 } },
+    { x: 3900, y: 780, e: 210, bend: { x: 120, y: 0 } },
   ], PASS);
 
   // -- the ring: a highway tying every district together --------------------
@@ -438,7 +448,8 @@ export function buildValeHarbor() {
     { x: 10400, y: 8300, bend: { x: 300, y: 300 } }, { x: 7200, y: 8900, bend: { x: 0, y: 320 } },
     { x: 4200, y: 8600, bend: { x: -40, y: 340 } }, { x: 2600, y: 7000, bend: { x: -340, y: 200 } },
     { x: 2900, y: 5000, bend: { x: -300, y: 0 } },
-  ], { ...HIGHWAY, closed: false });
+    { x: 3300, y: 3000, bend: { x: -280, y: 0 } },
+  ], { ...HIGHWAY, closed: true });
 
   // -- connectors -----------------------------------------------------------
   const link = (a, b, opts) => road(city, a, b, { ...AVENUE, ...opts, id: `cn_${a}__${b}` });
@@ -452,7 +463,7 @@ export function buildValeHarbor() {
   link('in_2_0', 'hw_6', { ...QUAY, bend: { x: -120, y: 120 }, steps: 6 });
   link('hw_8', 'ru_4', { ...LANE, bend: { x: -80, y: 60 }, steps: 6 });
   link('ru_0', 'mt_0', { ...PASS, bend: { x: -60, y: -60 }, steps: 6 });
-  link('mt_6', 'hw_0', { ...PASS, bend: { x: 120, y: -120 }, steps: 8 });
+  link('mt_10', 'hw_0', { ...PASS, bend: { x: 160, y: -140 }, steps: 8 });
   link('ru_1', 'dt_1_0', { ...LANE, bend: { x: 40, y: -140 }, steps: 6 });
   link('hb_1', 'hw_3', { bend: { x: 200, y: -60 }, steps: 6 });
 
@@ -787,7 +798,11 @@ function relaxTightCorners(x, y, half, closed) {
       const my = (y[ip] + y[inx]) * 0.5;
       let nx = x[i] + (mx - x[i]) * ease;
       let ny = y[i] + (my - y[i]) * ease;
-      const room = Math.max(10, half[i] * 0.6);
+      // A point may be eased anywhere within the carriageway it started on
+      // the centreline of. Capping it at a fraction of that leaves real
+      // junction corners untouched, and a corner nobody can take is worse
+      // than a corner that uses the width of the road it is on.
+      const room = Math.max(10, half[i] * 0.95);
       const dx = nx - ox[i], dy = ny - oy[i];
       const d = Math.hypot(dx, dy);
       if (d > room) { nx = ox[i] + (dx / d) * room; ny = oy[i] + (dy / d) * room; }
