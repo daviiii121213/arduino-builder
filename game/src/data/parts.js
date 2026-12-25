@@ -10,13 +10,13 @@ import { clamp } from '../util.js';
 // ------------------------------------------------------------------- tyres
 
 export const TYRES = {
-  road:    { id: 'road',    name: 'Road',         short: 'ROAD', dry: 1.0,  wet: 0.78, relief: 0.55, wear: 0.00042, floor: 0.68, warm: 6,  loose: 0.08, price: 900,  cat: 0 },
-  sport:   { id: 'sport',   name: 'Sport',        short: 'SPRT', dry: 1.12, wet: 0.70, relief: 0.4,  wear: 0.00072, floor: 0.6,  warm: 10, loose: 0.02, price: 2200, cat: 1 },
-  soft:    { id: 'soft',    name: 'Soft Compound',short: 'SOFT', dry: 1.24, wet: 0.58, relief: 0.22, wear: 0.00135, floor: 0.5,  warm: 14, loose: 0,    price: 4200, cat: 2 },
-  hard:    { id: 'hard',    name: 'Hard Compound',short: 'HARD', dry: 1.14, wet: 0.66, relief: 0.3,  wear: 0.00048, floor: 0.72, warm: 20, loose: 0,    price: 3800, cat: 2 },
-  inter:   { id: 'inter',   name: 'Intermediate', short: 'INTR', dry: 0.96, wet: 1.02, relief: 0.78, wear: 0.00085, floor: 0.62, warm: 8,  loose: 0.1,  price: 3400, cat: 1 },
-  wet:     { id: 'wet',     name: 'Full Wet',     short: 'WET',  dry: 0.80, wet: 1.16, relief: 0.95, wear: 0.00120, floor: 0.58, warm: 6,  loose: 0.12, price: 3600, cat: 1 },
-  gravel:  { id: 'gravel',  name: 'Gravel',       short: 'GRVL', dry: 0.92, wet: 0.86, relief: 0.6,  wear: 0.00060, floor: 0.66, warm: 6,  loose: 0.55, price: 3000, cat: 1 },
+  road:    { id: 'road',    name: 'Road',         short: 'ROAD', dry: 1.0,  wet: 0.78, relief: 0.55, wear: 0.00126, floor: 0.68, warm: 6,  loose: 0.08, price: 900,  cat: 0 },
+  sport:   { id: 'sport',   name: 'Sport',        short: 'SPRT', dry: 1.12, wet: 0.70, relief: 0.4,  wear: 0.00216, floor: 0.6,  warm: 10, loose: 0.02, price: 2200, cat: 1 },
+  soft:    { id: 'soft',    name: 'Soft Compound',short: 'SOFT', dry: 1.24, wet: 0.58, relief: 0.22, wear: 0.00405, floor: 0.5,  warm: 14, loose: 0,    price: 4200, cat: 2 },
+  hard:    { id: 'hard',    name: 'Hard Compound',short: 'HARD', dry: 1.14, wet: 0.66, relief: 0.3,  wear: 0.00144, floor: 0.72, warm: 20, loose: 0,    price: 3800, cat: 2 },
+  inter:   { id: 'inter',   name: 'Intermediate', short: 'INTR', dry: 0.96, wet: 1.02, relief: 0.78, wear: 0.00255, floor: 0.62, warm: 8,  loose: 0.1,  price: 3400, cat: 1 },
+  wet:     { id: 'wet',     name: 'Full Wet',     short: 'WET',  dry: 0.80, wet: 1.16, relief: 0.95, wear: 0.00360, floor: 0.58, warm: 6,  loose: 0.12, price: 3600, cat: 1 },
+  gravel:  { id: 'gravel',  name: 'Gravel',       short: 'GRVL', dry: 0.92, wet: 0.86, relief: 0.6,  wear: 0.00180, floor: 0.66, warm: 6,  loose: 0.55, price: 3000, cat: 1 },
 };
 
 export const TYRE_IDS = Object.keys(TYRES);
