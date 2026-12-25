@@ -45,14 +45,29 @@ export function rawSlot(slot) {
   }
 }
 
+/**
+ * Reads a slot. Returns what happened as well as the profile, because a
+ * save that had to be repaired on the way in is worth telling the player
+ * about rather than silently pretending nothing was wrong.
+ */
 export function loadFromSlot(slot) {
   const raw = rawSlot(slot);
-  if (!raw) return null;
+  if (!raw) return { ok: false, profile: null, repaired: false, error: 'empty' };
+  let parsed;
   try {
-    return migrate(JSON.parse(raw));
+    parsed = JSON.parse(raw);
   } catch {
-    return null;
+    return { ok: false, profile: null, repaired: false, error: 'unreadable' };
   }
+  const before = parsed?.version;
+  const profile = migrate(parsed);
+  if (!profile) return { ok: false, profile: null, repaired: false, error: 'not a save' };
+  return { ok: true, profile, repaired: before !== PROFILE_VERSION, error: null };
+}
+
+/** Just the profile, for the places that only care whether one is there. */
+export function profileInSlot(slot) {
+  return loadFromSlot(slot).profile;
 }
 
 export function deleteSlot(slot) {
@@ -130,7 +145,7 @@ export function listSlots() {
       out.push({ slot, empty: true, corrupt: false, auto: isAutosave(slot) });
       continue;
     }
-    const p = loadFromSlot(slot);
+    const p = profileInSlot(slot);
     if (!p) {
       out.push({ slot, empty: false, corrupt: true, auto: isAutosave(slot) });
       continue;

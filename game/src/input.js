@@ -193,6 +193,17 @@ export class Input {
 
   wasDown(action, prevHeld) { return prevHeld > 0; }
 
+  /**
+   * Marks the one-shot signals as spent, after an update step has had its
+   * chance to read them.
+   */
+  consumeEdges() {
+    this.pressed.clear();
+    this.released.clear();
+    this.pointer.clicked = false;
+    for (const action of ACTIONS) this.repeats.set(action, false);
+  }
+
   endFrame() {
     this.pressed.clear();
     this.released.clear();
@@ -215,9 +226,15 @@ export class Input {
     return false;
   }
 
-  /** True on the first press and then on each auto-repeat tick. */
+  /**
+   * True on the first press and then on each auto-repeat tick.
+   *
+   * A tap shorter than a frame is over before the next poll, so the held
+   * timer never sees it: the press itself has to count, or a quick press
+   * of a menu key does nothing at all.
+   */
   repeat(action) {
-    return this.repeats.get(action) === true;
+    return this.repeats.get(action) === true || this.justPressed(action);
   }
 
   /** Analogue value for an axis pair, with the stick taking priority. */

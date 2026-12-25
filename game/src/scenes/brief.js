@@ -100,9 +100,9 @@ export class BriefScene {
     const top = screenHeader(r, say(e.name), say(e.subtitle ?? track.name));
 
     // ---- the layout --------------------------------------------------------
-    panel(r, 8, top, 158, 118, { fill: UI.panel, accent: UI.cyan });
-    if (tr) this.drawLayout(r, tr, 14, top + 6, 146, 82);
-    let iy = top + 92;
+    panel(r, 8, top, 158, 150, { fill: UI.panel, accent: UI.cyan });
+    if (tr) this.drawLayout(r, tr, 14, top + 6, 146, 108);
+    let iy = top + 118;
     labelValue(r, 14, iy, 146, t('brief.length'),
       `${(tr ? tr.lengthM / 1000 : 0).toFixed(2)} km`, UI.text, FONT_TINY); iy += 9;
     labelValue(r, 14, iy, 146, t('brief.corners'), String(tr?.corners ?? 0), UI.text, FONT_TINY); iy += 9;
@@ -112,7 +112,7 @@ export class BriefScene {
     // ---- conditions and rules -----------------------------------------------
     const mx = 172;
     const mw = 150;
-    panel(r, mx, top, mw, 118, { fill: UI.panel, accent: UI.amber });
+    panel(r, mx, top, mw, 150, { fill: UI.panel, accent: UI.amber });
     let my = top + 5;
     r.text(t('brief.conditions'), mx + 6, my, { font: FONT_TINY, color: UI.amber }); my += 10;
     labelValue(r, mx + 6, my, mw - 12, t('brief.format'), t(`race.${e.kind}`), UI.text, FONT_TINY); my += 9;
@@ -138,7 +138,7 @@ export class BriefScene {
     // ---- money and the car ---------------------------------------------------
     const cx = 328;
     const cw = r.w - cx - 8;
-    panel(r, cx, top, cw, 118, { fill: UI.panelAlt, accent: UI.green });
+    panel(r, cx, top, cw, 150, { fill: UI.panelAlt, accent: UI.green });
     let cy = top + 5;
     labelValue(r, cx + 6, cy, cw - 12, t('brief.entryFee'), money(e.entryFee),
       p.money >= e.entryFee ? UI.text : UI.red, FONT_TINY); cy += 9;
@@ -168,7 +168,7 @@ export class BriefScene {
     }
 
     // ---- the briefing line and the buttons -----------------------------------
-    const by = top + 122;
+    const by = top + 154;
     r.paragraph(say(e.briefing ?? e.blurb), 10, by, r.w - 20, { font: FONT_TINY, color: UI.textDim, lineGap: 8 });
 
     const check = checkEligibility(p, this.event, car);

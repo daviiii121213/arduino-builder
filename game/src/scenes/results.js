@@ -23,7 +23,8 @@ export class ResultsScene {
     this.outcome = payload?.outcome ?? null;
     this.standings = payload?.standings ?? [];
     this.par = payload?.par ?? 0;
-    if (game.profile && this.outcome) {
+    if (game.profile && this.outcome && !this.applied) {
+      this.applied = true;
       this.summary = applyRaceOutcome(game.profile, this.outcome);
       game.save(game.slot);
     }

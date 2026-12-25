@@ -138,7 +138,7 @@ export class GarageScene {
         const g = locked[this.row - p.cars.length];
         if (g) {
           openPrompt(this.prompt, t('shop.confirmGarage', { name: say(g.name), value: money(g.price) }),
-            t('common.yes'), t('common.no'), () => this.report(game, buyGarage(p, g.id)));
+            t('common.yes'), t('common.no'), () => this.report(game, buyGarage(p, g.id)), true);
         }
       }
       return;
@@ -169,7 +169,7 @@ export class GarageScene {
           const res = installUpgrade(p, car, cat.id);
           if (res.ok) game.audio.sfx.wrench();
           this.report(game, res);
-        });
+        }, true);
       return;
     }
 
@@ -188,7 +188,7 @@ export class GarageScene {
       if (!def) return;
       const price = purchasePrice(def.id, p.category);
       openPrompt(this.prompt, t('shop.confirmBuy', { name: vehicleName(def), value: money(price) }),
-        t('common.yes'), t('common.no'), () => this.report(game, buyCar(p, def.id)));
+        t('common.yes'), t('common.no'), () => this.report(game, buyCar(p, def.id)), true);
     }
   }
 
@@ -341,7 +341,7 @@ export class GarageScene {
     if (this.row === 1) {
       let tx = x + 8;
       const ty2 = y + h - 14;
-      for (const comp of TYRES) {
+      for (const comp of Object.values(TYRES)) {
         const on = comp.id === car.compound;
         r.text(comp.short, tx, ty2, { font: FONT_TINY, color: on ? UI.amber : UI.textFaint });
         tx += r.measure(comp.short, { font: FONT_TINY }) + 6;
@@ -364,14 +364,19 @@ export class GarageScene {
       const banned = def.bannedUpgrades?.includes(cat.id);
       const cost = upgradeCost(car, cat.id);
       listRow(r, x + 4, ly, w - 10, 17, { selected: on });
-      r.text(say(cat.name), x + 9, ly + 2, { font: FONT_TINY, color: banned ? UI.textFaint : on ? UI.text : UI.textDim });
-      segmentBar(r, x + 9, ly + 10, 50, 4, level, maxLevel(cat.id), UI.amber, UI.panelHi);
       const next = tierOf(cat.id, level + 1);
+      // The category on the first line with its tier pips underneath, the
+      // part and what it does in their own column: at this width the two
+      // run into each other on any row with a long name.
+      const col = x + 108;
+      r.text(say(cat.name), x + 9, ly + 2, { font: FONT_TINY, color: banned ? UI.textFaint : on ? UI.text : UI.textDim });
+      segmentBar(r, x + 9, ly + 11, 60, 4, level, maxLevel(cat.id), UI.amber, UI.panelHi);
+      r.text(`${level}/${maxLevel(cat.id)}`, x + 74, ly + 11, { font: FONT_TINY, color: UI.textFaint });
       r.text(banned ? t('shop.partNotFitted') : next ? say(next.name) : t('shop.maxLevel'),
-        x + 66, ly + 2, { font: FONT_TINY, color: UI.textFaint });
+        col, ly + 2, { font: FONT_TINY, color: next && !banned ? UI.text : UI.textFaint });
       if (!banned && next) {
-        r.text(say(next.summary), x + 66, ly + 10, { font: FONT_TINY, color: UI.textFaint });
-        r.text(money(cost), x + w - 10, ly + 5,
+        r.text(say(next.summary).slice(0, 38), col, ly + 11, { font: FONT_TINY, color: UI.textFaint });
+        r.text(money(cost), x + w - 10, ly + 2,
           { align: 'right', font: FONT_TINY, color: p.money >= cost ? UI.green : UI.red });
       }
       ly += 19;

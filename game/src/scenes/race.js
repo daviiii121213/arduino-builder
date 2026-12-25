@@ -28,6 +28,7 @@ export class RaceScene {
     this.finalLapAge = 99;
     this.ended = false;
     this.endTimer = 0;
+    this.handedOver = false;
   }
 
   enter(game, payload) {
@@ -159,6 +160,11 @@ export class RaceScene {
   }
 
   finish(game) {
+    // Scene changes are queued and applied next frame, so this scene gets
+    // one more update after it has asked to be replaced. Without the guard
+    // the result is handed to the career twice.
+    if (this.handedOver) return;
+    this.handedOver = true;
     const p = game.profile;
     const d = this.director;
     const player = d.player;

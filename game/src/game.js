@@ -99,7 +99,17 @@ export class Game {
     });
   }
 
+  /** Swaps the scene on top for another, leaving everything under it. */
   replace(scene, payload) {
+    this.ops.push(() => {
+      this.stack.pop()?.exit?.(this);
+      this.stack.push(scene);
+      scene.enter?.(this, payload);
+    });
+  }
+
+  /** Clears the stack down to a single scene. Used when leaving a career. */
+  reset(scene, payload) {
     this.ops.push(() => {
       while (this.stack.length) this.stack.pop()?.exit?.(this);
       this.stack.push(scene);
@@ -200,6 +210,10 @@ export class Game {
     let steps = 0;
     while (this.accumulator >= FIXED_DT && steps < 6) {
       this.updateOnce(FIXED_DT);
+      // A key press is one event and belongs to one step. Several fixed
+      // steps can run inside a single frame, and without this a tap moves
+      // a menu cursor two or three rows at once on a slow frame.
+      this.input.consumeEdges();
       this.accumulator -= FIXED_DT;
       steps++;
     }

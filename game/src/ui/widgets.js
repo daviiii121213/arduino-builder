@@ -158,13 +158,16 @@ export function chequerDivider(r, x, y, w, alpha = 1) {
 }
 
 export function screenHeader(r, title, subtitle, right) {
-  r.rect(0, 0, r.w, 26, UI.panel);
+  // Tall enough that the subtitle clears both the title's descenders and
+  // the chequered rule beneath it.
+  const h = 30;
+  r.rect(0, 0, r.w, h, UI.panel);
   r.rect(0, 0, r.w, 1, UI.amberDark);
-  r.text(title, 8, 5, { scale: 2, color: UI.text, spacing: 1, shadow: UI.ink });
-  if (subtitle) r.text(subtitle, 8, 19, { font: FONT_TINY, color: UI.textDim });
-  if (right) r.text(right, r.w - 8, 8, { align: 'right', color: UI.amber });
-  chequerDivider(r, 0, 26, r.w, 0.85);
-  return 33;
+  r.text(title, 8, 3, { scale: 2, color: UI.text, spacing: 1, shadow: UI.ink });
+  if (subtitle) r.text(subtitle, 8, 21, { font: FONT_TINY, color: UI.textDim });
+  if (right) r.text(right, r.w - 8, 10, { align: 'right', color: UI.amber });
+  chequerDivider(r, 0, h, r.w, 0.85);
+  return h + 6;
 }
 
 export function button(r, x, y, w, h, label, selected, disabled = false) {
@@ -183,12 +186,17 @@ export function newPrompt() {
   return { open: false, message: '', confirmLabel: 'OK', cancelLabel: 'CANCEL', index: 1, onConfirm: null };
 }
 
-export function openPrompt(p, message, confirmLabel, cancelLabel, onConfirm) {
+/**
+ * Opens a yes/no prompt. `startOnConfirm` puts the cursor on yes, which is
+ * right for a purchase the player has just chosen to make; it defaults to
+ * no, which is right for anything that destroys something.
+ */
+export function openPrompt(p, message, confirmLabel, cancelLabel, onConfirm, startOnConfirm = false) {
   p.open = true;
   p.message = message;
   p.confirmLabel = confirmLabel;
   p.cancelLabel = cancelLabel;
-  p.index = 1;
+  p.index = startOnConfirm ? 0 : 1;
   p.onConfirm = onConfirm;
 }
 

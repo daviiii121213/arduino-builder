@@ -2,7 +2,7 @@
 
 import { PixelBuffer } from '../pixel.js';
 import { MEDAL_COLOUR, UI, mix, rgb, shade } from '../palette.js';
-import { FONT_MAIN, measureText } from '../font.js';
+import { FONT_MAIN, FONT_TINY, drawText, measureText } from '../font.js';
 import { Rng } from '../util.js';
 
 let wordmarkCache = null;
@@ -123,9 +123,18 @@ export function positionBadge(pos, size = 16, highlight = false) {
   const buf = new PixelBuffer(size, size);
   const col = pos === 1 ? UI.gold : pos === 2 ? UI.silver : pos === 3 ? UI.bronze : UI.panelHi;
   buf.polygon([2, 0, size - 2, 0, size - 1, 3, size - 1, size - 1, 1, size - 1, 1, 3], col);
+  // A shield with nothing on it says nothing: the position goes on it.
+  buf.innerShade(shade(col, -0.35), 1);
   buf.outline(rgb(0x0a0d14));
   if (highlight) buf.frame(0, 0, size, size, UI.amber);
   const out = buf.toCanvas();
+  const ctx = out.getContext('2d');
+  const label = String(pos);
+  const font = size >= 18 ? FONT_MAIN : FONT_TINY;
+  const tw = measureText(font, label, 0);
+  const ink = pos <= 3 ? rgb(0x1a1206) : UI.text;
+  drawText(ctx, font, ink, label,
+    Math.round((size - tw) / 2), Math.round((size - font.height) / 2) + 1, 0);
   posCache.set(key, out);
   return out;
 }
