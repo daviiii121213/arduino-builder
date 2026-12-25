@@ -12,7 +12,7 @@ import { wordmark } from '../art/ui.js';
 import { t } from '../i18n.js';
 import { Rng, clamp01 } from '../util.js';
 import { requireVehicle } from '../data/vehicles.js';
-import { hasAnySave, mostRecentSlot } from '../career/save.js';
+import { hasAnySave, loadFromSlot, mostRecentSlot } from '../career/save.js';
 import { FONT_TINY } from '../render.js';
 import { chequerDivider, hintBar, listRow, newPrompt, openPrompt, renderPrompt, updatePrompt } from '../ui/widgets.js';
 
@@ -101,7 +101,16 @@ export class MenuScene {
       case 'continue': {
         const slot = mostRecentSlot();
         if (slot === null) return;
-        import('./load.js').then((m) => game.transition(() => game.push(new m.LoadScene(), { autoSlot: slot })));
+        const loaded = loadFromSlot(slot);
+        if (!loaded.ok) {
+          game.audio.sfx.ui('deny');
+          game.toastKey('save.loadFailed', undefined, 'bad');
+          return;
+        }
+        game.profile = loaded.profile;
+        game.slot = slot;
+        if (loaded.repaired) game.toastKey('save.repaired', undefined, 'warning');
+        import('./hub.js').then((m) => game.transition(() => game.push(new m.HubScene())));
         break;
       }
       case 'load':

@@ -10,7 +10,7 @@ export const ACTIONS = [
   'accelerate', 'brake', 'steerLeft', 'steerRight', 'handbrake', 'nitro',
   'shiftUp', 'shiftDown', 'lookBack', 'horn', 'resetCar', 'cameraCycle',
   'uiUp', 'uiDown', 'uiLeft', 'uiRight', 'confirm', 'cancel',
-  'tabPrev', 'tabNext', 'pause', 'map', 'garage', 'photo', 'restart',
+  'tabPrev', 'tabNext', 'pause', 'map', 'garage', 'freeRoam', 'extras', 'photo', 'restart',
 ];
 
 /** Grouped for the settings screen, with the ones that must stay bound. */
@@ -40,6 +40,8 @@ export const ACTION_INFO = [
   { id: 'pause', group: 'interface', essential: true },
   { id: 'map', group: 'interface', essential: false },
   { id: 'garage', group: 'interface', essential: false },
+  { id: 'freeRoam', group: 'interface', essential: false },
+  { id: 'extras', group: 'interface', essential: false },
 ];
 
 export function defaultBindings() {
@@ -67,6 +69,8 @@ export function defaultBindings() {
     pause: ['Escape', ''],
     map: ['KeyM', ''],
     garage: ['KeyG', ''],
+    freeRoam: ['KeyF', ''],
+    extras: ['KeyX', ''],
     photo: ['KeyP', ''],
     restart: ['KeyT', ''],
   };
