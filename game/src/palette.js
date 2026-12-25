@@ -91,9 +91,9 @@ export const UI = {
 };
 
 export const WORLD = {
-  asphalt: rgb(0x3a4050),
-  asphaltDark: rgb(0x2c313e),
-  asphaltWorn: rgb(0x474d5e),
+  asphalt: rgb(0x41454e),
+  asphaltDark: rgb(0x32363e),
+  asphaltWorn: rgb(0x4e525b),
   concrete: rgb(0x767f8e),
   concreteDark: rgb(0x545c69),
   cobble: rgb(0x6a6054),

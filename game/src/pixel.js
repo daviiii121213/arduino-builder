@@ -21,8 +21,10 @@ export function makeCanvas(w, h) {
 
 export class PixelBuffer {
   constructor(w, h) {
-    this.w = w | 0;
-    this.h = h | 0;
+    // A zero-sized buffer cannot become ImageData, and a rounding error
+    // upstream should not take the whole frame down with it.
+    this.w = Math.max(1, w | 0);
+    this.h = Math.max(1, h | 0);
     this.data = new Uint8ClampedArray(this.w * this.h * 4);
   }
   inside(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h; }

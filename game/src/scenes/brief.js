@@ -149,7 +149,7 @@ export class BriefScene {
 
     if (car) {
       const def = requireVehicle(car.vehicleId);
-      r.sprite(carThumb(def, car.appearance, car.blemish, 46), cx + 4, cy);
+      r.sprite(carThumb(def, car.appearance, 46, car.blemish), cx + 4, cy);
       r.text(vehicleName(def), cx + 54, cy + 2, { font: FONT_TINY, color: UI.text });
       r.text(`${t('garage.index')} ${carIndex(car)}`, cx + 54, cy + 11, { font: FONT_TINY, color: UI.amber });
       const h = carHealth(car);

@@ -350,14 +350,28 @@ function paintWear(buf, blem, sil, cx0, cy, L, W, rng) {
 
 // ------------------------------------------------------------------ baking
 
+// Big enough to hold a full field, the traffic's liveries and the menus at
+// once. A sheet is 64 small cells, so a few hundred is a few megabytes.
+const SHEET_CACHE_MAX = 240;
 const sheetCache = new Map();
 const sideCache = new Map();
 export function clearCarCache() { sheetCache.clear(); sideCache.clear(); }
 
-export function getCarSheet(silId, app, blem, variant = 0) {
+/** Both forms are used: a silhouette id, or the vehicle that names one. */
+const silIdOf = (x) => (typeof x === 'string' ? x : x?.silhouette ?? x?.sil ?? 'coupe');
+
+export function getCarSheet(sil_, app, blem, variant = 0) {
+  const silId = silIdOf(sil_);
   const key = `${silId}|${appearanceKey(app)}|${blemishKey(blem ?? cleanBlemish())}|${variant}`;
   const hit = sheetCache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    // Least-recently-used, not first-in-first-out: with a city full of
+    // traffic the working set is larger than any sensible cap, and a FIFO
+    // cache evicts precisely the sheet about to be asked for again.
+    sheetCache.delete(key);
+    sheetCache.set(key, hit);
+    return hit;
+  }
 
   const { day, lamps, brake } = paintCar(silId, app, blem ?? cleanBlemish(), variant);
   const cell = Math.ceil(Math.hypot(day.w, day.h)) + 2;
@@ -376,7 +390,7 @@ export function getCarSheet(silId, app, blem, variant = 0) {
     cell, lengthPx: sil.len, widthPx: sil.wide,
   };
   sheetCache.set(key, built);
-  if (sheetCache.size > 70) sheetCache.delete(sheetCache.keys().next().value);
+  while (sheetCache.size > SHEET_CACHE_MAX) sheetCache.delete(sheetCache.keys().next().value);
   return built;
 }
 
@@ -391,7 +405,8 @@ export function angleCell(heading) {
  * A side view for the garage, the dealer and the menus: a car seen from above
  * tells you nothing about its shape.
  */
-export function getCarSide(silId, app, blem, scale = 2) {
+export function getCarSide(sil_, app, blem, scale = 2) {
+  const silId = silIdOf(sil_);
   const b = blem ?? cleanBlemish();
   const key = `${silId}|${appearanceKey(app)}|${blemishKey(b)}|${scale}`;
   const hit = sideCache.get(key);
@@ -501,9 +516,19 @@ export function getCarSide(silId, app, blem, scale = 2) {
 }
 
 /** The side view fitted into a box, for lists and cards. */
-export function carThumb(silId, app, w, h, blem) {
+/**
+ * A thumbnail that fits a box. Called as carThumb(car, app, size) or
+ * carThumb(car, app, w, h, blem); a single size means a 16:9-ish box, which
+ * is what every list in the interface wants.
+ */
+export function carThumb(sil_, app, w, h, blem) {
+  const silId = silIdOf(sil_);
+  if (h === undefined || typeof h !== 'number') {
+    blem = h;
+    h = Math.max(6, Math.round(w * 0.46));
+  }
   const src = getCarSide(silId, app, blem ?? cleanBlemish(), 1);
-  const out = new PixelBuffer(w, h).toCanvas();
+  const out = new PixelBuffer(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))).toCanvas();
   const ctx = out.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   const scale = Math.max(1, Math.floor(Math.min(w / src.width, h / src.height)));

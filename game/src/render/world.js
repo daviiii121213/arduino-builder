@@ -15,6 +15,7 @@ const NO_BLEMISH = cleanBlemish();
 
 export class WorldRenderer {
   constructor(city) {
+    this.patterns = new Map();
     this.city = city;
     this.layers = [];
     this.lights = [];
@@ -100,7 +101,30 @@ export class WorldRenderer {
       }
       ctx.stroke();
     }
-    // Edges and markings in a second pass, so they sit over every carriageway.
+
+    // A second carriageway pass in texture. A flat stroke reads as a hole in
+    // the map next to textured pavement, and the grain is what tells the eye
+    // how fast the car is going once the road is otherwise featureless.
+    if (z > 0.5) {
+      for (const road of this.city.roads) {
+        if (!this.visible(road, view, pad)) continue;
+        const pattern = this.surfacePattern(ctx, road.surface, z);
+        if (!pattern) continue;
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = pattern;
+        ctx.lineWidth = Math.max(1, road.half * 2 * z - 1);
+        ctx.beginPath();
+        for (let i = 0; i < road.points.length; i++) {
+          const p = road.points[i];
+          if (i === 0) ctx.moveTo(this.sx(p.x), this.sy(p.y));
+          else ctx.lineTo(this.sx(p.x), this.sy(p.y));
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // Edges and markings in a third pass, so they sit over every carriageway.
     for (const road of this.city.roads) {
       if (!this.visible(road, view, pad)) continue;
       if (road.edge !== 'open' && z > 0.34) {
@@ -137,6 +161,33 @@ export class WorldRenderer {
     }
     ctx.lineCap = 'butt';
     ctx.lineJoin = 'miter';
+  }
+
+  /**
+   * A tiled surface texture, aligned to the world rather than the screen so
+   * that it scrolls with the road instead of crawling across it.
+   */
+  surfacePattern(ctx, surface, z) {
+    const kind = surface === 'cobble' ? 'cobble'
+      : surface === 'dirt' ? 'dirt'
+        : surface === 'gravel' ? 'gravel'
+          : surface === 'concrete' ? 'concrete'
+            : surface === 'asphaltWorn' ? 'asphaltWorn'
+              : 'asphalt';
+    let pat = this.patterns.get(kind);
+    if (pat === undefined) {
+      pat = ctx.createPattern(terrainTile(kind, 0), 'repeat');
+      this.patterns.set(kind, pat);
+    }
+    if (!pat) return null;
+    // The pattern's own transform does the scrolling: the alternative is
+    // translating the whole context, which would move the path with it.
+    if (typeof DOMMatrix === 'function') {
+      const ox = (-this.camX * z + VIEW_W / 2) % (TILE * z);
+      const oy = (-this.camY * z + VIEW_H / 2) % (TILE * z);
+      pat.setTransform(new DOMMatrix().translate(ox, oy).scale(z));
+    }
+    return pat;
   }
 
   visible(road, view, pad) {

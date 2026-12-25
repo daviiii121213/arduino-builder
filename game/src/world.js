@@ -1026,11 +1026,33 @@ export function computeSpeedProfile(route, line, p) {
 const SURF_GRIP = { asphalt: 1, asphaltWorn: 0.93, concrete: 0.96, cobble: 0.85, dirt: 0.74, gravel: 0.7, grass: 0.56, sand: 0.5, metal: 0.88 };
 
 /** Nearest route sample to a point, searched in a window around a hint. */
-export function nearestSample(route, px, py, hint, window = 45) {
+/**
+ * The sample a car is at, searched outwards from where it was last frame.
+ *
+ * The window has to stay small. On a tight city loop the far side of a block
+ * is only a few metres away in a straight line, so a wide search happily
+ * snaps a car to the opposite carriageway — which reads as an enormous jump
+ * in progress and hands out checkpoints nobody drove to. A car covers about
+ * one sample per frame at racing speed, so a handful either side is plenty;
+ * the search widens only when the car is genuinely nowhere near the route.
+ */
+export function nearestSample(route, px, py, hint, window = 12) {
   const n = route.count;
-  let best = hint, bestD = Infinity;
-  for (let k = -window; k <= window; k++) {
-    const i = route.closed ? ((hint + k) % n + n) % n : clamp(hint + k, 0, n - 1);
+  const scan = (w) => {
+    let best = hint, bestD = Infinity;
+    for (let k = -w; k <= w; k++) {
+      const i = route.closed ? ((hint + k) % n + n) % n : clamp(hint + k, 0, n - 1);
+      const d = (route.x[i] - px) ** 2 + (route.y[i] - py) ** 2;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return { best, bestD };
+  };
+  const near = scan(window);
+  // Within a road's width of the route: the local answer is the right one.
+  if (near.bestD < (route.half[near.best] * 2.5) ** 2) return near.best;
+  // Properly lost — off the route entirely — so look across the whole thing.
+  let best = near.best, bestD = near.bestD;
+  for (let i = 0; i < n; i++) {
     const d = (route.x[i] - px) ** 2 + (route.y[i] - py) ** 2;
     if (d < bestD) { bestD = d; best = i; }
   }

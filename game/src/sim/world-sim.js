@@ -239,12 +239,18 @@ export class Collisions {
 
 export const CAMERA_MODES = ['chase', 'wide', 'close', 'cinematic'];
 
+/**
+ * How much of the city fits on screen. The virtual screen is 512x288 and a
+ * car is about 45 world pixels long, so these numbers are chosen to leave
+ * enough road ahead to read a corner before arriving at it; the view widens
+ * with speed for the same reason.
+ */
 function zoomFor(mode, speed) {
   switch (mode) {
-    case 'wide': return lerp(1.5, 1.05, clamp01(speed / 70));
-    case 'close': return lerp(2.6, 1.9, clamp01(speed / 70));
-    case 'cinematic': return lerp(2.1, 1.35, clamp01(speed / 70));
-    default: return lerp(2.2, 1.35, clamp01(speed / 70));
+    case 'wide': return lerp(0.85, 0.6, clamp01(speed / 70));
+    case 'close': return lerp(1.5, 1.05, clamp01(speed / 70));
+    case 'cinematic': return lerp(1.2, 0.8, clamp01(speed / 70));
+    default: return lerp(1.25, 0.8, clamp01(speed / 70));
   }
 }
 
@@ -662,6 +668,7 @@ const PAINTS_BY_KIND = {
 
 export class Traffic {
   constructor(city, config, seed = 't') {
+    this.liveries = new Map();
     this.city = city;
     this.config = config;
     this.rng = new Rng(seed);
@@ -773,14 +780,30 @@ export class Traffic {
     return this.rng.pickWeighted(TRAFFIC_KINDS, w);
   }
 
+  /**
+   * Civilians draw from a fixed set of liveries per kind rather than a fresh
+   * random one each spawn. Each distinct appearance costs a baked 64-angle
+   * sprite sheet, so a city whose every car is unique spends the whole frame
+   * re-baking sheets; a dozen liveries look just as varied in traffic.
+   */
   paintFor(kind) {
-    const a = defaultAppearance();
-    a.paint = this.rng.pick(PAINTS_BY_KIND[kind] ?? PAINTS_BY_KIND.cityCar);
-    a.paintSecondary = 'graphite';
-    a.wheel = this.rng.pick(['steel', 'hubcap', 'fivespoke']);
-    a.tint = this.rng.range(0.2, 0.45);
-    if (kind === 'taxi') a.decal = 'checker';
-    return a;
+    let pool = this.liveries.get(kind);
+    if (!pool) {
+      pool = [];
+      const rng = new Rng(`livery:${kind}`);
+      const paints = PAINTS_BY_KIND[kind] ?? PAINTS_BY_KIND.cityCar;
+      for (let i = 0; i < Math.min(6, paints.length * 2); i++) {
+        const a = defaultAppearance();
+        a.paint = paints[i % paints.length];
+        a.paintSecondary = 'graphite';
+        a.wheel = ['steel', 'hubcap', 'fivespoke'][i % 3];
+        a.tint = [0.2, 0.3, 0.4][i % 3];
+        if (kind === 'taxi') a.decal = 'checker';
+        pool.push(a);
+      }
+      this.liveries.set(kind, pool);
+    }
+    return this.rng.pick(pool);
   }
 
   applyPose(car, road, x, y, heading) {

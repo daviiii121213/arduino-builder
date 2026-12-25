@@ -241,7 +241,7 @@ export class AiDriver {
     const route = this.route;
     const n = route.count;
     const per = this.p;
-    this.sampleIndex = nearestSample(route, car.x, car.y, this.sampleIndex, 45);
+    this.sampleIndex = nearestSample(route, car.x, car.y, this.sampleIndex, 12);
 
     // Pace variation: how consistent this driver is, in one number.
     this.paceTimer -= dt;
@@ -573,12 +573,29 @@ export class RaceDirector {
     }
   }
 
+  /** Arc length measured forward from the start line. */
+  fromStart(arc) {
+    const route = this.track.route;
+    const base = route.arc[this.track.startIndex];
+    if (!route.closed) return arc;
+    const d = arc - base;
+    return d >= 0 ? d : d + route.length;
+  }
+
   trackProgress(e, dt, racing) {
     const route = this.track.route;
     const n = route.count;
     const prevIndex = e.sampleIndex;
-    e.sampleIndex = nearestSample(route, e.car.x, e.car.y, e.sampleIndex, 45);
-    e.lapProgress = route.arc[e.sampleIndex];
+    e.sampleIndex = nearestSample(route, e.car.x, e.car.y, e.sampleIndex, 12);
+    // Progress is measured from the start line, not from wherever the
+    // route's own array happens to begin. A car sitting on the grid is just
+    // behind the line, so without this it reads as almost a full lap ahead.
+    e.lapProgress = this.fromStart(route.arc[e.sampleIndex]);
+    // On the grid nobody has crossed the line yet, so a car a few metres
+    // behind it should read as behind, not as a lap ahead.
+    if (e.lap === 0 && e.nextCheckpoint === 0 && e.lapProgress > route.length * 0.6) {
+      e.lapProgress -= route.length;
+    }
     e.totalProgress = e.lap * route.length + e.lapProgress;
 
     // Wrong way: the car's heading against the route's.
@@ -595,7 +612,12 @@ export class RaceDirector {
       const passed = route.closed
         ? passedWrapped(prevIndex, e.sampleIndex, wantIdx, n)
         : e.sampleIndex >= wantIdx;
-      if (passed) {
+      // Index order alone is not enough: the car has to have been near the
+      // gate. Without this a snap across a block counts as a checkpoint.
+      const gx = route.x[wantIdx];
+      const gy = route.y[wantIdx];
+      const reach = Math.max(route.half[wantIdx] * 3, 260);
+      if (passed && (e.car.x - gx) ** 2 + (e.car.y - gy) ** 2 < reach * reach) {
         e.nextCheckpoint++;
         if (e.isPlayer) this.events.push({ kind: 'checkpoint', entrantId: e.id, value: e.nextCheckpoint });
         if (e.nextCheckpoint >= cps.length) {

@@ -15,10 +15,13 @@ import { brakeBand } from '../sim/vehicle.js';
 import { clamp, clamp01, gapTime, lapTime, lerp } from '../util.js';
 import { bar, panel } from './widgets.js';
 
-const DIAL_SIZE = 74;
+const DIAL_SIZE = 88;
 const DIAL_MAX = 260;
-const START_ANGLE = Math.PI * 0.78;
-const SWEEP = Math.PI * 1.44;
+// Opens 90 degrees at the bottom and is symmetric about straight up, so
+// half scale points at twelve o'clock. The sweep is as wide as it can be
+// without the three-digit numbers touching each other at this radius.
+const START_ANGLE = Math.PI * 0.75;
+const SWEEP = Math.PI * 1.5;
 
 let faceCache = null;
 
@@ -63,12 +66,17 @@ function dialFace() {
   // Numbers are drawn with the real typeface, so they match the rest of the
   // interface rather than being a second, hand-made set of digits.
   const ctx = out.getContext('2d');
-  const numR = tickR - 11;
+  // Every twenty is numbered. Side by side they would not fit at this size,
+  // so the forties sit on the outer ring, picked out brighter for counting
+  // by, and the twenties between them on an inner one. Two rings is how a
+  // real instrument solves the same problem.
+  const outerR = tickR - 8;
+  const innerR = tickR - 18;
   for (let v = 0; v <= DIAL_MAX; v += 20) {
     const ang = START_ANGLE + (v / DIAL_MAX) * SWEEP;
-    const nx = c + Math.cos(ang) * numR;
-    const ny = c + Math.sin(ang) * numR;
-    drawTiny(ctx, String(v), nx, ny, v >= 220 ? UI.red : UI.textDim);
+    const nr = v % 40 === 0 ? outerR : innerR;
+    drawTiny(ctx, String(v), c + Math.cos(ang) * nr, c + Math.sin(ang) * nr,
+      v >= 220 ? UI.red : v % 40 === 0 ? UI.text : UI.textDim);
   }
   faceCache = out;
   return out;
@@ -104,7 +112,7 @@ export function drawSpeedometer(r, x, y, speed, gear, gearCount, rpmFraction, re
 
   const shown = clamp(speed, 0, DIAL_MAX);
   const ang = START_ANGLE + (shown / DIAL_MAX) * SWEEP;
-  const len = DIAL_SIZE / 2 - 8;
+  const len = DIAL_SIZE / 2 - 10;
   // The needle: a tapered line with a counterweight behind the pivot.
   const ctx = r.ctx;
   ctx.strokeStyle = `rgb(${UI.red[0]},${UI.red[1]},${UI.red[2]})`;
@@ -116,20 +124,23 @@ export function drawSpeedometer(r, x, y, speed, gear, gearCount, rpmFraction, re
   r.circle(cx, cy, 4, rgb(0x1b2232));
   r.circle(cx, cy, 3, rgb(0x3a4458));
 
-  // Gear in the centre of the dial. A five-speed car never shows a sixth.
+  // The middle of the dial carries the gear and the digital speed, stacked
+  // and kept well inside the ring of numbers so the two never collide.
   const label = reverse ? t('hud.reverse') : String(clamp(gear, 1, gearCount));
-  r.text(label, cx, cy + 9, { align: 'center', scale: 2, color: UI.text, shadow: UI.ink });
-  r.text(`${Math.round(speed)}`, cx, cy - 20, { align: 'center', color: UI.amber });
-  r.text(t('hud.speedUnit'), cx, cy - 11, { align: 'center', font: FONT_TINY, color: UI.textFaint });
+  r.rect(cx - 13, cy - 16, 26, 15, UI.ink, 0.5);
+  r.text(label, cx, cy - 16, { align: 'center', scale: 2, color: UI.text, shadow: UI.ink });
+  r.rect(cx - 17, cy + 6, 34, 11, UI.ink, 0.5);
+  r.text(`${Math.round(speed)}`, cx, cy + 7, { align: 'center', color: UI.amber });
+  r.text(t('hud.speedUnit'), cx, cy + 18, { align: 'center', font: FONT_TINY, color: UI.textFaint });
 
-  // The gear ladder: one pip per gear this car actually has.
-  const pips = gearCount;
+  // The gear ladder: one pip per gear this car actually has, so a five-speed
+  // never shows a sixth.
   const pw = 4;
-  const total = pips * (pw + 1) - 1;
-  for (let i = 0; i < pips; i++) {
+  const total = gearCount * (pw + 1) - 1;
+  for (let i = 0; i < gearCount; i++) {
     const px = Math.round(cx - total / 2 + i * (pw + 1));
     const on = i + 1 === gear && !reverse;
-    r.rect(px, cy + 22, pw, 2, on ? UI.amber : UI.panelHi);
+    r.rect(px, cy + 27, pw, 2, on ? UI.amber : UI.panelHi);
   }
 }
 

@@ -291,7 +291,7 @@ export class GarageScene {
       listRow(r, x + 4, ly, w - 10, 22, { selected: on });
       if (item.car) {
         const def = requireVehicle(item.car.vehicleId);
-        r.sprite(carThumb(def, item.car.appearance, item.car.blemish, 20), x + 7, ly + 1);
+        r.sprite(carThumb(def, item.car.appearance, 20, item.car.blemish), x + 7, ly + 1);
         r.text(vehicleName(def), x + 32, ly + 2, { font: FONT_TINY, color: on ? UI.text : UI.textDim });
         r.text(`${t('garage.index')} ${carIndex(item.car)} · ${say(requireGarage(item.car.garageId).name)}`,
           x + 32, ly + 11, { font: FONT_TINY, color: UI.textFaint });
@@ -458,7 +458,7 @@ export class GarageScene {
       const price = purchasePrice(def.id, p.category);
       const owned = p.cars.some((c) => c.vehicleId === def.id);
       listRow(r, x + 4, ly, w - 10, 22, { selected: on });
-      r.sprite(carThumb(def, def.stock ?? {}, null, 20), x + 7, ly + 1);
+      r.sprite(carThumb(def, def.stock ?? {}, 20), x + 7, ly + 1);
       r.text(vehicleName(def), x + 32, ly + 2, { font: FONT_TINY, color: on ? UI.text : UI.textDim });
       r.text(`${def.class.toUpperCase()} · ${def.physics.drivetrain.toUpperCase()} · ${Math.round(def.physics.powerKw * 1.341)} hp`,
         x + 32, ly + 11, { font: FONT_TINY, color: UI.textFaint });

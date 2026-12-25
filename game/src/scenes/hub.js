@@ -221,7 +221,7 @@ export class HubScene {
     panel(r, cx0, cy0, 220, r.h - cy0 - 26, { fill: UI.panelAlt, accent: UI.cyan });
     if (car) {
       const def = requireVehicle(car.vehicleId);
-      r.sprite(carThumb(def, car.appearance, car.blemish, 54), cx0 + 4, cy0 + 4);
+      r.sprite(carThumb(def, car.appearance, 54, car.blemish), cx0 + 4, cy0 + 4);
       r.text(vehicleName(def), cx0 + 62, cy0 + 4, { color: UI.text });
       r.text(`${t('garage.index')} ${carIndex(car)}`, cx0 + 62, cy0 + 14, { font: FONT_TINY, color: UI.amber });
       const h = carHealth(car);

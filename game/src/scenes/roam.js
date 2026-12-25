@@ -118,7 +118,7 @@ export class FreeRoamScene {
     this.world.draw(r, {});
     const car = this.sim;
 
-    drawSpeedometer(r, r.w - 80, r.h - 90, car.speedKmh, car.gear, car.gearCount, car.rpmFraction, car.vLong < -0.5);
+    drawSpeedometer(r, r.w - 92, r.h - 102, car.speedKmh, car.gear, car.gearCount, car.rpmFraction, car.vLong < -0.5);
     const bx = 6;
     let by = r.h - 70;
     if (car.physics.nitroCapacity > 0) {
