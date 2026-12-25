@@ -135,6 +135,54 @@ const ACCENTED = {
   'ú': ['u', 'acute'], 'û': ['u', 'circ'], 'ü': ['u', 'diaer'],
 };
 
+
+/**
+ * The small face.
+ *
+ * Squeezing the big face down never worked — the rows that carry a letter's
+ * identity are exactly the ones a proportional squash throws away. This is a
+ * separate 3x5 table, drawn to be read at label size. It is uppercase only;
+ * lowercase borrows the capital, which is right for an interface that is
+ * uppercase anyway, and accents become a single mark on the row above.
+ */
+const TINY = {
+  A: ['.#.', '#.#', '###', '#.#', '#.#'], B: ['##.', '#.#', '##.', '#.#', '##.'],
+  C: ['.##', '#..', '#..', '#..', '.##'], D: ['##.', '#.#', '#.#', '#.#', '##.'],
+  E: ['###', '#..', '##.', '#..', '###'], F: ['###', '#..', '##.', '#..', '#..'],
+  G: ['.##', '#..', '#.#', '#.#', '.##'], H: ['#.#', '#.#', '###', '#.#', '#.#'],
+  I: ['###', '.#.', '.#.', '.#.', '###'], J: ['..#', '..#', '..#', '#.#', '.#.'],
+  K: ['#.#', '#.#', '##.', '#.#', '#.#'], L: ['#..', '#..', '#..', '#..', '###'],
+  M: ['#.#', '###', '###', '#.#', '#.#'], N: ['#.#', '###', '###', '###', '#.#'],
+  O: ['.#.', '#.#', '#.#', '#.#', '.#.'], P: ['##.', '#.#', '##.', '#..', '#..'],
+  Q: ['.#.', '#.#', '#.#', '##.', '.##'], R: ['##.', '#.#', '##.', '#.#', '#.#'],
+  S: ['.##', '#..', '.#.', '..#', '##.'], T: ['###', '.#.', '.#.', '.#.', '.#.'],
+  U: ['#.#', '#.#', '#.#', '#.#', '.#.'], V: ['#.#', '#.#', '#.#', '#.#', '.#.'],
+  W: ['#.#', '#.#', '###', '###', '#.#'], X: ['#.#', '#.#', '.#.', '#.#', '#.#'],
+  Y: ['#.#', '#.#', '.#.', '.#.', '.#.'], Z: ['###', '..#', '.#.', '#..', '###'],
+  0: ['.#.', '#.#', '#.#', '#.#', '.#.'], 1: ['.#.', '##.', '.#.', '.#.', '###'],
+  2: ['##.', '..#', '.#.', '#..', '###'], 3: ['##.', '..#', '.#.', '..#', '##.'],
+  4: ['#.#', '#.#', '###', '..#', '..#'], 5: ['###', '#..', '##.', '..#', '##.'],
+  6: ['.##', '#..', '###', '#.#', '.#.'], 7: ['###', '..#', '.#.', '.#.', '.#.'],
+  8: ['.#.', '#.#', '.#.', '#.#', '.#.'], 9: ['.#.', '#.#', '###', '..#', '##.'],
+  ' ': ['..', '..', '..', '..', '..'],
+  '.': ['...', '...', '...', '...', '.#.'], ',': ['...', '...', '...', '.#.', '#..'],
+  ':': ['...', '.#.', '...', '.#.', '...'], ';': ['...', '.#.', '...', '.#.', '#..'],
+  '!': ['.#.', '.#.', '.#.', '...', '.#.'], '?': ['##.', '..#', '.#.', '...', '.#.'],
+  '-': ['...', '...', '###', '...', '...'], '+': ['...', '.#.', '###', '.#.', '...'],
+  '/': ['..#', '..#', '.#.', '#..', '#..'], '%': ['#.#', '..#', '.#.', '#..', '#.#'],
+  '(': ['..#', '.#.', '.#.', '.#.', '..#'], ')': ['#..', '.#.', '.#.', '.#.', '#..'],
+  '[': ['.##', '.#.', '.#.', '.#.', '.##'], ']': ['##.', '.#.', '.#.', '.#.', '##.'],
+  '<': ['..#', '.#.', '#..', '.#.', '..#'], '>': ['#..', '.#.', '..#', '.#.', '#..'],
+  '=': ['...', '###', '...', '###', '...'], '·': ['...', '...', '.#.', '...', '...'],
+  '°': ['##.', '##.', '...', '...', '...'], '_': ['...', '...', '...', '...', '###'],
+  "'": ['.#.', '.#.', '...', '...', '...'], '"': ['#.#', '#.#', '...', '...', '...'],
+  '*': ['#.#', '.#.', '###', '.#.', '#.#'], '#': ['#.#', '###', '#.#', '###', '#.#'],
+  '|': ['.#.', '.#.', '.#.', '.#.', '.#.'], '\\': ['#..', '#..', '.#.', '..#', '..#'],
+};
+
+/** In the small face an accent is one mark on the row above the letter. */
+const TINY_MARK = { acute: '..#', grave: '#..', circ: '.#.', tilde: '###', diaer: '#.#' };
+
 const CELL_W = 5;
 const CELL_H = 9;
 
@@ -177,12 +225,8 @@ function buildTable() {
   for (const [ch, rows] of Object.entries(DIGITS)) g.set(ch, buildGlyph(rows, 2));
   for (const [ch, def] of Object.entries(LOWER)) g.set(ch, buildGlyph(def.rows, def.top));
   for (const [ch, def] of Object.entries(PUNCT)) g.set(ch, buildGlyph(def.rows, def.top, def.w));
-  // Cedilla: a C or c with a tail hanging into the descender row.
-  const cTail = (base) => {
-    const pix = base.pix.slice();
-    pix.push([2, 8], [1, 8]);
-    return { pix, w: base.w, adv: base.adv };
-  };
+  // Cedilla: a C with a tail hanging into the descender row.
+  const cTail = (base) => ({ pix: [...base.pix, [2, 8], [1, 8]], w: base.w, adv: base.adv });
   g.set('Ç', cTail(g.get('C')));
   g.set('ç', cTail(g.get('c')));
   for (const [ch, [base, mark]] of Object.entries(ACCENTED)) {
@@ -192,22 +236,40 @@ function buildTable() {
   return g;
 }
 
+/** The small table, built the same way but from the 3x5 shapes. */
+function buildTinyTable() {
+  const g = new Map();
+  for (const [ch, rows] of Object.entries(TINY)) g.set(ch, buildGlyph(rows, 1, ch === ' ' ? 2 : undefined));
+  // Lowercase borrows the capital: the interface is uppercase anyway, and a
+  // legible capital beats an illegible three-pixel lowercase.
+  for (const ch of 'abcdefghijklmnopqrstuvwxyz') {
+    const up = g.get(ch.toUpperCase());
+    if (up) g.set(ch, up);
+  }
+  const mark = (base, rows) => {
+    const pix = base.pix.slice();
+    for (let c = 0; c < rows.length; c++) if (rows[c] === '#') pix.push([c, 0]);
+    return { pix, w: base.w, adv: base.adv };
+  };
+  const cTail = (base) => ({ pix: [...base.pix, [1, 6]], w: base.w, adv: base.adv });
+  g.set('Ç', cTail(g.get('C')));
+  g.set('ç', cTail(g.get('C')));
+  for (const [ch, [baseCh, markId]] of Object.entries(ACCENTED)) {
+    const b = g.get(baseCh.toUpperCase()) ?? g.get(baseCh);
+    if (b) g.set(ch, mark(b, TINY_MARK[markId]));
+  }
+  return g;
+}
+
 const GLYPHS = buildTable();
+const TINY_GLYPHS = buildTinyTable();
 
 /**
- * A font is a cell size plus an optional vertical squeeze. The tiny face drops
- * the two accent rows and compresses the letter to five rows, which is enough
- * for labels and keeps dense screens readable.
+ * A font is a glyph table plus a cell size. The two faces are drawn
+ * separately rather than scaled from one another.
  */
-export const FONT_MAIN = { id: 'main', cellW: CELL_W, cellH: CELL_H, height: CELL_H, tiny: false };
-export const FONT_TINY = { id: 'tiny', cellW: CELL_W, cellH: 7, height: 7, tiny: true };
-
-/** Tiny face: squashes the 9-row cell to 7 by dropping two interior rows. */
-function tinyRow(y) {
-  if (y <= 1) return y;          // accents stay
-  if (y <= 7) return 2 + Math.round(((y - 2) * 4) / 5);
-  return 6;                      // descender
-}
+export const FONT_MAIN = { id: 'main', cellW: CELL_W, height: CELL_H, table: GLYPHS };
+export const FONT_TINY = { id: 'tiny', cellW: 3, height: 7, table: TINY_GLYPHS };
 
 const atlasCache = new Map();
 
@@ -221,18 +283,14 @@ function getAtlas(font, colour) {
   const hit = atlasCache.get(key);
   if (hit) return hit;
 
-  const chars = [...GLYPHS.keys()];
-  const cellW = font.cellW + 1;
+  const chars = [...font.table.keys()];
+  const cellW = font.cellW + 2;
   const cellH = font.height;
   const buf = new PixelBuffer(cellW * chars.length, cellH);
   const index = new Map();
   chars.forEach((ch, i) => {
     index.set(ch, i);
-    const glyph = GLYPHS.get(ch);
-    for (const [px, py] of glyph.pix) {
-      const y = font.tiny ? tinyRow(py) : py;
-      buf.set(i * cellW + px, y, colour);
-    }
+    for (const [px, py] of font.table.get(ch).pix) buf.set(i * cellW + px, py, colour);
   });
   const built = { canvas: buf.toCanvas(), cellW, cellH, index };
   atlasCache.set(key, built);
@@ -244,9 +302,8 @@ function getAtlas(font, colour) {
 export function clearFontCache() { atlasCache.clear(); }
 
 export function glyphAdvance(font, ch) {
-  const g = GLYPHS.get(ch);
-  if (!g) return font.cellW + 1;
-  return font.tiny ? Math.max(2, g.adv - 1) : g.adv;
+  const g = font.table.get(ch);
+  return g ? g.adv : font.cellW + 1;
 }
 
 export function measureText(font, text, spacing = 0) {
