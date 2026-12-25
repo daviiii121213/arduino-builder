@@ -78,7 +78,7 @@ export const TRACKS = [
       pt: 'Cercas vivas, lombadas cegas e nenhuma zebra para se apoiar.' },
   },
   {
-    id: 'tk_yard', name: { en: 'The Old Yard', pt: 'O Pátio Velho' },
+    id: 'tk_yard', parScale: 1.15, name: { en: 'The Old Yard', pt: 'O Pátio Velho' },
     region: 'rural', closed: false, difficulty: 3,
     junctions: ['ru_2', 'ru_farm', 'ru_3'],
     startAt: 0.02, pitAt: null, pitSide: 1,
@@ -86,7 +86,7 @@ export const TRACKS = [
       pt: 'O ramal de cascalho pelos campos. Tudo que você sabe sobre aderência está errado aqui.' },
   },
   {
-    id: 'tk_corran_climb', name: { en: 'Corran Climb', pt: 'Subida de Corran' },
+    id: 'tk_corran_climb', parScale: 2.1, name: { en: 'Corran Climb', pt: 'Subida de Corran' },
     region: 'mountain', closed: false, difficulty: 4,
     junctions: ['mt_0', 'mt_10'],
     startAt: 0.01, pitAt: null, pitSide: 1,
@@ -94,7 +94,7 @@ export const TRACKS = [
       pt: 'Seis curvas fechadas e duzentos metros de subida, rocha de um lado e nada do outro.' },
   },
   {
-    id: 'tk_corran_descent', name: { en: 'Corran Descent', pt: 'Descida de Corran' },
+    id: 'tk_corran_descent', parScale: 2.1, name: { en: 'Corran Descent', pt: 'Descida de Corran' },
     region: 'mountain', closed: false, difficulty: 4, reverse: true,
     junctions: ['mt_10', 'mt_0'],
     startAt: 0.01, pitAt: null, pitSide: 1,
@@ -110,7 +110,7 @@ export const TRACKS = [
       pt: 'Metade do anel viário, no talo. O único lugar da cidade onde velocidade final significa algo.' },
   },
   {
-    id: 'tk_crosscity', name: { en: 'Cross-City Run', pt: 'Travessia da Cidade' },
+    id: 'tk_crosscity', parScale: 1.2, name: { en: 'Cross-City Run', pt: 'Travessia da Cidade' },
     region: 'downtown', closed: false, difficulty: 4,
     junctions: ['hb_0', 'dt_3_1', 'nd_0_0'],
     startAt: 0.01, pitAt: 0.45, pitSide: 1,

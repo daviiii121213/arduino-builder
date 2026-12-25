@@ -150,7 +150,7 @@ export const EVENTS = [
     category: 2, entryFee: 1800, fieldSize: 6, traffic: 0.6, allowPits: false,
     weather: { kind: 'dry' }, hour: 14,
     requirements: { minIndex: 420 }, unlock: [{ kind: 'category', value: 2 }],
-    medals: SPEED([170, 200, 225, 245]),
+    medals: SPEED([125, 145, 165, 185]),
     rewards: { win: 12000, podium: 6500, finish: 2800, medal: [800, 1600, 3200, 6400] },
     blurb: { en: 'Half the ring road. The medal is a speed, not a position — get it wound up.',
       pt: 'Metade do anel. A medalha é velocidade, não posição — enrole tudo.' },
@@ -241,7 +241,7 @@ export const EVENTS = [
   {
     id: 'ev_grand_tour', name: { en: 'Harbor Grand Tour', pt: 'Grande Volta de Vale Harbor' },
     subtitle: { en: 'Every district, one lap', pt: 'Cada distrito, uma volta' },
-    kind: 'endurance', trackId: 'tk_grand_tour', laps: 2, hub: 'lm_hub_ring',
+    kind: 'endurance', trackId: 'tk_grand_tour', laps: 1, hub: 'lm_hub_ring',
     category: 4, entryFee: 6000, fieldSize: 8, traffic: 1, allowPits: true,
     weather: { kind: 'random' }, hour: 11,
     requirements: { minIndex: 640 }, unlock: [{ kind: 'category', value: 4 }],
@@ -253,7 +253,7 @@ export const EVENTS = [
   {
     id: 'ev_crown_final', name: { en: 'The Harbor Crown', pt: 'A Coroa de Vale Harbor' },
     subtitle: { en: 'The decider', pt: 'A decisão' },
-    kind: 'circuit', trackId: 'tk_grand_tour', laps: 3, hub: 'lm_hub_ring',
+    kind: 'circuit', trackId: 'tk_grand_tour', laps: 2, hub: 'lm_hub_ring',
     category: 4, entryFee: 8000, fieldSize: 8, traffic: 0.8, allowPits: true,
     weather: { kind: 'random' }, hour: 16,
     requirements: { minIndex: 680 }, unlock: [{ kind: 'event', eventId: 'ev_grand_tour' }],

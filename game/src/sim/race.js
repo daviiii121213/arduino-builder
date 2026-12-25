@@ -108,20 +108,29 @@ export function parLapTime(tr, index) {
   const hit = parCache.get(key);
   if (hit !== undefined) return hit;
   const k = clamp(index / 1000, 0.05, 1);
+  // Built the same way the drivers' own plans are, including the same
+  // allowance for what a tyre really delivers. A par time derived from the
+  // paper grip figure is a time nobody can match, which makes every medal
+  // on a timed event unreachable.
   const speeds = computeSpeedProfile(tr.route, tr.line, {
-    grip: 0.95 + k * 0.6,
+    grip: (0.95 + k * 0.6) * 0.82,
     downforcePerKg: k * k * 0.00035,
-    accel: 4.4 + k * 9,
-    brake: 9 + k * 9,
+    accel: (4.4 + k * 9) * 0.8,
+    brake: (9 + k * 9) * 0.62,
     topSpeed: 40 + k * 38,
-    commitment: 0.97,
+    commitment: 0.95,
   });
   const ds = (tr.route.length / tr.route.count) / PX_PER_M;
   let time = 0;
   for (let i = 0; i < tr.route.count; i++) time += ds / Math.max(3, speeds[i]);
-  // The kinematic model knows nothing about slipstream or nitrous, so it
-  // lands slow against what a strong driver really laps in.
-  time *= 0.88;
+  // A kinematic model still flatters a real lap: it never misses an apex,
+  // never queues behind traffic and never has to recover from anything.
+  // The factor is set from measured laps across every layout in the game.
+  time *= 1.18;
+  // A layout may be slower than its geometry alone suggests — a climb, a
+  // loose surface, a route through the city's traffic — so each one can
+  // carry its own correction rather than the model being bent to fit.
+  time *= tr.def.parScale ?? 1;
   parCache.set(key, time);
   return time;
 }
@@ -689,12 +698,19 @@ export class RaceDirector {
       const passed = route.closed
         ? passedWrapped(prevIndex, e.sampleIndex, wantIdx, n)
         : e.sampleIndex >= wantIdx;
-      // Index order alone is not enough: the car has to have been near the
-      // gate. Without this a snap across a block counts as a checkpoint.
+      // Index order alone is not enough: a car that snaps to the far side
+      // of a block would collect a gate it never drove to. But the check
+      // cannot be proximity alone either — miss the window once and the
+      // gate becomes uncollectable, and the event can never be finished.
+      // So: near the gate, or demonstrably past it and still on the route.
       const gx = route.x[wantIdx];
       const gy = route.y[wantIdx];
-      const reach = Math.max(route.half[wantIdx] * 3, 260);
-      if (passed && (e.car.x - gx) ** 2 + (e.car.y - gy) ** 2 < reach * reach) {
+      const reach = Math.max(route.half[wantIdx] * 4, 320);
+      const near = (e.car.x - gx) ** 2 + (e.car.y - gy) ** 2 < reach * reach;
+      const beyond = !route.closed && e.sampleIndex > wantIdx
+        && Math.abs(lateralOffset(route, e.sampleIndex, e.car.x, e.car.y))
+          < route.half[e.sampleIndex] * 2;
+      if (passed && (near || beyond)) {
         e.nextCheckpoint++;
         if (e.isPlayer) this.events.push({ kind: 'checkpoint', entrantId: e.id, value: e.nextCheckpoint });
         if (e.nextCheckpoint >= cps.length) {
@@ -702,6 +718,21 @@ export class RaceDirector {
           this.completeLap(e);
         }
       }
+    }
+
+    // A car can be hopelessly lost without ever being stationary: driving
+    // in circles in a car park off the side of the road keeps the stall
+    // timer at zero for ever. Being far from the carriageway for a while is
+    // its own reason to be put back on it.
+    const lat = Math.abs(lateralOffset(route, e.sampleIndex, e.car.x, e.car.y));
+    if (lat > route.half[e.sampleIndex] * 2.2) {
+      e.offTrackTimer += dt;
+      if ((!e.isPlayer || this.autopilot) && e.offTrackTimer > 5) {
+        this.recoverToTrack(e);
+        e.offTrackTimer = 0;
+      }
+    } else {
+      e.offTrackTimer = Math.max(0, e.offTrackTimer - dt * 2);
     }
 
     // Track recovery, so a stranded car cannot hold up a whole event.

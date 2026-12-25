@@ -8,6 +8,7 @@ p.on('pageerror', e => errs.push(e.message));
 await p.goto('http://127.0.0.1:8099/game/dist/index.html');
 await p.waitForTimeout(9000);
 const only = process.argv[2] ? process.argv[2].split(',') : null;
+await p.evaluate((v) => { window.__verbose = v; }, !!process.env.VERBOSE);
 const rows = await p.evaluate((only) => {
   const g = window.__game, M = window.__mods;
   const out = [];
@@ -46,8 +47,20 @@ const rows = await p.evaluate((only) => {
       d.setAutopilot(auto);
       const budget = 120 * 60 * 30;
       let steps = 0;
-      while (d.phase !== 'finished' && steps < budget) { d.update(1 / 120, null); steps++; }
+      const diary = [];
+      while (d.phase !== 'finished' && steps < budget) {
+        d.update(1 / 120, null);
+        steps++;
+        if (window.__verbose && steps % (120 * 15) === 0) {
+          const e = d.player ?? d.entrants[0];
+          diary.push(`${Math.round(d.clock)}s idx${e.sampleIndex} lap${e.lap} cp${e.nextCheckpoint} ` +
+            `${Math.round(e.car.speedKmh)}km/h lat${Math.round(M.lateralOffset(track.route, e.sampleIndex, e.car.x, e.car.y))} ` +
+            `half${Math.round(track.route.half[e.sampleIndex])} rec${e.recoveries} stuck${e.stalledTimer.toFixed(1)}`);
+        }
+      }
+      if (window.__verbose) out.diary = diary;
       const st = d.standings();
+      if (window.__verbose) out.push({ id: ev.id, diary });
       out.push({ id: ev.id, laps: ev.laps, phase: d.phase, clock: Math.round(d.clock),
         finished: st.filter(e => e.finished && !e.dnf).length, of: st.length,
         lapsDone: st.map(e => e.lap).join(''),
@@ -63,6 +76,7 @@ const rows = await p.evaluate((only) => {
 const pad = (v, n) => String(v).padStart(n);
 console.log(`${'event'.padEnd(20)}${pad('laps',5)}${pad('phase',10)}${pad('clock',6)}${pad('fin',5)}${pad('lapsDone',10)}${pad('win',6)}${pad('fast',7)}${pad('par',6)}${pad('pit',4)}${pad('rec',5)}  medal`);
 for (const r of rows) {
+  if (r.diary) { console.log(r.id); r.diary.forEach(l => console.log('   ' + l)); continue; }
   if (r.error) { console.log(`${r.id.padEnd(20)}  ERROR ${r.error}`); continue; }
   console.log(`${r.id.padEnd(20)}${pad(r.laps,5)}${pad(r.phase,10)}${pad(r.clock,6)}${pad(r.finished + '/' + r.of,5)}${pad(r.lapsDone,10)}${pad(r.winner,6)}${pad(r.fastest,7)}${pad(r.par,6)}${pad(r.pits,4)}${pad(r.recoveries,5)}  ${r.medal}`);
 }
