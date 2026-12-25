@@ -1,0 +1,12 @@
+{
+  "name": "asphalt-inheritance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node game/build.mjs",
+    "dev": "node game/build.mjs --dev"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const url = process.argv[2];
+const waitMs = Number(process.argv[3] ?? 60000);
+const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const page = await browser.newPage({ viewport: { width: 1400, height: 500 } });
+const errs = [];
+page.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n')));
+page.on('console', (m) => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
+await page.goto(url, { waitUntil: 'commit', timeout: 60000 }).catch((e) => console.log('goto', e.message));
+await page.waitForFunction(() => document.title.includes('READY'), { timeout: waitMs }).catch(() => console.log('[timed out]'));
+console.log(await page.evaluate(() => document.getElementById('out').innerText));
+if (errs.length) console.log('\n--- errors ---\n' + errs.slice(0, 8).join('\n'));
+await browser.close();

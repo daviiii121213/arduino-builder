@@ -1,0 +1,17 @@
+import { chromium } from 'playwright';
+const url = process.argv[2];
+const out = process.argv[3] || 'shot.png';
+const wait = Number(process.argv[4] ?? 8000);
+const w = Number(process.argv[5] ?? 1100);
+const h = Number(process.argv[6] ?? 760);
+const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
+const errs = [];
+page.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message + '\n' + (e.stack || '')));
+page.on('console', (m) => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
+await page.goto(url, { waitUntil: 'load', timeout: 60000 }).catch((e) => console.log('goto', e.message));
+await page.waitForTimeout(wait);
+await page.screenshot({ path: out, fullPage: false });
+if (errs.length) console.log(errs.slice(0, 6).join('\n'));
+else console.log('no errors');
+await browser.close();
