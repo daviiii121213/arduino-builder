@@ -29,6 +29,17 @@ export function blankInput() {
  * shown a percentage and told which band it is in, so the braking they feel
  * has to match the band they were told about.
  */
+
+/**
+ * The front tyre's peak, in radians of slip.
+ *
+ * The tyre curve is sin(1.9 * atan(1.55 * s)), fed s = slipAngle * 5.2, so it
+ * peaks where 1.55 * 5.2 * slip = tan(pi / 3.8). Past that, more lock means
+ * less grip: this is the number that separates a driver from someone sawing
+ * at the wheel and wondering why the car will not turn.
+ */
+export const PEAK_SLIP = Math.atan(Math.tan(Math.PI / 3.8) / 1.55) / 5.2;
+
 export function brakeEffectiveness(percent) {
   const p = clamp(Math.round(percent), 0, 100);
   if (p >= 76) return 1.0;
@@ -101,6 +112,7 @@ export class Car {
     this.brakeLight = 0;
 
     this.tyreWearAccum = 0;
+    this.reverseHold = 0;
     this.tyreWarmth = 0;
     this.fuelUsed = 0;
     this.engineWear = 0;
@@ -156,6 +168,29 @@ export class Car {
   }
 
   /** Puts the car back on the road after a spin or a stall. */
+  /**
+   * Clamps a steering request to what the front tyres can use.
+   *
+   * Winding on lock past the tyre's peak slip angle does not tighten the
+   * line, it washes the front out and the car goes straight on. Both the
+   * AI and the player's driving assist steer through this.
+   */
+  usefulSteer(request) {
+    const p = this.physics;
+    const speed = this.speed;
+    if (speed < 4) return clamp(request, -1, 1);
+    const speedFactor = lerp(1, 0.34, clamp01(speed / 62));
+    const span = p.maxSteer * speedFactor;
+    if (span < 1e-4) return clamp(request, -1, 1);
+    const leverFront = p.rearBias * p.wheelbase;
+    const u = Math.max(0.6, Math.abs(this.vLong));
+    // The wheel angle at which the front tyres are running straight.
+    const neutral = Math.atan2(this.vLat + this.yawRate * leverFront, u);
+    const lo = (neutral - PEAK_SLIP) / span;
+    const hi = (neutral + PEAK_SLIP) / span;
+    return clamp(clamp(request, -1, 1), Math.min(lo, -0.08), Math.max(hi, 0.08));
+  }
+
   recoverTo(x, y, heading) {
     this.x = x; this.y = y; this.heading = heading;
     this.vLat = 0;
@@ -300,9 +335,17 @@ export class Car {
       driveForce -= (dragTorque * ratio / p.wheelRadius) * this.clutch;
     }
 
-    // Reverse: the brake backs the car up once it has stopped.
+    // Reverse: the brake backs the car up, but only once the car has been
+    // stopped with the pedal down for a moment. Without that delay, holding
+    // the brake on the grid during a countdown reverses the whole field off
+    // the line the instant the lights go out.
+    if (this.vLong < 0.6 && brake > 0.4 && throttle < 0.05 && !handbrake) {
+      this.reverseHold = (this.reverseHold ?? 0) + dt;
+    } else {
+      this.reverseHold = 0;
+    }
     let reversing = false;
-    if (this.vLong < 0.6 && brake > 0.4 && throttle < 0.05) {
+    if (this.reverseHold > 0.55) {
       reversing = true;
       driveForce = -p.torqueNm * 1.1 * brake * ratio / p.wheelRadius * 0.4;
       brake = 0;
@@ -480,10 +523,13 @@ export class Car {
       throttle = 0;
     }
 
-    // Tyres wear with how hard they are working, not with distance alone.
+    // Tyres wear with how hard they are working, not with distance alone —
+    // but a stationary car wears nothing at all, however hard it is pushing
+    // against whatever it is stuck on.
     const work = clamp01(Math.hypot(this.lateralG, this.longG) / 1.4);
+    const rolling = clamp01((this.speed - 0.6) / 3);
     const wearRate = tyre.wear * (0.22 + work * 1.05) * (p.tyreWearScale ?? 1)
-      * (1 + surf.loose * 0.8) * (env.wearScale ?? 1);
+      * (1 + surf.loose * 0.8) * (env.wearScale ?? 1) * rolling;
     this.tyreWearAccum += wearRate * dt;
     this.condition.tyres = clamp01(this.condition.tyres - wearRate * dt);
 

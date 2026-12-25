@@ -186,7 +186,10 @@ export class AiDriver {
     this.route = tr.route;
     this.pit = tr.pit;
     this.line = computeRacingLine(this.route, {
-      aggression: clamp01(person.cornering * this.tune.commitment),
+      // Not the full width. A line that touches the kerb on every exit has
+      // no margin left for the mistakes that make a field interesting, and
+      // in a city the kerb has a building just behind it.
+      aggression: clamp01(person.cornering * this.tune.commitment) * 0.62,
       bias: person.lineBias,
     });
     this.speeds = this.buildProfile();
@@ -201,6 +204,7 @@ export class AiDriver {
     this.stuckTimer = 0;
     this.lastProgress = 0;
     this.lastSteerError = 0;
+    this.heldSteer = 0;
     this.errorRate = 0;
     this.reactionBuffer = [];
     this.pitIntent = 'none';
@@ -214,16 +218,29 @@ export class AiDriver {
     const p = this.car.physics;
     const t = tyreDef(this.car.compound);
     const compound = lerp(t.dry, t.wet, clamp01(wetness));
+    // The kinematic limit a tyre coefficient implies is not what a real car
+    // delivers: load transfer takes grip off the inside wheels, and any
+    // throttle at all spends part of the friction circle. Planning against
+    // the paper figure has the driver committing to corner speeds the car
+    // cannot hold, so the plan is made against a fraction of it.
+    const REALISM = 0.82;
     const grip = ((p.gripFront + p.gripRear) / 2) * compound * weatherGrip
-      * lerp(0.86, 1, clamp01(this.car.condition.tyres));
+      * lerp(0.86, 1, clamp01(this.car.condition.tyres)) * REALISM;
+    // Commitment is how close to the limit the driver runs, never past it:
+    // a profile that asks for more grip than the tyres have does not make a
+    // driver quick, it makes them go straight on at every corner.
     const commitment = clamp(
-      this.p.cornering * this.tune.commitment * (0.9 + this.p.consistency * 0.12), 0.6, 1.06);
+      this.p.cornering * this.tune.commitment * (0.9 + this.p.consistency * 0.12), 0.6, 0.99);
     const driven = p.drivetrain === 'awd' ? 1 : p.drivetrain === 'rwd' ? p.rearBias : 1 - p.rearBias;
     return computeSpeedProfile(this.route, this.line, {
       grip,
       downforcePerKg: (p.downforce * 1000) / p.mass,
       accel: 9.81 * grip * driven * lerp(0.7, 1, this.p.power) * this.tune.exit,
-      brake: p.brakeForce * lerp(0.82, 1, this.p.cornering) * this.car.brakeEffect,
+      // Deliberately pessimistic about braking. A profile built on the
+      // absolute limit has the driver arriving at the corner still slowing,
+      // with the front tyres fully committed to the brakes and nothing left
+      // for turning — the car goes straight on at every junction.
+      brake: p.brakeForce * lerp(0.82, 1, this.p.cornering) * this.car.brakeEffect * 0.62,
       topSpeed: 130,
       commitment,
     });
@@ -231,8 +248,19 @@ export class AiDriver {
 
   refreshProfile(wetness, weatherGrip) { this.speeds = this.buildProfile(wetness, weatherGrip); }
 
+  /**
+   * How far ahead the driver aims.
+   *
+   * Pure pursuit with a fixed look-ahead cuts corners: on a tight city
+   * junction the aim point lands on the far side of the apex, the car turns
+   * in early and drives into the building on the inside. The distance has to
+   * come down with the radius of what is coming, which is also what a person
+   * does — you look further ahead on a straight than through a hairpin.
+   */
   lookAheadSamples() {
-    const metres = 14 + this.car.speed * 0.9;
+    const curve = Math.abs(lookAheadCurvature(this.route, this.sampleIndex, 34));
+    const radius = curve > 1e-5 ? 1 / curve : 1e5;
+    const metres = clamp(9 + this.car.speed * 0.52, 6, Math.min(26, radius / PX_PER_M * 0.75));
     return Math.max(2, Math.round((metres * PX_PER_M) / SAMPLE_SPACING));
   }
 
@@ -278,26 +306,55 @@ export class AiDriver {
     const target = { x: 0, y: 0 };
     const desiredOffset = this.pitApproach && this.pit
       ? this.pit.side * route.half[targetIdx] * 0.94
-      : clamp(this.line[targetIdx] + this.laneOffset, -route.half[targetIdx] * 0.82, route.half[targetIdx] * 0.82);
+      : clamp(this.line[targetIdx] + this.laneOffset, -route.half[targetIdx] * 0.6, route.half[targetIdx] * 0.6);
     offsetPoint(route, targetIdx, desiredOffset, target);
 
     // Steering. Proportional gain alone, behind a reaction delay, saws at the
     // wheel: the correction always arrives late and overshoots. The gain
     // falls away with speed and a damping term settles it, the way a driver
     // eases off a correction as the nose comes back.
+    // Beyond the carriageway the line stops mattering; aim at the middle of
+    // the road and get back on it.
+    const myLat = lateralOffset(route, this.sampleIndex, car.x, car.y);
+    if (Math.abs(myLat) > route.half[this.sampleIndex] * 0.85) {
+      offsetPoint(route, targetIdx, 0, target);
+    }
+
     const toTarget = Math.atan2(target.y - car.y, target.x - car.x);
     let steerError = wrapAngle(toTarget - car.heading);
     steerError -= car.slipAngle * lerp(0.35, 1.05, per.cornering) * (racing ? 1 : 0.6);
     const errRate = wrapAngle(steerError - this.lastSteerError) / Math.max(dt, 1e-3);
     this.errorRate = damp(this.errorRate, errRate, 24, dt);
     this.lastSteerError = steerError;
-    const gain = lerp(2.6, 1.3, clamp01(car.speed / 52));
-    let steer = clamp(steerError * gain + this.errorRate * 0.2, -1, 1) + this.mistakeSteer;
+    const gain = lerp(1.9, 0.95, clamp01(car.speed / 52));
+    let steer = clamp(steerError * gain + this.errorRate * 0.16, -1, 1) + this.mistakeSteer;
     if (s.visibility < 0.7) steer += this.rng.spread((0.7 - s.visibility) * 0.12);
-    this.input.steer = clamp(steer, -1, 1);
+    steer = clamp(steer, -1, 1);
+
+    // A hand on a wheel cannot snap from lock to lock. Rate-limiting the
+    // command is also what keeps the loop stable: with a pure reaction
+    // delay in front of a proportional controller, every correction arrives
+    // late, overshoots, and the car saws its way off the road.
+    const slew = lerp(3.4, 6.2, clamp01(per.consistency)) * (racing ? 1 : 0.6);
+    const maxStep = slew * dt;
+    const rated = clamp(steer, this.heldSteer - maxStep, this.heldSteer + maxStep);
+    // Never ask the front tyres for more slip than they can convert into
+    // grip. A driver feels this through the wheel; the AI is told.
+    this.input.steer = car.usefulSteer(rated);
+    this.heldSteer = this.input.steer;
 
     // Target speed.
-    let targetSpeed = this.speeds[targetIdx] * this.paceNoise;
+    // Speed is read at the car, not at the steering aim point. The profile
+    // already carries a backward pass, so the value at the current sample is
+    // "as fast as you may be going here and still make everything ahead";
+    // reading it further up the road is reading a speed for a place the car
+    // has not reached yet, and the braking always comes too late.
+    let targetSpeed = Infinity;
+    for (let k = 0; k <= 2; k++) {
+      const j = route.closed ? (this.sampleIndex + k) % n : Math.min(n - 1, this.sampleIndex + k);
+      if (this.speeds[j] < targetSpeed) targetSpeed = this.speeds[j];
+    }
+    targetSpeed *= Math.min(1, this.paceNoise);
     targetSpeed *= lerp(1, 0.9, clamp01(s.wetness) * (1 - per.cornering * 0.4));
     targetSpeed *= lerp(1, 0.86, clamp01(1 - s.visibility));
     const curveAhead = Math.abs(lookAheadCurvature(route, this.sampleIndex, 60));
@@ -335,9 +392,10 @@ export class AiDriver {
       this.input.throttle = clamp01(0.34 + error * 0.2);
       this.input.brake = 0;
     }
-    if (curveAhead > 0.0022 && speed > targetSpeed * 0.95) {
-      this.input.brake = Math.max(this.input.brake, 0.1 * per.cornering);
-    }
+    // Nothing left in the friction circle for cornering if the brakes are
+    // still hard on at turn-in, so release them as the wheel goes on.
+    const turning = Math.abs(this.input.steer);
+    if (turning > 0.3) this.input.brake *= lerp(1, 0.25, clamp01((turning - 0.3) / 0.7));
     // Never brake at a standstill, or the car reverses into the field.
     if (speed < 1.2 && racing) {
       this.input.brake = 0;
@@ -373,19 +431,21 @@ export class AiDriver {
       }
     }
 
-    // Reaction delay, so the AI is not superhuman.
+    // Reaction delay applies to the pedals, where a late lift costs time but
+    // cannot destabilise anything. Steering is rate-limited instead.
     const delay = per.reaction + this.tune.reaction;
-    this.reactionBuffer.push(this.input.steer);
+    this.reactionBuffer.push([this.input.throttle, this.input.brake]);
     const held = Math.max(1, Math.round(delay / Math.max(dt, 1e-3)));
     while (this.reactionBuffer.length > held) this.reactionBuffer.shift();
-    this.input.steer = this.reactionBuffer[0] ?? this.input.steer;
+    const pedals = this.reactionBuffer[0];
+    if (pedals) { this.input.throttle = pedals[0]; this.input.brake = pedals[1]; }
     this.car.aiInput = this.input;
   }
 
   decideLane(dt, s) {
     const per = this.p;
     const route = this.route;
-    const room = route.half[this.sampleIndex] * 0.6;
+    const room = route.half[this.sampleIndex] * 0.42;
     let target = 0;
     if (s.trafficGap < 60) {
       target = (s.trafficOffset >= 0 ? -1 : 1) * room * clamp01((60 - s.trafficGap) / 60);
@@ -524,8 +584,10 @@ export class RaceDirector {
       if (e.ai) {
         e.ai.update(dt, this.sense(e), racing);
         if (this.phase === 'countdown') {
+          // Held on the handbrake, not the pedal: the brake pedal at a
+          // standstill is how a car is put into reverse.
           const launch = e.ai.launchThrottle(-this.clock);
-          e.car.aiInput = { ...e.ai.input, throttle: launch, brake: launch > 0 ? 0 : 1, steer: 0 };
+          e.car.aiInput = { ...e.ai.input, throttle: launch, brake: 0, steer: 0, handbrake: launch <= 0 };
         }
       }
     }
@@ -538,7 +600,10 @@ export class RaceDirector {
       input = this.autopilot.input;
     }
     if (p && this.phase === 'countdown') {
-      input = { ...blankInput(), throttle: input?.throttle ?? 0, brake: 1 };
+      // The player can build revs against the handbrake, which is what makes
+      // a reaction-timed start worth getting right.
+      input = { ...blankInput(), throttle: input?.throttle ?? 0, handbrake: true,
+        autoGearbox: playerInput?.autoGearbox ?? true };
     }
 
     this.updateSlipstream();

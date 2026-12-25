@@ -745,7 +745,12 @@ function filletCorners(raw) {
 }
 
 /** Tightest corner radius a route may contain, in world pixels. */
-const MIN_CORNER_RADIUS = 120;
+// A 90-degree city junction taken at its kerb is a 12 metre radius, which
+// is a 39 km/h corner however good the car is: a field of racing cars would
+// spend the whole event crawling round them. The roads here are wide, so
+// the corners are eased to something that can be driven at racing speed
+// while still fitting inside the carriageway.
+const MIN_CORNER_RADIUS = 220;
 
 /**
  * Eases corners tighter than any car could take.
