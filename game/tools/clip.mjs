@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const [url, out, heading, h] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const p = await b.newPage({ viewport: { width: 1500, height: 1200 }, deviceScaleFactor: 2 });
+const errs = [];
+p.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
+await p.goto(url, { waitUntil: 'load' });
+await p.waitForTimeout(8000);
+const box = await p.locator(`h2:text-is("${heading}")`).first().boundingBox();
+await p.screenshot({ path: out, fullPage: true, clip: { x: 0, y: Math.max(0, box.y - 10), width: 1500, height: Number(h) } });
+console.log(errs.length ? errs.join('\n') : 'ok');
+await b.close();

@@ -2713,6 +2713,649 @@ function placeLandmarks(city) {
   L("lm_secret_yard", "secret", 2950, 4550, { en: "The Old Yard", pt: "O P\xE1tio Velho" });
 }
 
+// game/src/art/env.js
+var TILE = 64;
+function sprite(day, emissive, ox, oy) {
+  return {
+    canvas: day.toCanvas(),
+    emissive: emissive && emissive.bounds() ? emissive.toCanvas() : null,
+    ox,
+    oy,
+    w: day.w,
+    h: day.h
+  };
+}
+var terrainCache = /* @__PURE__ */ new Map();
+function terrainTile(kind, variant = 0) {
+  const key = `${kind}:${variant}`;
+  const hit = terrainCache.get(key);
+  if (hit) return hit;
+  const buf = new PixelBuffer(TILE, TILE);
+  const rng = new Rng(`terrain:${key}`);
+  const paint = TERRAIN[kind] ?? TERRAIN.concrete;
+  paint(buf, rng);
+  const out2 = buf.toCanvas();
+  terrainCache.set(key, out2);
+  return out2;
+}
+function speckle(buf, rng, colour, amount, alpha = 1) {
+  const n = Math.round(TILE * TILE * amount);
+  for (let i = 0; i < n; i++) {
+    buf.blend(rng.int(0, TILE - 1), rng.int(0, TILE - 1), colour, alpha * rng.range(0.4, 1));
+  }
+}
+var TERRAIN = {
+  asphalt: (buf, rng) => {
+    buf.fill(WORLD.asphalt);
+    speckle(buf, rng, shade(WORLD.asphalt, -0.22), 0.16, 0.7);
+    speckle(buf, rng, shade(WORLD.asphalt, 0.16), 0.08, 0.5);
+  },
+  asphaltWorn: (buf, rng) => {
+    buf.fill(WORLD.asphaltWorn);
+    speckle(buf, rng, shade(WORLD.asphaltWorn, -0.3), 0.2, 0.8);
+    speckle(buf, rng, WORLD.dirt, 0.04, 0.4);
+    for (let c = 0; c < 5; c++) {
+      let x = rng.int(0, TILE - 1), y = rng.int(0, TILE - 1);
+      for (let i = 0; i < rng.int(8, 22); i++) {
+        buf.blend(x, y, shade(WORLD.asphaltWorn, -0.5), 0.7);
+        x = (x + rng.int(-1, 1) + TILE) % TILE;
+        y = (y + rng.int(0, 1)) % TILE;
+      }
+    }
+  },
+  concrete: (buf, rng) => {
+    buf.fill(WORLD.concrete);
+    speckle(buf, rng, shade(WORLD.concrete, -0.18), 0.14, 0.6);
+    buf.hline(0, TILE - 1, 0, shade(WORLD.concrete, -0.35));
+    buf.vline(0, 0, TILE - 1, shade(WORLD.concrete, -0.35));
+    buf.hline(0, TILE - 1, 32, shade(WORLD.concrete, -0.28), 0.7);
+    buf.vline(32, 0, TILE - 1, shade(WORLD.concrete, -0.28), 0.7);
+  },
+  cobble: (buf, rng) => {
+    buf.fill(shade(WORLD.cobble, -0.3));
+    for (let y = 0; y < TILE; y += 5) {
+      const stagger = y / 5 % 2 === 0 ? 0 : 3;
+      for (let x = -3; x < TILE; x += 6) {
+        const c = mix(WORLD.cobble, shade(WORLD.cobble, rng.range(-0.3, 0.25)), 1);
+        buf.roundRect(x + stagger, y, 5, 4, 1, c);
+      }
+    }
+  },
+  dirt: (buf, rng) => {
+    buf.fill(WORLD.dirt);
+    speckle(buf, rng, WORLD.dirtDark, 0.22, 0.8);
+    speckle(buf, rng, shade(WORLD.dirt, 0.2), 0.08, 0.5);
+    for (const y of [18, 44]) {
+      for (let x = 0; x < TILE; x++) {
+        buf.blend(x, y + rng.int(-1, 1), WORLD.dirtDark, 0.5);
+      }
+    }
+  },
+  gravel: (buf, rng) => {
+    buf.fill(shade(WORLD.gravel, -0.25));
+    for (let i = 0; i < 520; i++) {
+      const x = rng.int(0, TILE - 1), y = rng.int(0, TILE - 1);
+      const c = shade(WORLD.gravel, rng.range(-0.2, 0.3));
+      buf.set(x, y, c);
+      if (rng.chance(0.4)) buf.set((x + 1) % TILE, y, shade(c, -0.2));
+    }
+  },
+  grass: (buf, rng) => {
+    buf.fill(WORLD.grass);
+    speckle(buf, rng, WORLD.grassDark, 0.26, 0.8);
+    speckle(buf, rng, WORLD.grassDry, 0.06, 0.5);
+    for (let i = 0; i < 90; i++) {
+      const x = rng.int(0, TILE - 1), y = rng.int(0, TILE - 2);
+      buf.set(x, y, shade(WORLD.grass, 0.25));
+      buf.set(x, y + 1, WORLD.grassDark);
+    }
+  },
+  sand: (buf, rng) => {
+    buf.fill(WORLD.sand);
+    speckle(buf, rng, shade(WORLD.sand, -0.18), 0.18, 0.6);
+    for (let y = 0; y < TILE; y += 7) {
+      for (let x = 0; x < TILE; x++) {
+        buf.blend(x, (y + Math.round(Math.sin(x * 0.2) * 2) + TILE) % TILE, shade(WORLD.sand, -0.12), 0.5);
+      }
+    }
+  },
+  rock: (buf, rng) => {
+    buf.fill(WORLD.rock);
+    for (let i = 0; i < 26; i++) {
+      const x = rng.int(0, TILE - 1), y = rng.int(0, TILE - 1);
+      const r = rng.int(3, 8);
+      buf.ellipse(x, y, r, Math.round(r * 0.7), shade(WORLD.rock, rng.range(-0.25, 0.2)));
+    }
+    speckle(buf, rng, WORLD.rockDark, 0.12, 0.6);
+  },
+  water: (buf, rng) => {
+    buf.fill(WORLD.water);
+    for (let y = 0; y < TILE; y++) {
+      const t = 0.5 + 0.5 * Math.sin(y * 0.4);
+      buf.hline(0, TILE - 1, y, mix(WORLD.water, WORLD.waterLight, t * 0.25));
+    }
+    for (let i = 0; i < 40; i++) {
+      const x = rng.int(0, TILE - 4), y = rng.int(0, TILE - 1);
+      buf.hline(x, x + rng.int(1, 3), y, WORLD.waterLight, 0.5);
+    }
+  },
+  metal: (buf, rng) => {
+    buf.fill(WORLD.steel);
+    for (let x = 0; x < TILE; x += 8) {
+      buf.vline(x, 0, TILE - 1, WORLD.steelDark);
+      buf.vline(x + 1, 0, TILE - 1, shade(WORLD.steel, 0.14));
+    }
+    speckle(buf, rng, WORLD.rust, 0.03, 0.4);
+  }
+};
+var TERRAIN_KINDS = Object.keys(TERRAIN);
+var buildingCache = /* @__PURE__ */ new Map();
+function buildingSprite(p) {
+  const key = `${p.kind}:${p.w}:${p.d}:${p.height}:${p.seed}`;
+  const hit = buildingCache.get(key);
+  if (hit) return hit;
+  const lift = clamp(Math.round(p.height * 0.34), 8, 150);
+  const w = p.w;
+  const d = p.d;
+  const buf = new PixelBuffer(w + 4, d + lift + 6);
+  const emis = new PixelBuffer(buf.w, buf.h);
+  const rng = new Rng(`b:${key}`);
+  const ox = -2;
+  const oy = -lift - 2;
+  const pal = BUILDING_PALETTE[p.kind] ?? BUILDING_PALETTE.block;
+  const wall = pal.wall(rng);
+  const roofCol = pal.roof(rng);
+  const roofTop = 2;
+  const wallTop = 2 + d;
+  for (let y = 0; y < lift; y++) {
+    const t = y / Math.max(1, lift - 1);
+    const col = t > 0.9 ? shade(wall, -0.5) : mix(shade(wall, 0.08), shade(wall, -0.34), t);
+    buf.hline(2, w + 1, wallTop + y, col);
+  }
+  for (let y = 0; y < d; y++) {
+    const t = y / Math.max(1, d - 1);
+    buf.hline(2, w + 1, roofTop + y, mix(shade(roofCol, 0.1), shade(roofCol, -0.18), t));
+  }
+  for (let i = 0; i < w * d * 0.05; i++) {
+    buf.blend(2 + rng.int(0, w - 1), roofTop + rng.int(0, d - 1), shade(roofCol, -0.3), 0.3 + rng.next() * 0.4);
+  }
+  for (let i = 0; i < Math.max(1, Math.round(w * d / 2600)); i++) {
+    const px = 2 + rng.int(2, Math.max(3, w - 12));
+    const py = roofTop + rng.int(2, Math.max(3, d - 10));
+    buf.rect(px, py, rng.int(6, 14), rng.int(4, 9), shade(roofCol, rng.range(-0.18, 0.14)), 0.7);
+  }
+  buf.hline(2, w + 1, roofTop, shade(roofCol, 0.28));
+  buf.hline(2, w + 1, roofTop + 1, shade(roofCol, 0.12));
+  buf.vline(2, roofTop, wallTop - 1, shade(roofCol, 0.16));
+  buf.vline(w + 1, roofTop, wallTop - 1, shade(roofCol, -0.28));
+  buf.hline(2, w + 1, wallTop - 1, shade(roofCol, -0.5));
+  buf.hline(2, w + 1, wallTop - 2, shade(roofCol, -0.3));
+  pal.roofDetail?.(buf, 2, roofTop, w, d, rng, roofCol);
+  if (pal.windows && lift >= 10) {
+    const rows = Math.max(1, Math.floor((lift - 4) / 7));
+    const cols = Math.max(1, Math.floor((w - 4) / 9));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = 4 + c * 9;
+        const y = wallTop + 3 + r * 7;
+        if (y + 4 > wallTop + lift - 1) continue;
+        const lit = rng.chance(pal.litChance ?? 0.4);
+        const col = lit ? rng.chance(0.75) ? WORLD.windowLit : WORLD.windowLitCool : WORLD.glassNight;
+        buf.rect(x, y, 5, 4, lit ? col : shade(WORLD.glassNight, 0.1));
+        if (lit) emis.rect(x, y, 5, 4, col, 190);
+      }
+    }
+  }
+  pal.extra?.(buf, emis, w, d, lift, rng, wallTop);
+  buf.outline(rgb(658708));
+  const out2 = sprite(buf, emis, ox, oy);
+  buildingCache.set(key, out2);
+  if (buildingCache.size > 300) buildingCache.delete(buildingCache.keys().next().value);
+  return out2;
+}
+var BUILDING_PALETTE = {
+  tower: {
+    wall: (r) => mix(rgb(3752783), rgb(4870752), r.next()),
+    roof: (r) => shade(rgb(3028288), r.range(-0.1, 0.1)),
+    windows: true,
+    litChance: 0.46,
+    roofDetail: (b, x, y, w, h, r) => {
+      b.rect(x + Math.round(w * 0.3), y + Math.round(h * 0.3), Math.round(w * 0.4), Math.max(3, Math.round(h * 0.4)), rgb(2370099));
+      b.rect(x + 3, y + 3, 4, 3, rgb(5923698));
+      if (r.chance(0.5)) b.rect(x + w - 8, y + 4, 5, 3, rgb(5923698));
+      b.hline(x, x + w - 1, y + Math.round(h * 0.5), rgb(3818062), 0.4);
+    },
+    extra: (b, e, w, d, lift, r) => {
+      if (lift < 40) return;
+      b.rect(Math.round(w / 2), 3, 2, 2, rgb(16728128));
+      e.rect(Math.round(w / 2) - 1, 2, 4, 4, rgb(16728128), 220);
+      void r;
+    }
+  },
+  office: {
+    wall: (r) => mix(rgb(4477022), rgb(5661295), r.next()),
+    roof: () => rgb(3357509),
+    windows: true,
+    litChance: 0.42,
+    roofDetail: (b, x, y, w, h, r) => {
+      for (let i = 0; i < 3; i++) {
+        if (!r.chance(0.6)) continue;
+        b.rect(x + 4 + i * Math.round(w / 3), y + 3, 7, Math.max(3, Math.round(h * 0.4)), rgb(4147027));
+      }
+    }
+  },
+  block: {
+    wall: (r) => mix(WORLD.brick, rgb(7297612), r.next() * 0.5),
+    roof: () => rgb(4866104),
+    windows: true,
+    litChance: 0.34
+  },
+  apartment: {
+    wall: (r) => mix(rgb(8022620), rgb(9206374), r.next()),
+    roof: () => rgb(5260860),
+    windows: true,
+    litChance: 0.5,
+    extra: (b, e, w, d, lift, r, wallTop) => {
+      for (let y = 7; y < lift; y += 7) b.hline(3, w, wallTop + y + 4, rgb(3025446), 0.6);
+      void e;
+      void r;
+    }
+  },
+  shop: {
+    wall: (r) => mix(rgb(9075302), rgb(10521714), r.next()),
+    roof: () => rgb(5918530),
+    windows: false,
+    extra: (b, e, w, d, lift, r, wallTop) => {
+      const y = wallTop + Math.max(1, lift - 7);
+      const col = r.chance(0.5) ? WORLD.windowLit : rgb(12574975);
+      b.rect(3, y, w - 2, 6, col);
+      e.rect(3, y, w - 2, 6, col, 170);
+      for (let x = 3; x < w + 1; x += 6) b.rect(x, y - 2, 3, 2, WORLD.barrierRed);
+    }
+  },
+  neonBar: {
+    wall: (r) => mix(rgb(2761780), rgb(3812934), r.next()),
+    roof: () => rgb(2235436),
+    windows: true,
+    litChance: 0.3,
+    extra: (b, e, w, d, lift, r, wallTop) => {
+      const cols = [WORLD.neonPink, WORLD.neonCyan, WORLD.neonLime, WORLD.neonViolet];
+      const c = cols[r.int(0, cols.length - 1)];
+      const y = wallTop + Math.max(1, lift - 9);
+      b.rect(4, y, w - 4, 2, c);
+      e.rect(3, y - 1, w - 2, 4, c, 230);
+      if (r.chance(0.6)) {
+        const sx = r.chance(0.5) ? 2 : w;
+        b.rect(sx, wallTop + 2, 2, Math.max(4, lift - 5), c);
+        e.rect(sx - 1, wallTop + 1, 4, Math.max(6, lift - 3), c, 200);
+      }
+    }
+  },
+  arcade: {
+    wall: (r) => mix(rgb(3025468), rgb(4077136), r.next()),
+    roof: () => rgb(2433078),
+    windows: true,
+    litChance: 0.55,
+    extra: (b, e, w, d, lift, r, wallTop) => {
+      const y = wallTop + Math.max(1, lift - 8);
+      for (let x = 4; x < w; x += 5) {
+        const c = r.chance(0.5) ? WORLD.neonCyan : WORLD.neonPink;
+        b.rect(x, y, 3, 5, c);
+        e.rect(x, y, 3, 5, c, 200);
+      }
+    }
+  },
+  warehouse: {
+    wall: (r) => mix(rgb(6053992), rgb(7238524), r.next()),
+    roof: () => rgb(4672597),
+    windows: false,
+    roofDetail: (b, x, y, w, h) => {
+      for (let i = 0; i < w; i += 4) b.vline(x + i, y, y + h - 1, rgb(4080459));
+      b.hline(x, x + w - 1, y + Math.round(h / 2), rgb(5659750), 0.5);
+    },
+    extra: (b, e, w, d, lift, r, wallTop) => {
+      const y = wallTop + Math.max(1, lift - 10);
+      for (let x = 5; x < w - 6; x += 18) {
+        b.rect(x, y, 12, 9, rgb(3817544));
+        for (let i = 0; i < 9; i += 2) b.hline(x, x + 11, y + i, rgb(3028028));
+      }
+      void e;
+      void r;
+    }
+  },
+  factory: {
+    wall: (r) => mix(rgb(5591130), rgb(6643560), r.next()),
+    roof: () => rgb(4275270),
+    windows: true,
+    litChance: 0.25,
+    roofDetail: (b, x, y, w, h, r) => {
+      for (let i = 0; i < 2; i++) {
+        if (!r.chance(0.7)) continue;
+        const cx = x + 6 + i * Math.round(w * 0.5);
+        b.rect(cx, y - 5, 6, 10, rgb(5591130));
+        b.rect(cx, y - 6, 6, 2, rgb(7038320));
+      }
+      for (let i = 4; i < w - 4; i += 7) b.rect(x + i, y + Math.round(h * 0.45), 4, 3, rgb(7312312), 0.7);
+    }
+  },
+  silo: {
+    wall: (r) => mix(rgb(9080470), rgb(10133672), r.next()),
+    roof: () => rgb(7370109),
+    windows: false,
+    roofDetail: (b, x, y, w, h) => {
+      for (let i = 0; i < w; i += 10) {
+        b.ellipse(x + i + 5, y + Math.round(h / 2), 5, Math.min(5, Math.round(h / 2)), rgb(8817556));
+        b.ellipse(x + i + 5, y + Math.round(h / 2), 3, Math.min(3, Math.round(h / 3)), rgb(10133672));
+      }
+    },
+    extra: (b, e, w, d, lift, r, wallTop) => {
+      for (let i = 0; i < w; i += 10) {
+        for (let y = 2; y < lift; y += 4) b.hline(i + 2, i + 9, wallTop + y, rgb(7764868), 0.5);
+      }
+      void e;
+      void r;
+    }
+  },
+  shed: {
+    wall: (r) => mix(rgb(6971218), rgb(8155234), r.next()),
+    roof: () => rgb(5129788),
+    windows: false
+  },
+  barn: {
+    wall: () => WORLD.brickDark,
+    roof: () => rgb(6045490),
+    windows: false,
+    extra: (b, e, w, d, lift, r, wallTop) => {
+      const y = wallTop + Math.max(1, lift - 11);
+      b.rect(Math.round(w / 2) - 5, y, 10, 10, rgb(3811874));
+      b.vline(Math.round(w / 2), y, y + 9, rgb(5126702));
+      void e;
+      void r;
+    }
+  },
+  farmhouse: {
+    wall: (r) => mix(rgb(12101260), rgb(13482910), r.next()),
+    roof: () => rgb(7031354),
+    windows: true,
+    litChance: 0.5
+  },
+  cabin: {
+    wall: (r) => mix(rgb(7033664), rgb(8217420), r.next()),
+    roof: () => rgb(4864556),
+    windows: true,
+    litChance: 0.6,
+    extra: (b, e, w, d, lift, r, wallTop) => {
+      for (let y = 2; y < lift; y += 3) b.hline(2, w + 1, wallTop + y, rgb(5849391), 0.45);
+      void e;
+      void r;
+    }
+  }
+};
+var BUILDING_KINDS = Object.keys(BUILDING_PALETTE);
+var propCache = /* @__PURE__ */ new Map();
+var PROP_SIZE = {
+  lamp: 10,
+  tree: 54,
+  pine: 46,
+  hydrant: 9,
+  bin: 14,
+  cone: 9,
+  barrier: 44,
+  bollard: 8,
+  sign: 12,
+  box: 30,
+  container: 120,
+  pallet: 22,
+  crane: 86,
+  tank: 140,
+  hut: 86,
+  fence: 40,
+  rock: 54,
+  bush: 30,
+  bench: 26,
+  planter: 30,
+  neon: 16,
+  pump: 26,
+  tyreStack: 32,
+  light: 14
+};
+function propSprite(kind, seed = 0) {
+  const key = `${kind}:${seed}`;
+  const hit = propCache.get(key);
+  if (hit) return hit;
+  const size = PROP_SIZE[kind] ?? 16;
+  const buf = new PixelBuffer(size + 8, size + 20);
+  const emis = new PixelBuffer(buf.w, buf.h);
+  const rng = new Rng(`p:${key}`);
+  const painter = PROPS[kind] ?? PROPS.bollard;
+  painter(buf, emis, size, rng);
+  buf.outline(rgb(658708));
+  const out2 = sprite(buf, emis, -Math.round(buf.w / 2), -Math.round(buf.h * 0.72));
+  propCache.set(key, out2);
+  if (propCache.size > 260) propCache.delete(propCache.keys().next().value);
+  return out2;
+}
+var PROPS = {
+  lamp: (b, e, s) => {
+    const cx = Math.round(b.w / 2);
+    const base = b.h - 4;
+    b.ellipse(cx, base, 3, 2, rgb(2764602));
+    b.rect(cx - 1, base - s * 1.5, 2, s * 1.5, rgb(3817544));
+    b.rect(cx - 1, base - s * 1.5, 7, 2, rgb(3817544));
+    b.rect(cx + 4, base - s * 1.5, 3, 2, rgb(16766086));
+    e.rect(cx + 3, base - s * 1.5 - 1, 5, 4, rgb(16766086), 230);
+  },
+  light: (b, e, s) => {
+    const cx = Math.round(b.w / 2);
+    const base = b.h - 4;
+    b.rect(cx - 1, base - s, 2, s, rgb(3817544));
+    b.ellipse(cx, base - s, 4, 3, rgb(14478070));
+    e.ellipse(cx, base - s, 6, 5, rgb(14478070), 0.8);
+  },
+  neon: (b, e, s, r) => {
+    const cx = Math.round(b.w / 2);
+    const base = b.h - 4;
+    const cols = [WORLD.neonPink, WORLD.neonCyan, WORLD.neonLime, WORLD.neonViolet];
+    const c = cols[r.int(0, cols.length - 1)];
+    b.rect(cx - 1, base - s, 2, s, rgb(2761780));
+    b.rect(cx - Math.round(s / 3), base - s - 4, Math.round(s * 0.7), 5, c);
+    e.rect(cx - Math.round(s / 3) - 1, base - s - 5, Math.round(s * 0.7) + 2, 7, c, 220);
+  },
+  tree: (b, e, s, r) => {
+    const cx = Math.round(b.w / 2);
+    const base = b.h - 4;
+    b.rect(cx - 2, base - Math.round(s * 0.3), 4, Math.round(s * 0.3), rgb(5915442));
+    const cr = Math.round(s * 0.42);
+    const cy = base - Math.round(s * 0.52);
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2 + r.next();
+      b.circle(
+        cx + Math.round(Math.cos(a) * cr * 0.4),
+        cy + Math.round(Math.sin(a) * cr * 0.3),
+        Math.round(cr * 0.62),
+        WORLD.foliageDark
+      );
+    }
+    b.circle(cx, cy, Math.round(cr * 0.8), WORLD.foliage);
+    b.circle(cx - Math.round(cr * 0.25), cy - Math.round(cr * 0.25), Math.round(cr * 0.5), WORLD.foliageLight);
+    void e;
+  },
+  pine: (b, e, s) => {
+    const cx = Math.round(b.w / 2);
+    const base = b.h - 4;
+    b.rect(cx - 1, base - Math.round(s * 0.2), 3, Math.round(s * 0.2), rgb(4864040));
+    for (let i = 0; i < 4; i++) {
+      const t = i / 3;
+      const half = Math.round(lerp(s * 0.42, s * 0.12, t));
+      const y = base - Math.round(s * (0.2 + t * 0.7));
+      b.polygon([cx - half, y + 4, cx, y - 5, cx + half, y + 4], i === 0 ? WORLD.foliageDark : WORLD.foliage);
+      b.polygon([cx - Math.round(half * 0.5), y + 2, cx, y - 3, cx, y + 2], WORLD.foliageLight);
+    }
+    void e;
+  },
+  bush: (b, e, s, r) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    for (let i = 0; i < 4; i++) {
+      b.circle(cx + r.int(-4, 4), base - 4 + r.int(-3, 1), Math.round(s * 0.3), WORLD.foliageDark);
+    }
+    b.circle(cx, base - 6, Math.round(s * 0.26), WORLD.foliage);
+    void e;
+  },
+  rock: (b, e, s, r) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    b.ellipse(cx, base - Math.round(s * 0.16), Math.round(s * 0.46), Math.round(s * 0.3), WORLD.rock);
+    b.ellipse(cx - 2, base - Math.round(s * 0.24), Math.round(s * 0.3), Math.round(s * 0.2), shade(WORLD.rock, 0.18));
+    for (let i = 0; i < 6; i++) {
+      b.set(cx + r.int(-6, 6), base - r.int(2, 10), WORLD.rockDark);
+    }
+    void e;
+  },
+  hydrant: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    b.rect(cx - 2, base - s, 4, s, WORLD.barrierRed);
+    b.rect(cx - 3, base - s - 1, 6, 2, shade(WORLD.barrierRed, 0.2));
+    b.rect(cx - 4, base - Math.round(s * 0.6), 8, 2, shade(WORLD.barrierRed, -0.2));
+    void e;
+  },
+  bin: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    b.roundRect(cx - 4, base - s, 8, s, 1, rgb(4147778));
+    b.rect(cx - 5, base - s - 1, 10, 2, rgb(5595482));
+    void e;
+  },
+  cone: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    b.polygon([cx - 4, base, cx, base - s, cx + 4, base], rgb(15234602));
+    b.hline(cx - 3, cx + 3, base - Math.round(s * 0.45), rgb(15791354));
+    b.rect(cx - 5, base - 1, 10, 2, rgb(13131552));
+    void e;
+  },
+  bollard: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    b.rect(cx - 1, base - s, 3, s, rgb(5595246));
+    b.rect(cx - 1, base - s, 3, 2, rgb(16757575));
+    void e;
+  },
+  sign: (b, e, s, r) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    b.rect(cx - 1, base - s, 2, s, rgb(6976128));
+    const w = Math.round(s * 0.9);
+    b.rect(cx - Math.round(w / 2), base - s - 7, w, 7, r.chance(0.5) ? rgb(3107738) : rgb(4160074));
+    b.hline(cx - Math.round(w / 2) + 1, cx + Math.round(w / 2) - 2, base - s - 4, rgb(14673648), 0.8);
+    void e;
+  },
+  bench: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    b.rect(cx - Math.round(s / 2), base - 5, s, 3, rgb(8019522));
+    b.rect(cx - Math.round(s / 2), base - 9, s, 2, rgb(9071694));
+    b.rect(cx - Math.round(s / 2) + 1, base - 3, 2, 3, rgb(4870232));
+    b.rect(cx + Math.round(s / 2) - 3, base - 3, 2, 3, rgb(4870232));
+    void e;
+  },
+  planter: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    b.rect(cx - Math.round(s / 2), base - 6, s, 6, rgb(9075302));
+    b.circle(cx - 3, base - 9, 4, WORLD.foliageDark);
+    b.circle(cx + 3, base - 10, 5, WORLD.foliage);
+    void e;
+  },
+  barrier: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    b.rect(cx - Math.round(s / 2), base - 8, s, 6, WORLD.barrier);
+    for (let x = 0; x < s; x += 8) b.rect(cx - Math.round(s / 2) + x, base - 8, 4, 6, WORLD.barrierRed);
+    b.rect(cx - Math.round(s / 2), base - 2, s, 2, rgb(5595246));
+    void e;
+  },
+  fence: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    for (let x = -Math.round(s / 2); x < s / 2; x += 6) b.rect(cx + x, base - 10, 2, 10, rgb(6969924));
+    b.hline(cx - Math.round(s / 2), cx + Math.round(s / 2), base - 8, rgb(8154194));
+    b.hline(cx - Math.round(s / 2), cx + Math.round(s / 2), base - 4, rgb(8154194));
+    void e;
+  },
+  box: (b, e, s, r) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    const c = r.chance(0.5) ? rgb(9071694) : rgb(6976128);
+    b.rect(cx - Math.round(s / 2), base - s, s, s, c);
+    b.rect(cx - Math.round(s / 2), base - s, s, 3, shade(c, 0.2));
+    b.hline(cx - Math.round(s / 2), cx + Math.round(s / 2) - 1, base - Math.round(s / 2), shade(c, -0.3));
+    void e;
+  },
+  pallet: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    for (let y = 0; y < 3; y++) b.rect(cx - Math.round(s / 2), base - 4 - y * 3, s, 2, rgb(10124370));
+    void e;
+  },
+  container: (b, e, s, r) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    const cols = [rgb(12864058), rgb(3107738), rgb(4160074), rgb(14197306), rgb(9065264)];
+    const c = cols[r.int(0, cols.length - 1)];
+    const h = Math.round(s * 0.42);
+    b.rect(cx - Math.round(s / 2), base - h, s, h, c);
+    b.rect(cx - Math.round(s / 2), base - h, s, 4, shade(c, 0.22));
+    for (let x = 0; x < s; x += 5) b.vline(cx - Math.round(s / 2) + x, base - h + 4, base - 1, shade(c, -0.18));
+    b.rect(cx - Math.round(s / 2), base - h, 3, h, shade(c, -0.3));
+    b.rect(cx + Math.round(s / 2) - 3, base - h, 3, h, shade(c, -0.3));
+  },
+  tyreStack: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    for (let i = 0; i < 3; i++) {
+      b.ellipse(cx, base - 3 - i * 4, Math.round(s * 0.4), 3, rgb(2369582));
+      b.ellipse(cx, base - 3 - i * 4, Math.round(s * 0.2), 2, rgb(3817544));
+    }
+    void e;
+  },
+  crane: (b, e, s, r) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    const h = Math.round(s * 0.7);
+    b.rect(cx - 3, base - h, 6, h, rgb(14197306));
+    for (let y = 0; y < h; y += 5) b.hline(cx - 3, cx + 2, base - h + y, rgb(11041826));
+    b.rect(cx - Math.round(s * 0.45), base - h - 4, Math.round(s * 0.9), 4, rgb(14197306));
+    b.rect(cx + Math.round(s * 0.3), base - h, 2, Math.round(h * 0.4), rgb(5595246));
+    if (r.chance(0.6)) {
+      b.rect(cx - 2, base - h - 6, 3, 2, rgb(16728128));
+      e.rect(cx - 3, base - h - 7, 5, 4, rgb(16728128), 200);
+    }
+  },
+  tank: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    const h = Math.round(s * 0.34);
+    b.ellipse(cx, base - h, Math.round(s * 0.46), Math.round(s * 0.2), rgb(10133672));
+    b.rect(cx - Math.round(s * 0.46), base - h, Math.round(s * 0.92), h, rgb(9080984));
+    for (let x = 0; x < s * 0.9; x += 9) b.vline(cx - Math.round(s * 0.46) + x, base - h, base - 1, rgb(8028296), 0.5);
+    b.ellipse(cx, base - h, Math.round(s * 0.34), Math.round(s * 0.14), rgb(11186360));
+    void e;
+  },
+  hut: (b, e, s, r) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    const h = Math.round(s * 0.42);
+    b.rect(cx - Math.round(s / 2), base - h, s, h, rgb(8022616));
+    b.rect(cx - Math.round(s / 2) - 2, base - h - 4, s + 4, 5, rgb(6048828));
+    const lit = r.chance(0.5);
+    b.rect(cx - 3, base - Math.round(h * 0.6), 6, 5, lit ? WORLD.windowLit : WORLD.glassNight);
+    if (lit) e.rect(cx - 3, base - Math.round(h * 0.6), 6, 5, WORLD.windowLit, 180);
+  },
+  pump: (b, e, s) => {
+    const cx = Math.round(b.w / 2), base = b.h - 4;
+    b.rect(cx - 4, base - s, 8, s, rgb(12864058));
+    b.rect(cx - 3, base - s + 2, 6, 5, rgb(1778744));
+    e.rect(cx - 3, base - s + 2, 6, 5, rgb(6279392), 120);
+    b.rect(cx + 3, base - Math.round(s * 0.6), 3, 2, rgb(3817544));
+  }
+};
+var PROP_KINDS = Object.keys(PROPS);
+function chequerStrip(width, height = 4) {
+  const buf = new PixelBuffer(Math.max(1, width), height);
+  const cell2 = Math.max(2, Math.floor(height / 2));
+  for (let y = 0; y < height; y += cell2) {
+    for (let x = 0; x < width; x += cell2) {
+      const on = ((x / cell2 | 0) + (y / cell2 | 0)) % 2 === 0;
+      buf.rect(x, y, cell2, cell2, on ? rgb(15265527) : rgb(1185311));
+    }
+  }
+  return buf.toCanvas();
+}
+
 // game/tools/lab.src.js
 var out = document.getElementById("out");
 var head = (t) => {
@@ -2837,6 +3480,67 @@ head("TOP-DOWN FLEET");
     d.appendChild(s);
     r.appendChild(d);
   }
+}
+head("GROUND");
+{
+  const r = row();
+  for (const k of TERRAIN_KINDS) cell(r, terrainTile(k, 0), k, 2);
+}
+head("BUILDINGS");
+{
+  const r = row();
+  for (const k of BUILDING_KINDS) {
+    const sp = buildingSprite({ kind: k, w: 150, d: 130, height: 260, seed: 3 });
+    const c = document.createElement("canvas");
+    c.width = sp.w * 2;
+    c.height = sp.h * 2;
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = "#2b3240";
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(sp.canvas, 0, 0, c.width, c.height);
+    if (sp.emissive) {
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(sp.emissive, 0, 0, c.width, c.height);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    const d = document.createElement("div");
+    d.className = "cell";
+    d.appendChild(c);
+    const sEl = document.createElement("span");
+    sEl.textContent = k;
+    d.appendChild(sEl);
+    r.appendChild(d);
+  }
+}
+head("STREET FURNITURE");
+{
+  const r = row();
+  for (const k of PROP_KINDS) {
+    const sp = propSprite(k, 1);
+    const c = document.createElement("canvas");
+    c.width = sp.w * 2;
+    c.height = sp.h * 2;
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = "#3a4050";
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(sp.canvas, 0, 0, c.width, c.height);
+    if (sp.emissive) {
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(sp.emissive, 0, 0, c.width, c.height);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    const d = document.createElement("div");
+    d.className = "cell";
+    d.appendChild(c);
+    const sEl = document.createElement("span");
+    sEl.textContent = k;
+    d.appendChild(sEl);
+    r.appendChild(d);
+  }
+  const r2 = row();
+  cell(r2, chequerStrip(160, 6), "chequer", 2);
 }
 head("VALE HARBOR");
 {

@@ -4,6 +4,7 @@ import { cleanBlemish, defaultAppearance, getCarSheet, getCarSide, SILHOUETTES }
 import { VEHICLES, requireVehicle } from '../src/data/vehicles.js';
 import { FONT_MAIN, FONT_TINY, textCanvas } from '../src/font.js';
 import { buildValeHarbor } from '../src/world.js';
+import { BUILDING_KINDS, PROP_KINDS, TERRAIN_KINDS, buildingSprite, chequerStrip, propSprite, terrainTile } from '../src/art/env.js';
 
 const out = document.getElementById('out');
 const head = (t) => { const h = document.createElement('h2'); h.textContent = t; out.appendChild(h); };
@@ -106,6 +107,48 @@ head('TOP-DOWN FLEET');
     const s = document.createElement('span'); s.textContent = v.model; d.appendChild(s);
     r.appendChild(d);
   }
+}
+
+head('GROUND');
+{
+  const r = row();
+  for (const k of TERRAIN_KINDS) cell(r, terrainTile(k, 0), k, 2);
+}
+
+head('BUILDINGS');
+{
+  const r = row();
+  for (const k of BUILDING_KINDS) {
+    const sp = buildingSprite({ kind: k, w: 150, d: 130, height: 260, seed: 3 });
+    const c = document.createElement('canvas');
+    c.width = sp.w * 2; c.height = sp.h * 2;
+    const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#2b3240'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(sp.canvas, 0, 0, c.width, c.height);
+    if (sp.emissive) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(sp.emissive, 0, 0, c.width, c.height); ctx.globalCompositeOperation = 'source-over'; }
+    const d = document.createElement('div'); d.className = 'cell'; d.appendChild(c);
+    const sEl = document.createElement('span'); sEl.textContent = k; d.appendChild(sEl);
+    r.appendChild(d);
+  }
+}
+
+head('STREET FURNITURE');
+{
+  const r = row();
+  for (const k of PROP_KINDS) {
+    const sp = propSprite(k, 1);
+    const c = document.createElement('canvas');
+    c.width = sp.w * 2; c.height = sp.h * 2;
+    const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#3a4050'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(sp.canvas, 0, 0, c.width, c.height);
+    if (sp.emissive) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(sp.emissive, 0, 0, c.width, c.height); ctx.globalCompositeOperation = 'source-over'; }
+    const d = document.createElement('div'); d.className = 'cell'; d.appendChild(c);
+    const sEl = document.createElement('span'); sEl.textContent = k; d.appendChild(sEl);
+    r.appendChild(d);
+  }
+  const r2 = row();
+  cell(r2, chequerStrip(160, 6), 'chequer', 2);
 }
 
 // ---- the city -------------------------------------------------------------
